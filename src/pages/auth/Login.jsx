@@ -245,12 +245,6 @@ export default function Login() {
               <ArrowRight className="w-4 h-4 ml-2" aria-hidden="true" />
             </Button>
           </form>
-
-          <div className="pt-2 border-t border-border/50 text-center">
-            <p className="text-xs text-muted-foreground">
-              Default super_admin: <span className="font-mono font-medium text-foreground">427rohit@gmail.com</span>
-            </p>
-          </div>
         </div>
       </section>
 
