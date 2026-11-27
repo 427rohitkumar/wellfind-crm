@@ -1,50 +1,33 @@
-# Efficient Agent Execution Rules
+# wellfind-crm: agent guide
 
-## Objective
+Web dashboard for staff (`/admin`), teachers (`/teacher`) and a student prototype (`/student`). React 19, Vite 8, React Router 7, **plain JavaScript** (no TypeScript), npm.
 
-Complete development tasks with minimum unnecessary work while maintaining correctness, security, and code quality.
+Workspace map: `../AGENTS.md`. Find screens and files: Grep `../docs/index/crm.md`; by feature: `../docs/FEATURE_MAP.md`.
 
-## 1. Understand Before Acting
+## Traps
 
-- Identify the exact requirement and expected outcome.
-- Inspect only the files and dependencies relevant to the task.
-- Reuse existing conversation context, repository knowledge, and previous findings.
-- Do not rediscover information already established unless verification is necessary.
+- **No Tailwind build.** `src/index.css` is compiled Tailwind output (very large; never read it whole). Before using a utility class, Grep that file for it; if missing, use an existing class or add a normal CSS rule.
+- `pages/{orders,products,customers}`, `Blank.jsx`, `auth/Register.jsx` and some `pages/admin/Student*.jsx` are unrouted leftovers. Check `src/App.jsx` before editing a page.
+- Courses and student portal use sample or browser-only data (Phase 2).
+- Several pages are over 900 lines: Grep, then read only the range.
+- `.env` is tracked in git: public values only.
 
-## 2. Minimal Changes
+## Conventions
 
-- Make the smallest complete and correct change.
-- Do not refactor unrelated code, rename unrelated variables, or modify unrelated files.
-- Preserve existing architecture, conventions, and behavior outside the requested scope.
-- Do not introduce new dependencies unless required.
+- Import alias `@/` = `src/`.
+- All HTTP goes through `apiRequest` in `src/services/apiClient.js`; add calls to the matching file in `src/services/`, not in components.
+- UI: reuse `src/components/ui/`. Caching helpers: `src/lib/queryClient.js`.
+- New admin page: lazy route in `src/App.jsx` wrapped in `G('<module>', ...)`, menu entry in `components/layout/Sidebar.jsx`.
+- Roles and modules: `src/services/roles.js` and `hooks/usePermissions.js` must match the API.
 
-## 3. No Repeated Work
+## Commands
 
-- Do not repeatedly read, search, analyze, or edit the same code without a concrete reason.
-- Reuse previous command results and inspection findings when still valid.
-- Avoid repeating failed commands without changing the underlying approach.
-- Do not create multiple alternative implementations when one suitable solution is clear.
+```bash
+npm run dev                     # port 5173, proxies /api to VITE_API_BASE_URL (default 3004)
+npx eslint <changed files>      # repo has old errors; add none
+npm run build
+```
 
-## 4. Efficient Verification
+## Working rules
 
-- Run the smallest relevant verification first.
-- Do not run full builds, repository-wide linting, or complete test suites for trivial changes unless necessary.
-- Never skip verification when correctness or risk requires it.
-- Never claim a check passed unless it actually ran and succeeded.
-
-## 5. Tool and Terminal Discipline
-
-- Avoid unnecessary terminal commands, directory listings, dependency installation, and repository-wide scans.
-- Do not run long-running commands when a targeted check is sufficient.
-- Do not wait for unrelated background processes.
-- Use parallel operations only when independent and safe.
-
-## 6. Clear Completion Criteria
-
-- Stop when the requested change is complete and adequately verified.
-- Do not continue exploring unrelated improvements.
-- Report modified files, verification performed, and any unresolved issues concisely.
-
-## Priority
-
-Correctness and security first, minimal scope second, execution speed third. Never sacrifice required verification merely to finish faster.
+Smallest complete change; no unrelated refactors or new dependencies; run the smallest relevant check and report honestly. Then follow "definition of done" in `../AGENTS.md`.

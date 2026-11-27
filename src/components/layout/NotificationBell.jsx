@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Bell, BookOpen, CheckCheck, GraduationCap, IndianRupee, Inbox } from 'lucide-react'
+import { Bell, BookOpen, GraduationCap, IndianRupee, Inbox, Trash2 } from 'lucide-react'
 import { fetchStudentEnquiries } from '@/services/studentEnquiryService'
 import { fetchTeacherEnquiries } from '@/services/teacherEnquiryService'
 import { inr, listPayments } from '@/services/adminApi'
@@ -8,10 +8,15 @@ import { usePermissions } from '@/hooks/usePermissions'
 import { PushToggle } from './PushToggle'
 
 const SEEN_KEY = 'wellfind_notif_seen_at'
+const CLEARED_KEY = 'wellfind_notif_cleared_at'
 const ICONS = { student: BookOpen, teacher: GraduationCap, payment: IndianRupee }
 
 const readSeen = () => {
   try { return Number(localStorage.getItem(SEEN_KEY)) || 0 } catch { return 0 }
+}
+
+const readCleared = () => {
+  try { return Number(localStorage.getItem(CLEARED_KEY)) || 0 } catch { return 0 }
 }
 
 function ago(iso) {
@@ -52,7 +57,9 @@ export function NotificationBell({ enabled = true }) {
       for (const x of p.value?.docs || []) out.push({ id: `p${x.id}`, type: 'payment', at: x.paidAt || x.createdAt, title: 'Payment received', text: `${inr(x.amount)}${x.payerName ? ` from ${x.payerName}` : ''}`, to: '/admin/payouts/reports' })
     }
     out.sort((a, b) => new Date(b.at) - new Date(a.at))
-    setItems(out.slice(0, 8))
+    const cleared = readCleared()
+    const active = cleared ? out.filter((i) => new Date(i.at).getTime() > cleared) : out
+    setItems(active.slice(0, 8))
     setLoading(false)
   }, [enabled, can])
 
@@ -71,10 +78,14 @@ export function NotificationBell({ enabled = true }) {
   }, [])
 
   const unread = items.filter((i) => new Date(i.at).getTime() > seenAt).length
-  const markAll = () => {
+  const clearAll = () => {
     const now = Date.now()
-    try { localStorage.setItem(SEEN_KEY, String(now)) } catch { /* ignore */ }
+    try {
+      localStorage.setItem(SEEN_KEY, String(now))
+      localStorage.setItem(CLEARED_KEY, String(now))
+    } catch { /* ignore */ }
     setSeenAt(now)
+    setItems([])
   }
 
   return (
@@ -87,8 +98,14 @@ export function NotificationBell({ enabled = true }) {
       {open && (
         <div className="wf-notif" role="dialog" aria-label="Notifications">
           <div className="wf-notif__head">
-            <div><h3>Notifications</h3><span>{unread > 0 ? `${unread} new` : 'All caught up'}</span></div>
-            <button type="button" onClick={markAll} disabled={unread === 0}><CheckCheck size={14} />Mark all read</button>
+            <div>
+              <h3>Notifications</h3>
+              <span>{items.length === 0 ? 'All caught up' : unread > 0 ? `${unread} new` : 'All caught up'}</span>
+            </div>
+            <button type="button" onClick={clearAll} disabled={items.length === 0} title="Clear all notifications">
+              <Trash2 size={13} />
+              Clear all
+            </button>
           </div>
           <div className="wf-notif__list">
             {loading && items.length === 0 && <div className="wf-notif__empty">Loading…</div>}

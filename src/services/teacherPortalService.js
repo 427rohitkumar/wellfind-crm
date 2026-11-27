@@ -74,3 +74,109 @@ export function loadRazorpayCheckout() {
   })
   return checkoutScript
 }
+
+const STORAGE_KEY_PREFIX = 'wellfind_teacher_payout_settings_'
+
+export function normalizePayoutData(raw, defaultName = '') {
+  if (!raw) return { methods: [], primaryId: null }
+  if (Array.isArray(raw.methods)) {
+    const methods = raw.methods
+    const primary = methods.find((m) => m.isPrimary) || methods[0]
+    return {
+      methods,
+      primaryId: raw.primaryId || (primary ? primary.id : null),
+    }
+  }
+
+  // Convert legacy single-object schema to methods array
+  const methods = []
+  if (raw.accountNumber) {
+    methods.push({
+      id: 'method_bank_1',
+      type: 'bank',
+      accountHolderName: raw.accountHolderName || defaultName || 'Rakesh Sharma',
+      bankName: raw.bankName || 'State Bank of India',
+      accountNumber: raw.accountNumber,
+      ifscCode: raw.ifscCode || 'SBIN0001234',
+      accountType: raw.accountType || 'savings',
+      branchName: raw.branchName || '',
+      isPrimary: raw.preferredMethod === 'bank_transfer' || raw.preferredMethod === 'both' || !raw.preferredMethod,
+      createdAt: raw.lastSavedAt || new Date().toISOString(),
+    })
+  }
+  if (raw.upiId || raw.qrCodeUrl) {
+    methods.push({
+      id: 'method_upi_1',
+      type: 'upi',
+      accountHolderName: raw.accountHolderName || defaultName || 'Rakesh Sharma',
+      upiId: raw.upiId || 'rakesh@okhdfcbank',
+      qrCodeUrl: raw.qrCodeUrl || '',
+      qrFileName: raw.qrFileName || '',
+      isPrimary: raw.preferredMethod === 'upi',
+      createdAt: raw.lastSavedAt || new Date().toISOString(),
+    })
+  }
+
+  const primary = methods.find((m) => m.isPrimary) || methods[0]
+  return {
+    methods,
+    primaryId: primary ? primary.id : null,
+  }
+}
+
+/** Load logged-in teacher's payout settings (Bank + UPI). */
+export async function getMyPayoutSettings(userKey = 'default', defaultName = '') {
+  let data = null
+  // First check API
+  try {
+    const res = await apiRequest('/api/teachers/me/payout-settings')
+    if (res && typeof res === 'object') {
+      const unwrapped = unwrap(res)
+      if (unwrapped) data = unwrapped
+    }
+  } catch {}
+
+  // Fallback to localStorage
+  if (!data) {
+    try {
+      const local = localStorage.getItem(`${STORAGE_KEY_PREFIX}${userKey}`)
+      if (local) {
+        data = JSON.parse(local)
+      } else {
+        const generic = localStorage.getItem(`${STORAGE_KEY_PREFIX}default`)
+        if (generic) data = JSON.parse(generic)
+      }
+    } catch {}
+  }
+
+  return normalizePayoutData(data, defaultName)
+}
+
+/** Save logged-in teacher's payout settings (Bank + UPI). */
+export async function saveMyPayoutSettings(userKey = 'default', payload) {
+  // Always persist locally as baseline
+  try {
+    const serialized = JSON.stringify(payload)
+    localStorage.setItem(`${STORAGE_KEY_PREFIX}${userKey}`, serialized)
+    localStorage.setItem(`${STORAGE_KEY_PREFIX}default`, serialized)
+    localStorage.setItem('wellfind_latest_teacher_payout_details', serialized)
+  } catch {}
+
+  // Sync to API with Cloudinary upload for QR/docs and database persistence
+  const res = await apiRequest('/api/teachers/me/payout-settings', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+  const data = unwrap(res)
+  if (data) {
+    try {
+      const serialized = JSON.stringify(data)
+      localStorage.setItem(`${STORAGE_KEY_PREFIX}${userKey}`, serialized)
+      localStorage.setItem(`${STORAGE_KEY_PREFIX}default`, serialized)
+      localStorage.setItem('wellfind_latest_teacher_payout_details', serialized)
+    } catch {}
+    return data
+  }
+  return payload
+}
+

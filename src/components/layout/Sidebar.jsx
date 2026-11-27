@@ -5,9 +5,35 @@ import { useEnquiryCounts } from '../../context/EnquiryCountContext';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissions } from '@/hooks/usePermissions';
 import { getMyApplication } from '@/services/teacherPortalService';
-import { BarChart3, History, ClipboardCheck, ClipboardList, Mail, GitBranch, IndianRupee, LayoutDashboard, MessageSquare, ShieldCheck, UserRound, Users } from 'lucide-react';
+import { BarChart3, History, ClipboardCheck, ClipboardList, Mail, GitBranch, IndianRupee, LayoutDashboard, MessageSquare, ShieldCheck, UserRound, Users, Wallet, BookOpen, GraduationCap, PlusCircle, TrendingUp, Layers } from 'lucide-react';
 import { clsx } from 'clsx';
 import { InstallPwaButton } from './InstallPwaButton';
+
+function StudentMenu() {
+  const items = [
+    { to: '/student', label: 'Dashboard', icon: LayoutDashboard, end: true },
+    { to: '/student/courses', label: 'My Courses', icon: BookOpen },
+    { to: '/student/tuition', label: 'Offline Tuitions', icon: Users },
+    { to: '/student/profile', label: 'My Profile', icon: UserRound },
+  ];
+  return (
+    <nav className="sidebar__menu" aria-label="Student menu">
+      <div className="sidebar__group">
+        <span className="sidebar__group-title">Student Portal</span>
+        <ul className="sidebar__list" role="menubar">
+          {items.map(({ to, label, icon: Icon, end }) => (
+            <li key={to} className="sidebar__item" role="none">
+              <NavLink to={to} end={end} className="sidebar__button" role="menuitem" title={label}>
+                <Icon className="sidebar__icon" />
+                <span>{label}</span>
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </nav>
+  );
+}
 
 function TeacherMenu() {
   const [approved, setApproved] = useState(false);
@@ -22,6 +48,7 @@ function TeacherMenu() {
   const items = [
     { to: '/teacher', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/teacher/application', label: 'Application Status', icon: ClipboardList },
+    { to: '/teacher/payouts', label: 'Payment Details', icon: Wallet },
     // Available once the application is approved.
     ...(approved
       ? [
@@ -51,16 +78,47 @@ function TeacherMenu() {
   );
 }
 
+function CourseManagerMenu() {
+  const items = [
+    { to: '/admin/course-dashboard', label: 'Studio Dashboard', icon: LayoutDashboard, end: true },
+    { to: '/admin/courses', label: 'All Courses', icon: BookOpen, end: true },
+    { to: '/admin/courses/create', label: 'Create Skill Course', icon: PlusCircle },
+    { to: '/admin/courses/analytics', label: 'Sales & Analytics', icon: TrendingUp },
+    { to: '/admin/courses/categories', label: 'Categories', icon: Layers },
+    { to: '/admin/profile', label: 'My Profile', icon: UserRound },
+  ];
+  return (
+    <nav className="sidebar__menu" aria-label="Course Manager menu">
+      <div className="sidebar__group">
+        <span className="sidebar__group-title">Course Studio (Sailvam AI)</span>
+        <ul className="sidebar__list" role="menubar">
+          {items.map(({ to, label, icon: Icon, end }) => (
+            <li key={to} className="sidebar__item" role="none">
+              <NavLink to={to} end={end} className="sidebar__button" role="menuitem" title={label}>
+                <Icon className="sidebar__icon" />
+                <span>{label}</span>
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </nav>
+  );
+}
+
 export function Sidebar() {
   const { isSidebarCollapsed, isSidebarVisible, isMobile } = useAppShell();
-  const { user, logout } = useAuth();
+  const { user, activeRole, logout } = useAuth();
   const { combinedUnreadTotal, error: countError } = useEnquiryCounts();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const isTeacher = user?.role === 'teacher';
+  const currentRole = activeRole || user?.activeRole || user?.role;
+  const isTeacher = currentRole === 'teacher';
+  const isStudent = currentRole === 'student';
+  const isCourseManager = currentRole === 'course_manager';
   const { can } = usePermissions();
-  const dashboardPath = isTeacher ? '/teacher' : '/admin';
+  const dashboardPath = isStudent ? '/student' : isTeacher ? '/teacher' : isCourseManager ? '/admin/course-dashboard' : '/admin';
 
   const [reportsOpen, setReportsOpen] = useState(() => location.pathname.startsWith('/admin/payouts/reports'));
   const isCollapsed = isSidebarCollapsed && !isMobile;
@@ -99,7 +157,13 @@ export function Sidebar() {
       </header>
 
       <div className="sidebar__content">
-        {isTeacher ? <TeacherMenu /> : (
+        {isStudent ? (
+          <StudentMenu />
+        ) : isTeacher ? (
+          <TeacherMenu />
+        ) : isCourseManager ? (
+          <CourseManagerMenu />
+        ) : (
         <nav className="sidebar__menu" aria-label="Main menu">
           {/* Group 1: Store */}
           <div className="sidebar__group">

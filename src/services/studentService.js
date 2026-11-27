@@ -2,7 +2,7 @@ import { apiRequest } from './apiClient'
 import { initialStudentsData } from '../pages/students/studentsSampleData'
 
 // In-memory session state so local additions, edits, and deletions persist during the session
-let sessionStudents = [...initialStudentsData]
+let sessionStudents = []
 
 /**
  * Fetch students list with support for pagination, sorting, status/class filters, and search.

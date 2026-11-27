@@ -1,22 +1,36 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
 import { NotificationBell } from './NotificationBell';
-import { roleLabel as roleLabelOf } from '@/services/roles';
+import { roleLabel as roleLabelOf, homeForRole, ROLE_LABELS, ADMIN_ROLES } from '@/services/roles';
 import { GlobalSearch } from './GlobalSearch';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAppShell } from '../../context/AppShellContext';
 import { useAuth } from '@/hooks/useAuth';
+import {
+  ShieldCheck,
+  BookOpen,
+  GraduationCap,
+  Users,
+  Repeat,
+  Check,
+  ChevronDown,
+} from 'lucide-react';
 
 export function Navbar() {
   const { isSidebarCollapsed, toggleSidebar } = useAppShell();
-  const { user, logout } = useAuth();
+  const { user, activeRole, switchActiveRole, logout } = useAuth();
   const navigate = useNavigate();
 
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [roleSwitcherOpen, setRoleSwitcherOpen] = useState(false);
 
   const userMenuRef = useRef(null);
+  const roleSwitcherRef = useRef(null);
 
-  const isTeacher = user?.role === 'teacher';
+  const currentRole = activeRole || user?.activeRole || user?.role || 'super_admin';
+  const isTeacher = currentRole === 'teacher';
+  const isStudent = currentRole === 'student';
+  const isCourseManager = currentRole === 'course_manager';
 
   const displayName = useMemo(() => {
     if (user?.name) return user.name;
@@ -24,14 +38,38 @@ export function Navbar() {
       const emailName = user.email.split('@')[0];
       return emailName;
     }
-    return 'Steven Gerrard';
+    return 'Admin';
   }, [user]);
 
   const userEmail = useMemo(() => {
-    return user?.email || (displayName === 'Steven Gerrard' ? 'steven@meridian.com' : 'admin@wellfind.academy');
-  }, [user, displayName]);
+    return user?.email || 'admin@wellfind.academy';
+  }, [user]);
 
-  const roleLabel = useMemo(() => roleLabelOf(user?.role || user?.roles?.[0]) || 'Super Admin', [user]);
+  const currentRoleLabel = useMemo(() => roleLabelOf(currentRole) || 'Super Admin', [currentRole]);
+
+  // Determine available admin roles for switching (strictly admin/staff roles only, NO teacher or student)
+  const availableRoles = useMemo(() => {
+    if (!user) return [];
+    const assigned = Array.isArray(user.roles) && user.roles.length > 0 ? user.roles : (user.role ? [user.role] : []);
+    // Strictly filter to only ADMIN_ROLES (super_admin + staff roles like course_manager). Excludes teacher & student.
+    const validAdminRoles = assigned.filter((r) => ADMIN_ROLES.includes(r));
+    return Array.from(new Set(validAdminRoles));
+  }, [user]);
+
+  // Strictly show switcher ONLY if user actually has MORE THAN ONE admin/staff role assigned
+  const canSwitchRoles = availableRoles.length > 1;
+
+  const handleRoleSelect = (newRole) => {
+    if (newRole === currentRole) {
+      setRoleSwitcherOpen(false);
+      return;
+    }
+    switchActiveRole(newRole);
+    setRoleSwitcherOpen(false);
+    setUserMenuOpen(false);
+    const destination = homeForRole(newRole) || '/admin';
+    navigate(destination);
+  };
 
   const handleLogout = async () => {
     setUserMenuOpen(false);
@@ -44,11 +82,15 @@ export function Navbar() {
       if (userMenuRef.current && !userMenuRef.current.contains(event.target)) {
         setUserMenuOpen(false);
       }
+      if (roleSwitcherRef.current && !roleSwitcherRef.current.contains(event.target)) {
+        setRoleSwitcherOpen(false);
+      }
     }
 
     function handleKeyDown(event) {
       if (event.key === 'Escape') {
         setUserMenuOpen(false);
+        setRoleSwitcherOpen(false);
       }
     }
 
@@ -59,6 +101,14 @@ export function Navbar() {
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, []);
+
+  const getRoleIcon = (r) => {
+    if (r === 'super_admin') return <ShieldCheck size={14} className="text-primary" />;
+    if (r === 'course_manager') return <BookOpen size={14} className="text-info" />;
+    if (r === 'teacher') return <GraduationCap size={14} className="text-success" />;
+    if (r === 'student') return <Users size={14} className="text-warning" />;
+    return <ShieldCheck size={14} />;
+  };
 
   return (
     <header className="navbar" role="banner">
@@ -87,14 +137,101 @@ export function Navbar() {
         </svg>
       </button>
 
-      {/* Global search (admin) */}
-      {!isTeacher && <GlobalSearch />}
+      {/* Global search (admin & course manager) */}
+      {!isTeacher && !isStudent && <GlobalSearch />}
 
       {/* Right actions */}
       <div className="ms-auto flex items-center">
-        <div className="flex gap-1.5 sm:gap-2 items-center">
-          <NotificationBell enabled={!isTeacher} />
+        <div className="flex gap-2 sm:gap-3 items-center">
+          
+          {/* Active Role Switcher Pill in Top Bar */}
+          {canSwitchRoles && (
+            <div className="relative" ref={roleSwitcherRef}>
+              <button
+                type="button"
+                onClick={() => setRoleSwitcherOpen((prev) => !prev)}
+                className="button button--ghost button--sm"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '4px 10px',
+                  borderRadius: 20,
+                  fontSize: 12,
+                  fontWeight: 600,
+                  background: isCourseManager
+                    ? 'rgba(37, 99, 235, 0.08)'
+                    : 'var(--color-card-muted, rgba(0,0,0,0.04))',
+                  border: isCourseManager
+                    ? '1px solid rgba(37, 99, 235, 0.3)'
+                    : '1px solid var(--color-border)',
+                  color: isCourseManager ? '#2563eb' : 'var(--color-foreground)',
+                }}
+                title="Click to switch portal / role"
+              >
+                {getRoleIcon(currentRole)}
+                <span className="hidden sm:inline">{currentRoleLabel}</span>
+                <Repeat size={12} style={{ opacity: 0.6 }} />
+              </button>
 
+              {roleSwitcherOpen && (
+                <div
+                  className="navbar-profile-dropdown"
+                  style={{
+                    position: 'absolute',
+                    top: '100%',
+                    right: 0,
+                    marginTop: 6,
+                    width: 240,
+                    zIndex: 100,
+                  }}
+                  role="menu"
+                >
+                  <div style={{ padding: '8px 12px', borderBottom: '1px solid var(--color-border)' }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-muted-foreground)', letterSpacing: '0.05em' }}>
+                      Switch Workspace / Role
+                    </span>
+                  </div>
+                  <div style={{ padding: '4px 0' }}>
+                    {availableRoles.map((r) => {
+                      const isActive = r === currentRole;
+                      return (
+                        <button
+                          key={r}
+                          type="button"
+                          onClick={() => handleRoleSelect(r)}
+                          style={{
+                            width: '100%',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            padding: '8px 12px',
+                            background: isActive ? 'rgba(37, 99, 235, 0.06)' : 'transparent',
+                            border: 'none',
+                            textAlign: 'left',
+                            cursor: 'pointer',
+                            fontSize: 13,
+                            fontWeight: isActive ? 600 : 400,
+                            color: isActive ? '#2563eb' : 'var(--color-foreground)',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            {getRoleIcon(r)}
+                            <span>{ROLE_LABELS[r] || r}</span>
+                          </div>
+                          {isActive && <Check size={14} className="text-primary" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          <NotificationBell enabled={!isTeacher && !isStudent} />
+
+          {/* User Menu */}
           <div className="relative menu" ref={userMenuRef}>
             <button
               type="button"
@@ -139,15 +276,15 @@ export function Navbar() {
                 data-state="open"
                 role="menu"
               >
-                {/* User Identity Section: Email and Role only */}
+                {/* User Identity Section */}
                 <div className="navbar-profile-header">
                   <div className="navbar-profile-email" title={userEmail}>
                     {userEmail}
                   </div>
-                  {roleLabel && (
+                  {currentRoleLabel && (
                     <div className="navbar-profile-role-wrapper">
                       <span className="navbar-profile-role-badge">
-                        {roleLabel}
+                        {currentRoleLabel}
                       </span>
                     </div>
                   )}
@@ -155,7 +292,7 @@ export function Navbar() {
 
                 {/* Profile Option */}
                 <NavLink
-                  to={isTeacher ? '/teacher/profile' : '/admin/profile'}
+                  to={isStudent ? '/student/profile' : isTeacher ? '/teacher/profile' : '/admin/profile'}
                   className="navbar-profile-item"
                   role="menuitem"
                   onClick={() => setUserMenuOpen(false)}
@@ -174,6 +311,36 @@ export function Navbar() {
                   </svg>
                   <span>Profile</span>
                 </NavLink>
+
+                {/* If multiple roles available, show Switch Option in profile menu too */}
+                {canSwitchRoles && (
+                  <>
+                    <hr className="navbar-profile-divider" />
+                    <div style={{ padding: '6px 12px 2px' }}>
+                      <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-muted-foreground)' }}>
+                        Switch Admin Role
+                      </span>
+                    </div>
+                    {availableRoles.map((r) => {
+                      const isActive = r === currentRole;
+                      return (
+                        <button
+                          key={`menu-${r}`}
+                          type="button"
+                          className="navbar-profile-item"
+                          onClick={() => handleRoleSelect(r)}
+                          style={{
+                            fontWeight: isActive ? 600 : 400,
+                            color: isActive ? '#2563eb' : 'inherit',
+                          }}
+                        >
+                          {getRoleIcon(r)}
+                          <span>Switch to {ROLE_LABELS[r] || r}</span>
+                        </button>
+                      );
+                    })}
+                  </>
+                )}
 
                 {/* Subtle Divider */}
                 <hr className="navbar-profile-divider" />

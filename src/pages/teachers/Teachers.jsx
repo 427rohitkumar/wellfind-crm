@@ -86,7 +86,7 @@ export default function Teachers() {
   const { can } = usePermissions()
   const canWrite = (m) => can(m, 'write')
   const navigate = useNavigate()
-  const [teachers, setTeachers] = useState(initialTeachersData)
+  const [teachers, setTeachers] = useState([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [feeFilter, setFeeFilter] = useState('')

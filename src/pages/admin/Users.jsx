@@ -1,5 +1,5 @@
 import { TableLoader } from '@/components/ui/Loaders'
-import { useCallback, useState } from 'react'
+import { useCallback, useState, useEffect } from 'react'
 import { KeyRound, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { Button, Card } from '@/components/ui'
 import {
@@ -10,9 +10,11 @@ import { getAuthUser } from '@/services/apiClient'
 import { FormRow, Modal, Notice, Pager, StatusBadge } from './adminUi'
 import { inputCls, useLoad } from './useLoad'
 import { ROLE_LABELS, ROLE_SUMMARY, STAFF_ROLES } from '@/services/roles'
+import { useAuth } from '@/hooks/useAuth'
 
 export default function Users() {
   const me = getAuthUser()
+  const { user: authUser, token, setSession } = useAuth()
   const [page, setPage] = useState(1)
   const [role, setRole] = useState('all')
   const [status, setStatus] = useState('all')
@@ -21,6 +23,15 @@ export default function Users() {
   const [msg, setMsg] = useState({ error: '', success: '' })
   const [modal, setModal] = useState(null) // {type:'create'|'edit'|'password', user?, password?}
   const [busyId, setBusyId] = useState(null)
+
+  // Auto-search debounce as user types
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setPage(1)
+      setQuery(search.trim())
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [search])
 
   const { data, loading, error, reload } = useLoad(
     () => listUsers({ page, limit: 10, role, status, search: query }),
@@ -103,10 +114,49 @@ export default function Users() {
               {!loading && users.map((u) => {
                 const self = me && String(me.id) === String(u.id)
                 const busy = busyId === u.id
+                const rawRoles = Array.isArray(u.roles) && u.roles.length > 0 ? u.roles : [u.role]
+                const userRoles = Array.from(
+                  new Set(
+                    [
+                      u.role,
+                      ...rawRoles.map((r) => (typeof r === 'object' && r ? r.value || r.role || r.id : r)),
+                    ].filter(Boolean)
+                  )
+                )
                 return (
                   <tr key={u.id}>
                     <td className="wf-cell-title">{u.email}{self && <span className="wf-chip" style={{ marginLeft: 8 }}>you</span>}</td>
-                    <td><span className={`wf-chip${u.role === 'teacher' ? '' : ' wf-chip--staff'}`}>{ROLE_LABELS[u.role] || u.role}</span></td>
+                    <td>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                        {userRoles.map((r) => {
+                          let badgeStyle = {
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            padding: '3px 8px',
+                            borderRadius: '6px',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            lineHeight: 1.2,
+                          }
+                          if (r === 'super_admin') {
+                            badgeStyle = { ...badgeStyle, background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe' }
+                          } else if (r === 'course_manager') {
+                            badgeStyle = { ...badgeStyle, background: '#f0fdf4', color: '#15803d', border: '1px solid #bbf7d0' }
+                          } else if (r === 'teacher') {
+                            badgeStyle = { ...badgeStyle, background: '#f8fafc', color: '#475569', border: '1px solid #cbd5e1' }
+                          } else if (r === 'student') {
+                            badgeStyle = { ...badgeStyle, background: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca' }
+                          } else {
+                            badgeStyle = { ...badgeStyle, background: '#faf5ff', color: '#7e22ce', border: '1px solid #e9d5ff' }
+                          }
+                          return (
+                            <span key={r} style={badgeStyle}>
+                              {ROLE_LABELS[r] || r}
+                            </span>
+                          )
+                        })}
+                      </div>
+                    </td>
                     <td><StatusBadge status={u.status} /></td>
                     <td style={{ whiteSpace: 'nowrap' }}>{fmtDateTime(u.createdAt)}</td>
                     <td>
@@ -150,7 +200,14 @@ export default function Users() {
         <UserForm
           user={modal.user}
           onClose={() => setModal(null)}
-          onSaved={(text) => { setModal(null); setMsg({ error: '', success: text }); reload() }}
+          onSaved={(text, updatedDoc) => {
+            setModal(null)
+            setMsg({ error: '', success: text })
+            if (updatedDoc && me && String(me.id) === String(updatedDoc.id)) {
+              setSession(token, { ...authUser, ...updatedDoc })
+            }
+            reload()
+          }}
         />
       )}
       {modal?.type === 'password' && (
@@ -172,12 +229,42 @@ export default function Users() {
 
 function UserForm({ user, onClose, onSaved }) {
   const editing = Boolean(user)
+  const rawRoles = Array.isArray(user?.roles) && user.roles.length > 0 ? user.roles : (user?.role ? [user.role] : ['teacher'])
+  const initialRoles = Array.from(
+    new Set([
+      user?.role,
+      ...rawRoles.map((r) => (typeof r === 'object' && r ? r.value || r.role || r.id : r)),
+    ].filter(Boolean))
+  )
   const [form, setForm] = useState({
-    email: user?.email || '', password: '', role: user?.role || 'teacher', status: user?.status || 'active',
+    email: user?.email || '',
+    password: '',
+    role: user?.role || initialRoles[0] || 'teacher',
+    roles: initialRoles.length > 0 ? initialRoles : ['teacher'],
+    status: user?.status || 'active',
   })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+
+  const toggleAssignedRole = (r) => {
+    setForm((f) => {
+      const exists = f.roles.includes(r)
+      const nextRoles = exists ? f.roles.filter((x) => x !== r) : [...f.roles, r]
+      const finalRoles = nextRoles.length > 0 ? nextRoles : [r]
+      const nextPrimary = finalRoles.includes(f.role) ? f.role : finalRoles[0]
+      return { ...f, roles: finalRoles, role: nextPrimary }
+    })
+  }
+
+  const handlePrimaryRoleChange = (e) => {
+    const newRole = e.target.value
+    setForm((f) => ({
+      ...f,
+      role: newRole,
+      roles: f.roles.includes(newRole) ? f.roles : [...f.roles, newRole],
+    }))
+  }
 
   const submit = useCallback(async (e) => {
     e.preventDefault()
@@ -185,11 +272,21 @@ function UserForm({ user, onClose, onSaved }) {
     if (!editing && form.password.length < 8) return setError('Password must be at least 8 characters.')
     setSaving(true)
     try {
+      const finalRoles = Array.from(new Set([form.role, ...form.roles])).filter(Boolean)
       if (editing) {
-        await updateUser(user.id, { email: form.email.trim(), role: form.role, status: form.status })
-        onSaved('User updated.')
+        await updateUser(user.id, {
+          email: form.email.trim(),
+          role: form.role,
+          roles: finalRoles,
+          status: form.status,
+        })
+        onSaved('User updated.', { ...user, role: form.role, roles: finalRoles, status: form.status })
       } else {
-        await createUser({ ...form, email: form.email.trim() })
+        await createUser({
+          ...form,
+          email: form.email.trim(),
+          roles: finalRoles,
+        })
         onSaved('User created.')
       }
     } catch (err) {
@@ -198,6 +295,8 @@ function UserForm({ user, onClose, onSaved }) {
       setSaving(false)
     }
   }, [editing, form, onSaved, user])
+
+  const selectableRoles = ['super_admin', ...STAFF_ROLES, 'teacher', 'student']
 
   return (
     <Modal title={editing ? 'Edit user' : 'New user'} onClose={onClose}>
@@ -210,20 +309,72 @@ function UserForm({ user, onClose, onSaved }) {
           </FormRow>
         )}
         <div className="wf-grid-2">
-          <FormRow label="Role">
-            <select className={inputCls} value={form.role} onChange={set('role')}>
+          <FormRow label="Primary Role">
+            <select className={inputCls} value={form.role} onChange={handlePrimaryRoleChange}>
+              <optgroup label="Course & LMS">
+                <option value="course_manager">{ROLE_LABELS.course_manager}</option>
+              </optgroup>
               <optgroup label="Admin side (CRM staff)">
                 <option value="super_admin">{ROLE_LABELS.super_admin}</option>
-                {STAFF_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+                {STAFF_ROLES.filter((r) => r !== 'course_manager').map((r) => (
+                  <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+                ))}
               </optgroup>
-              <optgroup label="Teacher portal"><option value="teacher">{ROLE_LABELS.teacher}</option></optgroup>
+              <optgroup label="Portals">
+                <option value="teacher">{ROLE_LABELS.teacher}</option>
+                <option value="student">{ROLE_LABELS.student}</option>
+              </optgroup>
             </select>
           </FormRow>
           <FormRow label="Status">
             <select className={inputCls} value={form.status} onChange={set('status')}>{USER_STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
           </FormRow>
         </div>
-        <div className="wf-callout"><b>{ROLE_LABELS[form.role] || form.role}</b><span>{ROLE_SUMMARY[form.role] || 'Signs in to the teacher portal.'}</span></div>
+
+        {/* Multi-role assignment checkboxes */}
+        <div style={{ marginTop: 12, marginBottom: 12, padding: '12px 14px', background: 'var(--color-card-muted, rgba(0,0,0,0.02))', borderRadius: 8, border: '1px solid var(--color-border)' }}>
+          <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+            Assigned Roles (Multi-Role Switcher):
+          </label>
+          <p style={{ fontSize: 12, color: 'var(--color-muted-foreground)', margin: '0 0 10px' }}>
+            Check all roles this user can switch between in their portal:
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 8 }}>
+            {selectableRoles.map((r) => {
+              const checked = form.roles.includes(r)
+              const isPrimary = form.role === r
+              return (
+                <label
+                  key={r}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    fontSize: 12,
+                    cursor: 'pointer',
+                    padding: '4px 8px',
+                    borderRadius: 6,
+                    background: checked ? 'rgba(37, 99, 235, 0.08)' : 'transparent',
+                    border: checked ? '1px solid rgba(37, 99, 235, 0.3)' : '1px solid transparent',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleAssignedRole(r)}
+                  />
+                  <span>{ROLE_LABELS[r] || r}</span>
+                  {isPrimary && <small style={{ color: '#2563eb', fontWeight: 600 }}>(Primary)</small>}
+                </label>
+              )
+            })}
+          </div>
+        </div>
+
+        <div className="wf-callout">
+          <b>{ROLE_LABELS[form.role] || form.role}</b>
+          <span>{ROLE_SUMMARY[form.role] || 'Assigned user role.'}</span>
+        </div>
         <div className="wf-formfoot">
           <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
           <Button type="submit" loading={saving}>{editing ? 'Save' : 'Create'}</Button>

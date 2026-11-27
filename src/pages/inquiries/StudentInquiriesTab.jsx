@@ -11,6 +11,42 @@ import {
 import { getStudentStatusOptions } from '@/services/studentEnquiryService'
 import { useEnquiryCounts } from '@/context/EnquiryCountContext'
 
+const formatInquiryDateTime = (v) => {
+  if (!v) return '—'
+  const d = new Date(v)
+  if (Number.isNaN(d.getTime())) return '—'
+  return d.toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  })
+}
+
+const formatInquiryDate = (v) => {
+  if (!v) return '—'
+  const d = new Date(v)
+  if (Number.isNaN(d.getTime())) return '—'
+  return d.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  })
+}
+
+const formatInquiryTime = (v) => {
+  if (!v) return '—'
+  const d = new Date(v)
+  if (Number.isNaN(d.getTime())) return '—'
+  return d.toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  })
+}
+
 export function StudentInquiriesTab({
   inquiries = [],
   loading = false,
@@ -103,7 +139,7 @@ export function StudentInquiriesTab({
             sortDirection={sortConfig.key === 'createdAt' ? sortConfig.direction : null}
             onSort={() => onSort('createdAt')}
           >
-            Date
+            Inquiry Time
           </TableHeaderCell>
           <TableHeaderCell scope="col" align="end" sticky="right" className="smart-table-sticky-actions smart-table-sticky-actions-head">
             <span className="sr-only">Actions</span>
@@ -190,8 +226,20 @@ export function StudentInquiriesTab({
                       >
                         {enquiry.name}
                       </Link>
-                      <div className="text-xs text-muted-foreground font-mono">
-                        #{enquiry.id}
+                      <div className="text-xs text-muted-foreground font-mono flex items-center gap-1.5 flex-wrap mt-0.5">
+                        <span>#{enquiry.id}</span>
+                        {enquiry.createdAt && (
+                          <>
+                            <span className="text-muted-foreground/40">•</span>
+                            <span
+                              className="inline-flex items-center gap-1 text-[11px] font-sans text-muted-foreground whitespace-nowrap"
+                              title={`Inquiry received on ${formatInquiryDateTime(enquiry.createdAt)}`}
+                            >
+                              <Clock size={11} className="shrink-0 text-muted-foreground" />
+                              <span>{formatInquiryDateTime(enquiry.createdAt)}</span>
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -296,15 +344,21 @@ export function StudentInquiriesTab({
                   </div>
                 </TableCell>
 
-                {/* Submitted Date */}
+                {/* Submitted Date & Time (createdAt - inquiry arrival time) */}
                 <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                  {enquiry.createdAt
-                    ? new Date(enquiry.createdAt).toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric',
-                      })
-                    : '—'}
+                  {enquiry.createdAt ? (
+                    <div className="flex flex-col gap-0.5" title={`Inquiry arrived: ${formatInquiryDateTime(enquiry.createdAt)}`}>
+                      <span className="font-medium text-foreground">
+                        {formatInquiryDate(enquiry.createdAt)}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+                        <Clock size={11} className="shrink-0 text-muted-foreground" />
+                        {formatInquiryTime(enquiry.createdAt)}
+                      </span>
+                    </div>
+                  ) : (
+                    '—'
+                  )}
                 </TableCell>
 
                 {/* Actions */}

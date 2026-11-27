@@ -2,7 +2,7 @@ import { PageLoader } from '@/components/ui/Loaders'
 import { Link } from 'react-router-dom'
 import {
   ArrowRight, CheckCircle2, ClipboardCheck, FileText, GraduationCap, IndianRupee, RefreshCw,
-  Upload, UserRound, Users,
+  Upload, UserRound, Users, Wallet,
 } from 'lucide-react'
 import { Button, Card } from '@/components/ui'
 import { useAuth } from '@/hooks/useAuth'
@@ -102,6 +102,7 @@ export default function TeacherDashboard() {
               <Link to="/teacher/application" className="wf-shortcut"><ClipboardCheck size={20} /><b>Application status</b><span>Track every step</span></Link>
               <Link to="/teacher/application#documents" className="wf-shortcut"><Upload size={20} /><b>Upload documents</b><span>{docsDone} of 2 uploaded</span></Link>
               {app.payment.canPay && <Link to="/teacher/application" className="wf-shortcut is-hot"><IndianRupee size={20} /><b>Pay registration fee</b><span>Valid for 1 year</span></Link>}
+              <Link to="/teacher/payouts" className="wf-shortcut"><Wallet size={20} /><b>Payment details</b><span>Bank &amp; UPI for payouts</span></Link>
               {app.approved && <Link to="/teacher/students" className="wf-shortcut"><Users size={20} /><b>My students</b><span>Allocations and responses</span></Link>}
               {app.approved && <Link to="/teacher/fees" className="wf-shortcut"><GraduationCap size={20} /><b>Fees &amp; history</b><span>Registration and payouts</span></Link>}
               {app.approved && <Link to="/teacher/profile" className="wf-shortcut"><UserRound size={20} /><b>My profile</b><span>Your details</span></Link>}

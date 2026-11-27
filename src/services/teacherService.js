@@ -2,7 +2,7 @@ import { apiRequest, fetchPrivateDocumentBlob } from './apiClient'
 import { initialTeachersData } from '../pages/teachers/teachersSampleData'
 
 // In-memory session state for local fallback and offline editing
-let sessionTeachers = [...initialTeachersData]
+let sessionTeachers = []
 
 function normalizeTeacherDoc(doc) {
   if (!doc) return null

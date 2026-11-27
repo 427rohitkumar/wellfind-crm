@@ -396,7 +396,7 @@ export default function TeacherEnquiryDetail() {
             {getStatusBadge(data.applicationStatus)}
           </div>
           <p className="page__description">
-            Submitted {data.createdAt ? new Date(data.createdAt).toLocaleDateString() : 'recently'} &bull; Review credentials, verify KYC files, and track decision audits.
+            Submitted {data.createdAt ? new Date(data.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) : 'recently'} &bull; Review credentials, verify KYC files, and track decision audits.
           </p>
         </div>
 
@@ -917,8 +917,8 @@ function TeacherAccountForm({ email, onEmail, password, onPassword, disabled }) 
       <div className="wf-acct__head">
         <KeyRound size={16} />
         <div>
-          <b>Create teacher login</b>
-          <span>Created when you save. The teacher uses it to sign in to their dashboard; the credentials are emailed to them.</span>
+          <b>Create teacher login & send shortlisted email</b>
+          <span>Created when you save. The teacher receives an official congratulations email with their login credentials and clear instructions to reset the temporary password via &ldquo;Forgot Password&rdquo; before logging in.</span>
         </div>
       </div>
       <label className="wf-field">
@@ -943,7 +943,9 @@ function CredentialsNotice({ creds, onClose }) {
   const [copied, setCopied] = useState(false)
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(`Email: ${creds.email}\nPassword: ${creds.password}`)
+      await navigator.clipboard.writeText(
+        `Teacher Portal: ${window.location.origin}\nLogin Email: ${creds.email}\nTemporary Password: ${creds.password}\n\nSecurity Notice: This is a temporary password. Please click 'Forgot Password' on the login screen to reset your password before logging in.`
+      )
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
@@ -956,14 +958,17 @@ function CredentialsNotice({ creds, onClose }) {
         <Check size={16} />
         <div>
           <b>{creds.mailSent ? 'Account created and credentials emailed' : 'Account created. Email not sent'}</b>
-          <span>{creds.mailSent ? `Sent to ${creds.email}.` : 'SMTP is not set up yet, so share these credentials with the teacher yourself. They are shown only now.'}</span>
+          <span>{creds.mailSent ? `Congratulations email sent to ${creds.email} with credentials and forgot-password instructions.` : 'SMTP is not set up yet, so share these credentials with the teacher yourself. They are shown only now.'}</span>
         </div>
         <button type="button" className="wf-acct__x" onClick={onClose} aria-label="Dismiss"><X size={14} /></button>
       </div>
       <div className="wf-acct__creds">
         <div><small>Email</small><code>{creds.email}</code></div>
-        <div><small>Password</small><code>{creds.password}</code></div>
+        <div><small>Temporary Password</small><code>{creds.password}</code></div>
         <button type="button" onClick={copy}><Copy size={14} />{copied ? 'Copied' : 'Copy'}</button>
+      </div>
+      <div style={{ marginTop: 8, padding: '6px 10px', background: '#FFFBEB', borderRadius: 6, border: '1px solid #FCD34D', fontSize: 11.5, color: '#92400E' }}>
+        ⚠️ <b>Temporary Password:</b> Instruct the teacher to use &ldquo;Forgot Password&rdquo; on the login page to set their own permanent password before first login.
       </div>
     </div>
   )

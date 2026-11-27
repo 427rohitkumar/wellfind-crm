@@ -13,6 +13,12 @@ import {
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => getAuthToken());
   const [user, setUser] = useState(() => getAuthUser());
+  const [activeRole, setActiveRole] = useState(() => {
+    const saved = localStorage.getItem('wellfind_active_role');
+    const u = getAuthUser();
+    if (saved) return saved;
+    return u?.role || null;
+  });
   const [isLoading, setIsLoading] = useState(false);
 
   // Sync state if unauthorized event is fired
@@ -20,6 +26,8 @@ export function AuthProvider({ children }) {
     const handleUnauthorized = () => {
       setToken('');
       setUser(null);
+      setActiveRole(null);
+      localStorage.removeItem('wellfind_active_role');
       clearAuthSession();
     };
 
@@ -29,9 +37,24 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  // Sessions created before roles existed have no permission map: fetch it once.
+  // Update activeRole if user changes
   useEffect(() => {
-    if (!token || !user || user.permissions || user.role === 'teacher') return;
+    if (user) {
+      const saved = localStorage.getItem('wellfind_active_role');
+      const assigned = Array.isArray(user.roles) && user.roles.length > 0 ? user.roles : [user.role];
+      if (saved && (assigned.includes(saved) || user.role === 'super_admin')) {
+        setActiveRole(saved);
+      } else {
+        const fallback = user.role || assigned[0];
+        setActiveRole(fallback);
+        localStorage.setItem('wellfind_active_role', fallback);
+      }
+    }
+  }, [user]);
+
+  // Sessions created before roles existed have no permission map or multi-roles: fetch once.
+  useEffect(() => {
+    if (!token || !user || (user.permissions && user.roles) || user.role === 'teacher') return;
     let alive = true;
     apiRequest('/api/auth/me')
       .then((res) => {
@@ -44,13 +67,27 @@ export function AuthProvider({ children }) {
     return () => { alive = false; };
   }, [token, user]);
 
+  const switchActiveRole = useCallback((newRole) => {
+    setActiveRole(newRole);
+    localStorage.setItem('wellfind_active_role', newRole);
+    if (user) {
+      const nextUser = { ...user, activeRole: newRole };
+      setUser(nextUser);
+      setAuthSession(token, nextUser);
+    }
+  }, [user, token]);
+
   const login = useCallback(async (email, password) => {
     setIsLoading(true);
     try {
       const res = await loginAdmin(email, password);
       if (res?.token && res?.user) {
         setToken(res.token);
-        setUser(res.user);
+        const roles = Array.isArray(res.user.roles) && res.user.roles.length > 0 ? res.user.roles : [res.user.role];
+        const initialRole = res.user.role || roles[0];
+        setActiveRole(initialRole);
+        localStorage.setItem('wellfind_active_role', initialRole);
+        setUser({ ...res.user, roles, activeRole: initialRole });
         return res;
       }
       throw new Error('Invalid response from authentication server.');
@@ -66,16 +103,31 @@ export function AuthProvider({ children }) {
     } finally {
       setToken('');
       setUser(null);
+      setActiveRole(null);
+      localStorage.removeItem('wellfind_active_role');
       clearAuthSession();
       setIsLoading(false);
     }
   }, []);
 
+  const effectiveUser = useMemo(() => {
+    if (!user) return null;
+    const roles = Array.isArray(user.roles) && user.roles.length > 0 ? user.roles : [user.role];
+    const currentActive = activeRole || user.activeRole || user.role;
+    return {
+      ...user,
+      roles,
+      activeRole: currentActive,
+    };
+  }, [user, activeRole]);
+
   const value = useMemo(
     () => ({
       token,
-      user,
-      isAuthenticated: Boolean(token && user),
+      user: effectiveUser,
+      activeRole: effectiveUser?.activeRole || null,
+      switchActiveRole,
+      isAuthenticated: Boolean(token && effectiveUser),
       isLoading,
       login,
       logout,
@@ -85,7 +137,7 @@ export function AuthProvider({ children }) {
         setAuthSession(newToken, newUser);
       },
     }),
-    [token, user, isLoading, login, logout]
+    [token, effectiveUser, switchActiveRole, isLoading, login, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

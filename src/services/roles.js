@@ -1,9 +1,18 @@
 /** Staff roles of the CRM (admin side) and what each one is for. Mirrors the API's lib/permissions.ts. */
-export const STAFF_ROLES = ['operations_manager', 'student_counselor', 'teacher_coordinator', 'finance_manager', 'marketing_analyst', 'support_executive']
+export const STAFF_ROLES = [
+  'course_manager',
+  'operations_manager',
+  'student_counselor',
+  'teacher_coordinator',
+  'finance_manager',
+  'marketing_analyst',
+  'support_executive',
+]
 export const ADMIN_ROLES = ['super_admin', ...STAFF_ROLES]
 
 export const ROLE_LABELS = {
   super_admin: 'Super Admin',
+  course_manager: 'Course Manager',
   operations_manager: 'Operations Manager',
   student_counselor: 'Student Counselor',
   teacher_coordinator: 'Teacher Coordinator',
@@ -11,16 +20,20 @@ export const ROLE_LABELS = {
   marketing_analyst: 'Marketing Analyst',
   support_executive: 'Support Executive',
   teacher: 'Teacher',
+  student: 'Student',
 }
 
 export const ROLE_SUMMARY = {
-  super_admin: 'Full access to everything, including user management, payments and analytics.',
+  super_admin: 'Full access to everything, including user management, payments, and system operations.',
+  course_manager: 'Dedicated course studio: create & curate skill courses, categories, roadmaps, and sales analytics.',
   operations_manager: 'Runs day-to-day operations: enquiries, students, teachers, tests, allocation and mail. Can view analytics. No payments or user management.',
   student_counselor: 'Handles parents and students: enquiries, students, tests and teacher allocation. Can see teachers. No payments, analytics or teacher onboarding.',
   teacher_coordinator: 'Recruits and verifies teachers: applications, evaluation, KYC, approval and accounts. Can see allocations. No student data or payments.',
   finance_manager: 'Owns money: payments, teacher fees, payouts and commission reports. Can view students, teachers and allocations (read-only).',
   marketing_analyst: 'Tracks the website and leads: Google Analytics and student enquiries (read-only).',
   support_executive: 'Read-only view of enquiries, students, teachers, tests and allocations. Cannot change anything.',
+  teacher: 'Teacher: view allocated students, manage class sessions, track fees and monthly payouts.',
+  student: 'Student: view enrolled online courses, track offline tuition classes, schedule, and learning progress.',
 }
 
 export const MODULE_LABELS = {
@@ -34,12 +47,15 @@ export const MODULE_LABELS = {
   payments: 'Payments & payouts',
   analytics: 'Google Analytics',
   users: 'User management',
+  courses: 'Course Management',
 }
 
-/** Single source of truth for role -> home route. Add `student` here when that portal exists. */
+/** Single source of truth for role -> home route. */
 export const ROLE_HOME = {
   teacher: '/teacher',
-  ...Object.fromEntries(ADMIN_ROLES.map((r) => [r, '/admin'])),
+  student: '/student',
+  course_manager: '/admin/course-dashboard',
+  ...Object.fromEntries(ADMIN_ROLES.map((r) => [r, r === 'course_manager' ? '/admin/course-dashboard' : '/admin'])),
 }
 
 export const homeForRole = (role) => ROLE_HOME[role] || null

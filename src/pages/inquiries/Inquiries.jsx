@@ -164,6 +164,20 @@ export default function Inquiries() {
             setStudentTotalPages(res?.totalPages ?? 1)
             setAuthErrorBanner(null)
             setStudentAuthError(false)
+
+            // Warm teacher inquiries cache in background so tab switches feel instantaneous
+            const teacherPrefetchParams = {
+              page: 1,
+              limit: 10,
+              sort: '-createdAt',
+              status: '',
+              search: '',
+            }
+            if (!peek(['teacher-enquiries', teacherPrefetchParams])) {
+              revalidate(['teacher-enquiries', teacherPrefetchParams], () =>
+                fetchTeacherEnquiries(teacherPrefetchParams)
+              ).catch(() => {})
+            }
           }
         } catch (err) {
           if (!ignore) {
@@ -223,6 +237,20 @@ export default function Inquiries() {
             setTeacherTotalPages(res?.totalPages ?? 1)
             setAuthErrorBanner(null)
             setTeacherAuthError(false)
+
+            // Warm student inquiries cache in background
+            const studentPrefetchParams = {
+              page: 1,
+              limit: 10,
+              sort: '-createdAt',
+              status: '',
+              search: '',
+            }
+            if (!peek(['student-enquiries', studentPrefetchParams])) {
+              revalidate(['student-enquiries', studentPrefetchParams], () =>
+                fetchStudentEnquiries(studentPrefetchParams)
+              ).catch(() => {})
+            }
           }
         } catch (err) {
           if (!ignore) {

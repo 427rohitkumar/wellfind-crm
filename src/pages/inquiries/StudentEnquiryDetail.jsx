@@ -282,7 +282,7 @@ export default function StudentEnquiryDetail() {
             {getStatusBadge(data.enquiryStatus)}
           </div>
           <p className="page__description">
-            Submitted {data.createdAt ? new Date(data.createdAt).toLocaleDateString() : 'recently'} &bull; Review student requirements, tutor assignment, and status transitions.
+            Submitted {data.createdAt ? new Date(data.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) : 'recently'} &bull; Review student requirements, tutor assignment, and status transitions.
           </p>
         </div>
 

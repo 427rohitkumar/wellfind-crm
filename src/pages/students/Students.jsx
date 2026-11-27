@@ -44,8 +44,8 @@ import {
 
 export default function Students() {
   const navigate = useNavigate()
-  const [studentsList, setStudentsList] = useState(initialStudentsData)
-  const [loading, setLoading] = useState(false)
+  const [studentsList, setStudentsList] = useState([])
+  const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [classFilter, setClassFilter] = useState('')
@@ -104,7 +104,12 @@ export default function Students() {
     const cacheKey = ['students', params]
     const cached = peek(cacheKey)
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (cached?.docs) setStudentsList(cached.docs) // instant paint, refreshed below
+    if (cached?.docs) {
+      setStudentsList(cached.docs)
+      setLoading(false)
+    } else {
+      setLoading(true)
+    }
     revalidate(cacheKey, () => fetchStudents(params))
       .then((res) => {
         if (isMounted && res?.docs) {
@@ -112,6 +117,9 @@ export default function Students() {
         }
       })
       .catch(() => {})
+      .finally(() => {
+        if (isMounted) setLoading(false)
+      })
     return () => {
       isMounted = false
     }

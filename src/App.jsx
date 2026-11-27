@@ -6,8 +6,11 @@ import { ProtectedRoute } from './components/auth/ProtectedRoute'
 import { RequireModule } from './components/auth/RequireModule'
 import { ADMIN_ROLES } from './services/roles'
 
+import { useAuth } from './hooks/useAuth'
+
 // Main app pages
 const Dashboard = lazy(() => import('./pages/dashboard/Dashboard'))
+const CourseManagerDashboard = lazy(() => import('./pages/courses/CourseManagerDashboard'))
 const WebsiteAnalytics = lazy(() => import('./pages/dashboard/WebsiteAnalytics'))
 const Inquiries = lazy(() => import('./pages/inquiries/Inquiries'))
 const StudentEnquiryDetail = lazy(() => import('./pages/inquiries/StudentEnquiryDetail'))
@@ -18,6 +21,10 @@ const Teachers = lazy(() => import('./pages/teachers/Teachers'))
 const TeacherDetail = lazy(() => import('./pages/teachers/TeacherDetail'))
 const Tests = lazy(() => import('./pages/tests/Tests'))
 const TestDetail = lazy(() => import('./pages/tests/TestDetail'))
+const AdminCourses = lazy(() => import('./pages/courses/AdminCourses'))
+const AdminCreateCourse = lazy(() => import('./pages/courses/AdminCreateCourse'))
+const AdminCourseAnalytics = lazy(() => import('./pages/courses/AdminCourseAnalytics'))
+const AdminCourseCategories = lazy(() => import('./pages/courses/AdminCourseCategories'))
 const Allocation = lazy(() => import('./pages/allocation/Allocation'))
 const Allocations = lazy(() => import('./pages/admin/Allocations'))
 const Users = lazy(() => import('./pages/admin/Users'))
@@ -30,11 +37,18 @@ const Profile = lazy(() => import('./pages/profile/Profile'))
 // Teacher pages
 const TeacherDashboard = lazy(() => import('./pages/teacher/TeacherDashboard'))
 const TeacherApplication = lazy(() => import('./pages/teacher/TeacherApplication'))
+const TeacherPayoutDetails = lazy(() => import('./pages/teacher/TeacherPayoutDetails'))
 const TeacherStudents = lazy(() => import('./pages/teacher/TeacherStudents'))
 const TeacherStudentDetail = lazy(() => import('./pages/teacher/TeacherStudentDetail'))
 const TeacherFees = lazy(() => import('./pages/teacher/TeacherFees'))
 const TeacherHistory = lazy(() => import('./pages/teacher/TeacherHistory'))
 const TeacherProfile = lazy(() => import('./pages/teacher/TeacherProfile'))
+
+// Student pages
+const StudentDashboard = lazy(() => import('./pages/student/StudentDashboard'))
+const StudentCourses = lazy(() => import('./pages/student/StudentCourses'))
+const StudentTuition = lazy(() => import('./pages/student/StudentTuition'))
+const StudentProfile = lazy(() => import('./pages/student/StudentProfile'))
 
 // Auth pages
 import Login from './pages/auth/Login'
@@ -51,6 +65,15 @@ function Redirect({ to }) {
   return <Navigate to={to.replace(/:(\w+)/g, (_, k) => params[k] ?? '')} replace />
 }
 
+function AdminHome() {
+  const { user, activeRole } = useAuth()
+  const currentRole = activeRole || user?.activeRole || user?.role
+  if (currentRole === 'course_manager') {
+    return <Navigate to="/admin/course-dashboard" replace />
+  }
+  return <Dashboard />
+}
+
 const G = (module, el, level = 'read') => <RequireModule module={module} level={level}>{el}</RequireModule>
 
 function App() {
@@ -65,7 +88,8 @@ function App() {
       {/* Protected Admin Routes (super admin + staff roles; each page also checks the role's module access). */}
       <Route element={<ProtectedRoute allowedRoles={ADMIN_ROLES} />}>
         <Route element={<Layout />}>
-          <Route path="admin" element={<Dashboard />} />
+          <Route path="admin" element={<AdminHome />} />
+          <Route path="admin/course-dashboard" element={G('courses', <CourseManagerDashboard />)} />
           <Route path="admin/google-analytics" element={G('analytics', <WebsiteAnalytics />)} />
 
           <Route path="admin/inquiries" element={<RequireModule anyOf={['student_inquiries', 'teacher_inquiries']}><Inquiries /></RequireModule>} />
@@ -76,6 +100,10 @@ function App() {
           <Route path="admin/students/:id" element={G('students', <StudentDetail />)} />
           <Route path="admin/teachers" element={G('teachers', <Teachers />)} />
           <Route path="admin/teachers/:id" element={G('teachers', <TeacherDetail />)} />
+          <Route path="admin/courses" element={G('courses', <AdminCourses />)} />
+          <Route path="admin/courses/create" element={G('courses', <AdminCreateCourse />)} />
+          <Route path="admin/courses/analytics" element={G('courses', <AdminCourseAnalytics />)} />
+          <Route path="admin/courses/categories" element={G('courses', <AdminCourseCategories />)} />
           <Route path="admin/tests" element={G('tests', <Tests />)} />
           <Route path="admin/tests/:id" element={G('tests', <TestDetail />)} />
           <Route path="admin/allocation" element={G('allocation', <Allocations />)} />
@@ -115,11 +143,24 @@ function App() {
         <Route element={<Layout />}>
           <Route path="teacher" element={<TeacherDashboard />} />
           <Route path="teacher/application" element={<TeacherApplication />} />
+          <Route path="teacher/payouts" element={<TeacherPayoutDetails />} />
+          <Route path="teacher/payment-details" element={<TeacherPayoutDetails />} />
+          <Route path="teacher/payout-settings" element={<TeacherPayoutDetails />} />
           <Route path="teacher/students" element={<TeacherStudents />} />
           <Route path="teacher/students/:id" element={<TeacherStudentDetail />} />
           <Route path="teacher/fees" element={<TeacherFees />} />
           <Route path="teacher/history" element={<TeacherHistory />} />
           <Route path="teacher/profile" element={<TeacherProfile />} />
+        </Route>
+      </Route>
+
+      {/* Protected Student Routes (student only) */}
+      <Route element={<ProtectedRoute allowedRoles={['student']} />}>
+        <Route element={<Layout />}>
+          <Route path="student" element={<StudentDashboard />} />
+          <Route path="student/courses" element={<StudentCourses />} />
+          <Route path="student/tuition" element={<StudentTuition />} />
+          <Route path="student/profile" element={<StudentProfile />} />
         </Route>
       </Route>
 

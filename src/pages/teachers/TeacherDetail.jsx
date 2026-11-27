@@ -6,8 +6,9 @@ import {
   Card, CardHeader, CardBody,
   Button, Badge
 } from '@/components/ui'
-import { ArrowLeft, ChevronLeft, User, Users, Phone, Mail, MapPin, Clock, DollarSign, GraduationCap, Briefcase, FileText, Shield, AlertCircle, Calendar, Edit, Save, X, Loader2, Download, Check, ShieldCheck, Info } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, User, Users, Phone, Mail, MapPin, Clock, DollarSign, GraduationCap, Briefcase, FileText, Shield, AlertCircle, Calendar, Edit, Save, X, Loader2, Download, Check, ShieldCheck, Info, Landmark, Smartphone, QrCode, Copy } from 'lucide-react'
 import { getTeacherById, updateTeacher, downloadTeacherDocument } from '@/services/teacherService'
+import { getTeacherPayoutSettings } from '@/services/adminApi'
 import { DocumentPreviewModal } from '@/components/uploads/DocumentPreview'
 import { resolveDocRef } from '@/components/uploads/docRef'
 import { MyDocuments } from '@/components/uploads/MyDocuments'
@@ -40,6 +41,9 @@ export default function TeacherDetail() {
   const [registrationHistoryError, setRegistrationHistoryError] = useState(null)
   const [teachingHistoryLoading, setTeachingHistoryLoading] = useState(false)
   const [teachingHistoryError, setTeachingHistoryError] = useState(null)
+  const [payoutSettings, setPayoutSettings] = useState(null)
+  const [payoutLoading, setPayoutLoading] = useState(false)
+  const [showQrId, setShowQrId] = useState(null)
 
   // Edit mode state
   const [isEditing, setIsEditing] = useState(false)
@@ -523,6 +527,128 @@ export default function TeacherDetail() {
     )
   }
 
+  useEffect(() => {
+    if (activeTab === 'payout-settings' && id && !payoutSettings) {
+      setPayoutLoading(true)
+      getTeacherPayoutSettings(id)
+        .then((res) => {
+          if (res) setPayoutSettings(res)
+        })
+        .catch(() => {})
+        .finally(() => setPayoutLoading(false))
+    }
+  }, [activeTab, id, payoutSettings])
+
+  const renderPayoutSettingsTab = () => {
+    const methods = Array.isArray(payoutSettings?.methods) ? payoutSettings.methods : []
+    const primary = methods.find((m) => m.isPrimary) || methods[0]
+
+    return (
+      <div className="space-y-6">
+        <Card variant="hover">
+          <CardHeader className="border-b border-border py-4 px-6">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Landmark size={18} className="text-primary shrink-0" />
+                <h3 className="card__title">Teacher Payout &amp; Disbursal Destination</h3>
+              </div>
+              {primary && (
+                <Badge variant="primary" size="sm">
+                  {primary.type === 'upi' ? 'Default: UPI' : 'Default: Bank Account'}
+                </Badge>
+              )}
+            </div>
+          </CardHeader>
+          <CardBody className="p-6">
+            {payoutLoading ? (
+              <div className="py-8 text-center text-muted-foreground text-sm">
+                <Loader2 className="animate-spin text-primary inline mr-2" size={16} /> Loading payout settings from database...
+              </div>
+            ) : methods.length === 0 ? (
+              <div className="py-8 text-center text-muted-foreground text-sm">
+                No payout method added by this teacher yet. The teacher can configure their Bank A/C or UPI in their dashboard under Payment Details.
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {methods.map((m) => (
+                  <div
+                    key={m.id}
+                    className="p-4 rounded-xl border border-border bg-surface-2 flex flex-col gap-3"
+                  >
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          {m.type === 'upi' ? (
+                            <Badge variant="primary" size="xs">
+                              <Smartphone size={11} className="mr-1 inline" /> UPI Method
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" size="xs">
+                              <Landmark size={11} className="mr-1 inline" /> Bank Transfer
+                            </Badge>
+                          )}
+                          {m.isPrimary && <Badge variant="success" size="xs">Default</Badge>}
+                        </div>
+                        {m.type === 'bank' ? (
+                          <div className="text-sm">
+                            <b>{m.bankName || 'Bank'}</b> · A/C:{' '}
+                            <code className="font-bold">{m.accountNumber}</code> · IFSC:{' '}
+                            <code>{m.ifscCode}</code>
+                            {m.accountHolderName && (
+                              <div className="text-xs text-muted-foreground">
+                                Account Holder: {m.accountHolderName}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="text-sm">
+                            <b>UPI VPA: </b>{' '}
+                            <code className="font-bold">{m.upiId || 'QR Code only'}</code>
+                            {m.accountHolderName && (
+                              <div className="text-xs text-muted-foreground">
+                                Account Holder: {m.accountHolderName}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {m.qrCodeUrl && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setShowQrId(showQrId === m.id ? null : m.id)}
+                          >
+                            <QrCode size={13} className="mr-1" />
+                            {showQrId === m.id ? 'Hide QR' : 'View QR'}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+
+                    {showQrId === m.id && m.qrCodeUrl && (
+                      <div className="w-full text-center py-4 border-t border-border mt-2 bg-surface rounded-lg">
+                        <p className="text-xs text-muted-foreground mb-2">
+                          Teacher UPI QR Code (Cloudinary verified asset):
+                        </p>
+                        <img
+                          src={m.qrCodeUrl}
+                          alt="Teacher QR"
+                          className="max-h-48 mx-auto rounded-lg border border-border p-2 bg-white"
+                        />
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardBody>
+        </Card>
+      </div>
+    )
+  }
+
   return (
     <div className="page__section">
       {/* Top Header & Breadcrumbs adhering to Meridian standard */}
@@ -606,6 +732,7 @@ export default function TeacherDetail() {
       >
         <TabsList className="teacher-detail-tabs__list">
           <TabsTrigger value="general">General</TabsTrigger>
+          <TabsTrigger value="payout-settings">Payout &amp; Bank Details</TabsTrigger>
           <TabsTrigger value="registration-history">Registration History</TabsTrigger>
           <TabsTrigger value="teaching-history">Teaching History</TabsTrigger>
         </TabsList>
@@ -1122,6 +1249,9 @@ export default function TeacherDetail() {
           </Card>
         </div>
       </div>
+    </TabsContent>
+    <TabsContent value="payout-settings">
+      {renderPayoutSettingsTab()}
     </TabsContent>
     <TabsContent value="registration-history">
       {renderRegistrationHistoryTab()}

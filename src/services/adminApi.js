@@ -33,12 +33,21 @@ async function call(path, options) {
 }
 
 /* ------------------------------ Users ------------------------------ */
-export const USER_ROLES = ['super_admin', 'operations_manager', 'student_counselor', 'teacher_coordinator', 'finance_manager', 'marketing_analyst', 'support_executive', 'teacher']
+export const USER_ROLES = ['super_admin', 'course_manager', 'operations_manager', 'student_counselor', 'teacher_coordinator', 'finance_manager', 'marketing_analyst', 'support_executive', 'teacher', 'student']
 export const USER_STATUSES = ['active', 'blocked', 'suspended']
 
-export const listUsers = (params) => call(`/api/users${qs(params)}`)
-export const createUser = (body) => call('/api/users', json('POST', body))
-export const updateUser = (id, body) => call(`/api/users/${id}`, json('PATCH', body))
+export const listUsers = ({ page = 1, limit = 10, role, status, search } = {}) => {
+  const sp = new URLSearchParams()
+  if (page) sp.set('page', String(page))
+  if (limit) sp.set('limit', String(limit))
+  if (role && role !== 'all') sp.set('role', role)
+  if (status && status !== 'all') sp.set('status', status)
+  if (search && search.trim()) sp.set('search', search.trim())
+
+  return call(`/api/auth/admin/users?${sp.toString()}`)
+}
+export const createUser = (body) => call('/api/auth/admin/users', json('POST', body))
+export const updateUser = (id, body) => call(`/api/auth/admin/users/${id}`, json('PATCH', body))
 export const deleteUser = (id) => call(`/api/users/${id}`, { method: 'DELETE' })
 export const blockUser = (id) => call(`/api/auth/admin/users/${id}/block`, json('POST'))
 export const unblockUser = (id) => call(`/api/auth/admin/users/${id}/unblock`, json('POST'))
@@ -249,6 +258,8 @@ export const getFinanceSummary = () => call('/api/admin/payments/finance')
 export const listTeacherPayouts = (params) => call(`/api/admin/payments/payouts${qs(params)}`)
 export const recordTeacherPayout = (body) => call('/api/admin/payments/payouts', json('POST', body))
 export const undoTeacherPayout = (id) => call(`/api/admin/payments/payouts/${id}`, { method: 'DELETE' })
+export const getTeacherPayoutSettings = (teacherId) => call(`/api/admin/teachers/${teacherId}/payout-settings`)
+export const payTeacherViaRazorpay = (body) => call('/api/admin/payments/payouts/razorpay', json('POST', body))
 
 /* -------------------------------- Helpers -------------------------------- */
 export const docsOf = (res) => (Array.isArray(res) ? res : res?.docs || [])

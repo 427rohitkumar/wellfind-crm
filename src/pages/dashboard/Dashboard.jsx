@@ -49,7 +49,11 @@ function MetricCard({ icon: Icon, label, value, helper, tone = 'primary' }) {
     <Card className={`academic-metric-card academic-metric-card--${tone}`}>
       <CardBody>
         <span className="academic-metric-card__icon"><Icon size={18} /></span>
-        <div><span>{label}</span><strong>{value}</strong><small>{helper}</small></div>
+        <div className="academic-metric-card__content">
+          <span>{label}</span>
+          <strong>{value}</strong>
+          <small>{helper}</small>
+        </div>
       </CardBody>
     </Card>
   )

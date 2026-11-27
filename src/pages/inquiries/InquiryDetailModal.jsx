@@ -113,12 +113,13 @@ export function InquiryDetailModal({
           }
           description={
             data?.createdAt
-              ? `Submitted on ${new Date(data.createdAt).toLocaleDateString('en-US', {
+              ? `Submitted on ${new Date(data.createdAt).toLocaleString('en-IN', {
+                  day: '2-digit',
                   month: 'short',
-                  day: 'numeric',
                   year: 'numeric',
                   hour: '2-digit',
                   minute: '2-digit',
+                  hour12: true,
                 })}`
               : ''
           }

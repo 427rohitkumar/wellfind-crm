@@ -47,6 +47,20 @@ export async function deleteDocument(id) {
   return unwrap(await apiRequest(`/api/uploads/${id}`, { method: 'DELETE' }))
 }
 
+export async function uploadCourseThumbnail(file) {
+  const body = new FormData()
+  body.append('purpose', 'course-thumbnail')
+  body.append('file', file)
+  return unwrap(await apiRequest('/api/uploads', { method: 'POST', body }))
+}
+
+export async function uploadCourseVideo(file) {
+  const body = new FormData()
+  body.append('purpose', 'course-video')
+  body.append('file', file)
+  return unwrap(await apiRequest('/api/uploads', { method: 'POST', body }))
+}
+
 /** Opens a private file in a new tab (it needs the login token, so it is fetched as a blob first). */
 export async function openDocument(doc) {
   const blob = await fetchPrivateDocumentBlob(doc.url)

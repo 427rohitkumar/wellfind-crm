@@ -3,16 +3,29 @@ import { useAuth } from '@/hooks/useAuth'
 
 /** `can('students')` = may view; `can('students', 'write')` = may change. Super admins can do everything. */
 export function usePermissions() {
-  const { user } = useAuth()
+  const { user, activeRole } = useAuth()
+  const currentRole = activeRole || user?.activeRole || user?.role
+
   const can = useCallback(
     (module, level = 'read') => {
       if (!user) return false
-      if (user.role === 'super_admin') return true
+
+      // When acting as super_admin, full access to administrative modules
+      if (currentRole === 'super_admin') {
+        return true
+      }
+
+      // When acting as course_manager, strictly allow courses & dashboard only (separation of concerns)
+      if (currentRole === 'course_manager') {
+        if (module === 'courses' || module === 'dashboard') return true
+        return false
+      }
+
       const have = user.permissions?.[module]
       if (!have) return false
       return level === 'read' ? true : have === 'write'
     },
-    [user],
+    [user, currentRole],
   )
-  return { can, role: user?.role }
+  return { can, role: currentRole, activeRole: currentRole }
 }
