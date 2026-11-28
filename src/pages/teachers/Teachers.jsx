@@ -809,26 +809,6 @@ export default function Teachers() {
                       <TableCell colSpan={12} style={{ padding: 0 }}><TableLoader columns={8} /></TableCell>
                     </TableRow>
                   )}
-                  {!loading && paginatedTeachers.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={12} className="table-empty-state-cell">
-                        <div className="table-empty-state">
-                          <GraduationCap className="table-empty-state__icon" aria-hidden="true" />
-                          <h3 className="table-empty-state__title">No approved teachers found</h3>
-                          <p className="table-empty-state__description">
-                            {hasActiveFilters
-                              ? 'Try clearing your search query or adjusting your filters'
-                              : 'Approved teacher applications from Teacher Inquiries will appear here.'}
-                          </p>
-                          {hasActiveFilters && (
-                            <Button variant="outline" size="sm" onClick={handleClearFilters}>
-                              Clear all filters
-                            </Button>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  )}
                   {!loading && paginatedTeachers.map((teacher) => (
                     <TableRow
                       key={teacher.id}

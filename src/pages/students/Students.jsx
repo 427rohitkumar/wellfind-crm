@@ -14,7 +14,7 @@ import {
 import {
   Search, Plus, Download, Mail, Phone,
   Eye, Edit, Trash2, X, CheckCircle,
-  GraduationCap, MapPin, Clock,
+  MapPin, Clock,
   RefreshCw
 } from 'lucide-react'
 import {
@@ -705,25 +705,6 @@ export default function Students() {
                 {loading && studentsList.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={13} style={{ padding: 0 }}><TableLoader columns={8} /></TableCell>
-                  </TableRow>
-                ) : paginatedStudents.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={13} className="table-empty-state-cell">
-                      <div className="table-empty-state">
-                        <GraduationCap className="table-empty-state__icon" aria-hidden="true" />
-                        <h3 className="table-empty-state__title">No students found</h3>
-                        <p className="table-empty-state__description">
-                          {hasActiveFilters
-                            ? 'Try clearing your search query or adjusting your filters'
-                            : 'No active student records are currently available'}
-                        </p>
-                        {hasActiveFilters && (
-                          <Button variant="outline" size="sm" onClick={handleClearFilters}>
-                            Clear all filters
-                          </Button>
-                        )}
-                      </div>
-                    </TableCell>
                   </TableRow>
                 ) : paginatedStudents.map((student) => (
                   <TableRow

@@ -18,6 +18,12 @@ export const createWork = async (id, body) => unwrap(await apiRequest(`${base(id
 export const updateWork = async (id, wid, body) => unwrap(await apiRequest(`${base(id)}/work/${wid}`, json('PATCH', body)))
 export const deleteWork = async (id, wid) => unwrap(await apiRequest(`${base(id)}/work/${wid}`, { method: 'DELETE' }))
 
+/** Entry (capability) tests allocated to the signed-in teacher. */
+export const listMyTests = async () => unwrap(await apiRequest('/api/teachers/me/tests'))
+export const saveMyTestResult = async (testId, body) => unwrap(await apiRequest(`/api/teachers/me/tests/${testId}`, json('PATCH', body)))
+
+export const TEST_PERIODS = [['weekly', 'Weekly'], ['monthly', 'Monthly'], ['other', 'Other']]
+
 export const DAYS = [
   ['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday'], ['sun', 'Sunday'],
 ]

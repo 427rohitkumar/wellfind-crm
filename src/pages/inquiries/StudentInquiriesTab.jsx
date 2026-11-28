@@ -6,7 +6,7 @@ import {
 } from '@/components/ui'
 import {
   Eye, Trash2, Clock, MapPin, Phone,
-  AlertCircle, BookOpen
+  AlertCircle
 } from 'lucide-react'
 import { getStudentStatusOptions } from '@/services/studentEnquiryService'
 import { useEnquiryCounts } from '@/context/EnquiryCountContext'
@@ -168,24 +168,6 @@ export function StudentInquiriesTab({
           </TableRow>
         )}
 
-        {!loading && !error && inquiries.length === 0 && (
-          <TableRow>
-            <TableCell colSpan={10} className="text-center py-16">
-              <div className="flex flex-col items-center justify-center gap-3 max-w-sm mx-auto">
-                <div className="w-12 h-12 rounded-full bg-surface-2 flex items-center justify-center">
-                  <BookOpen className="text-muted-foreground" size={24} />
-                </div>
-                <div className="text-sm font-semibold text-foreground">
-                  No student enquiries found
-                </div>
-                <div className="text-xs text-muted-foreground text-center">
-                  There are no student enquiries matching your current search or status filter criteria.
-                </div>
-              </div>
-            </TableCell>
-          </TableRow>
-        )}
-
         {!loading &&
           !error &&
           inquiries.map((enquiry) => {
@@ -226,6 +208,16 @@ export function StudentInquiriesTab({
                       >
                         {enquiry.name}
                       </Link>
+                      {enquiry.inquiryIntent === 'test_and_tutor' && (
+                        <span className="inline-flex items-center gap-1 mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-50 text-teal-800 border border-teal-200">
+                          Test + Tutor
+                          {enquiry.preferredTestMode === 'digital'
+                            ? ' (Online ₹49)'
+                            : enquiry.preferredTestMode === 'physical'
+                            ? ' (Offline ₹99)'
+                            : ''}
+                        </span>
+                      )}
                       <div className="text-xs text-muted-foreground font-mono flex items-center gap-1.5 flex-wrap mt-0.5">
                         <span>#{enquiry.id}</span>
                         {enquiry.createdAt && (

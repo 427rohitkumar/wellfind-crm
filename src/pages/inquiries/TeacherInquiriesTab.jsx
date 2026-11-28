@@ -155,24 +155,6 @@ export function TeacherInquiriesTab({
           </TableRow>
         )}
 
-        {!loading && !error && inquiries.length === 0 && (
-          <TableRow>
-            <TableCell colSpan={11} className="text-center py-16">
-              <div className="flex flex-col items-center justify-center gap-3 max-w-sm mx-auto">
-                <div className="w-12 h-12 rounded-full bg-surface-2 flex items-center justify-center">
-                  <GraduationCap className="text-muted-foreground" size={24} />
-                </div>
-                <div className="text-sm font-semibold text-foreground">
-                  No teacher applications found
-                </div>
-                <div className="text-xs text-muted-foreground text-center">
-                  There are no teacher applications matching your current search or status filter criteria.
-                </div>
-              </div>
-            </TableCell>
-          </TableRow>
-        )}
-
         {!loading &&
           !error &&
           inquiries.map((enquiry) => {

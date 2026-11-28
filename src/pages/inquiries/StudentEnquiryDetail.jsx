@@ -280,6 +280,21 @@ export default function StudentEnquiryDetail() {
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="page__title">{data.name}</h1>
             {getStatusBadge(data.enquiryStatus)}
+            {data.inquiryIntent === 'test_and_tutor' ? (
+              <Badge variant="info">
+                Test + Tutor
+                {data.preferredTestMode === 'digital'
+                  ? ' (Online ₹49)'
+                  : data.preferredTestMode === 'physical'
+                  ? ' (Offline ₹99)'
+                  : ''}
+              </Badge>
+            ) : (
+              <Badge variant="default">Direct Tutor</Badge>
+            )}
+            {data.testSkipped && !data.testMode && (
+              <Badge variant="warning">Test Skipped</Badge>
+            )}
           </div>
           <p className="page__description">
             Submitted {data.createdAt ? new Date(data.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) : 'recently'} &bull; Review student requirements, tutor assignment, and status transitions.
@@ -387,6 +402,21 @@ export default function StudentEnquiryDetail() {
                 <div>
                   <dt>Locality</dt>
                   <dd><MapPin size={15} />{[data.locality, data.customLocality].filter(Boolean).join(' · ') || 'Not specified'}</dd>
+                </div>
+                <div>
+                  <dt>Enquiry type</dt>
+                  <dd>
+                    <ClipboardCheck size={15} />
+                    {data.inquiryIntent === 'test_and_tutor'
+                      ? `Assessment Test + Tutor Assignment${
+                          data.preferredTestMode === 'digital'
+                            ? ' (Online ₹49)'
+                            : data.preferredTestMode === 'physical'
+                            ? ' (Offline ₹99)'
+                            : ''
+                        }`
+                      : 'Direct Tutor Enquiry'}
+                  </dd>
                 </div>
               </dl>
             </Card>

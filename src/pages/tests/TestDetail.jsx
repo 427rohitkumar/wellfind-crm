@@ -26,7 +26,7 @@ const toLocalInput = (iso) => {
 const STEPS = [
   { key: 'requested', title: 'Requested', text: 'Parent / student opted for the test.' },
   { key: 'payment', title: 'Payment', text: 'The test fee is collected before anything is booked.' },
-  { key: 'scheduled', title: 'Scheduled', text: 'Tester allocated (physical) or quiz time set (digital).' },
+  { key: 'scheduled', title: 'Scheduled', text: 'Teacher allocated (physical) or quiz time set (digital).' },
   { key: 'conducted', title: 'Conducted', text: 'The test has been taken.' },
   { key: 'report_ready', title: 'Report ready', text: 'IQ, creativity and academic level recorded.' },
 ]
@@ -136,7 +136,7 @@ export default function TestDetail() {
     if (!form.scheduledAt) return setMsg({ ok: '', err: 'Choose a date and time.' })
     const body = { scheduledAt: new Date(form.scheduledAt).toISOString(), schedulingNote: form.schedulingNote, status: 'scheduled' }
     if (physical) { body.tester = form.tester ? Number(form.tester) : null; body.venue = form.venue }
-    return act('schedule', body, physical ? 'Tester allocated and test scheduled.' : 'Online test scheduled.')
+    return act('schedule', body, physical ? 'Teacher allocated and test scheduled.' : 'Online test scheduled.')
   }
 
   const moveToStudents = async () => {
@@ -221,6 +221,7 @@ export default function TestDetail() {
                   <ScoreCard label="IQ level" icon={Brain} score={r.iqScore} level={r.iqLevel} />
                   <ScoreCard label="Creativity" icon={Sparkles} score={r.creativityScore} level={r.creativityLevel} />
                   <ScoreCard label="Academic level" icon={BookOpen} score={r.academicScore} level={r.academicLevel} />
+                  {(r.extraScores || []).map((x) => <ScoreCard key={x.label} label={x.label} icon={Sparkles} score={x.score} level={x.level} />)}
                 </div>
                 <dl className="wf-info">
                   <div><dt>Suggested effort</dt><dd>{r.hoursPerWeek != null ? `${r.hoursPerWeek} hours / week` : <span className="is-empty">Not set</span>}</dd></div>
@@ -229,11 +230,15 @@ export default function TestDetail() {
                 {r.recommendation && <div className="wf-note"><b>Guidance for the teacher</b><p>{r.recommendation}</p></div>}
                 {r.strengths && <div className="wf-note"><b>Strengths</b><p>{r.strengths}</p></div>}
                 {r.improvementAreas && <div className="wf-note"><b>Areas to improve</b><p>{r.improvementAreas}</p></div>}
-                {r.testerNotes && <div className="wf-note"><b>Tester notes</b><p>{r.testerNotes}</p></div>}
+                {r.testerNotes && <div className="wf-note"><b>Teacher’s notes</b><p>{r.testerNotes}</p></div>}
               </>
+            ) : physical ? (
+              <div className="wf-testpad">
+                <div className="wf-lock"><Lock size={16} />{t.status === 'cancelled' ? 'This test was cancelled.' : r ? 'The teacher has saved a draft. The result appears here once the teacher submits it.' : 'The allocated teacher enters the result from the teacher dashboard (Entry Tests). It appears here once submitted.'}</div>
+              </div>
             ) : t.status === 'conducted' ? (
               <div className="wf-testpad">
-                <p className="wf-muted" style={{ margin: 0 }}>Enter the scores out of 100 and guidance for the teacher. {physical ? 'The tester brings these back after the visit.' : 'Use the quiz result for the scores.'}</p>
+                <p className="wf-muted" style={{ margin: 0 }}>Enter the scores out of 100 and guidance for the teacher. Use the quiz result for the scores.</p>
                 <div className="wf-grid-2" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
                   <FormRow label="IQ score (0-100)"><input type="number" min="0" max="100" className={inputCls} value={rep.iqScore} onChange={(e) => setRep({ ...rep, iqScore: e.target.value })} /></FormRow>
                   <FormRow label="Creativity (0-100)"><input type="number" min="0" max="100" className={inputCls} value={rep.creativityScore} onChange={(e) => setRep({ ...rep, creativityScore: e.target.value })} /></FormRow>
@@ -267,17 +272,17 @@ export default function TestDetail() {
           {/* Digital quiz / physical tester panel */}
           {!locked && (
             <Card>
-              <div className="wf-cardhead"><h3>{physical ? <UserCheck size={18} /> : <Globe size={18} />}{physical ? 'Tester visit' : 'Online quiz'}</h3></div>
+              <div className="wf-cardhead"><h3>{physical ? <UserCheck size={18} /> : <Globe size={18} />}{physical ? 'Teacher visit' : 'Online quiz'}</h3></div>
               <div className="wf-testpad">
                 {physical ? (
-                  <p className="wf-muted" style={{ margin: 0 }}>A tester visits the student at the address below, conducts the test on paper and brings the scores back. Enter them in the report once the visit is done.</p>
+                  <p className="wf-muted" style={{ margin: 0 }}>The allocated teacher visits the student at the address below, takes the test on paper and enters the result from the teacher dashboard.</p>
                 ) : (
                   <>
                     <p className="wf-muted" style={{ margin: 0 }}>The student takes a self-run quiz online. The quiz module (question bank, timer and automatic scoring) is the next phase; until then, enter the scores by hand after the student finishes.</p>
                     <div className="wf-lock"><Lock size={16} />Quiz link and automatic scoring are not available yet.</div>
                   </>
                 )}
-                {t.status === 'scheduled' && (
+                {!physical && t.status === 'scheduled' && (
                   <div><Button loading={busy === 'conducted'} onClick={() => act('conducted', { status: 'conducted' }, 'Marked as conducted. Enter the report next.')}>
                     <CheckCircle2 size={15} style={{ marginRight: 6 }} />Mark test as conducted
                   </Button></div>
@@ -330,14 +335,14 @@ export default function TestDetail() {
           {/* Schedule */}
           {!locked && ['requested', 'scheduled'].includes(t.status) && (
             <Card>
-              <div className="wf-cardhead"><h3><Clock size={18} />{physical ? 'Tester & schedule' : 'Schedule'}</h3></div>
+              <div className="wf-cardhead"><h3><Clock size={18} />{physical ? 'Teacher & schedule' : 'Schedule'}</h3></div>
               <div className="wf-testpad">
                 {!payOk && <div className="wf-lock"><Lock size={16} />Collect or waive the payment first. Scheduling opens after that.</div>}
                 {physical && (
-                  <FormRow label="Tester">
+                  <FormRow label="Teacher" hint="Only teacher accounts can take a physical test.">
                     <select className={inputCls} disabled={!payOk} value={form.tester} onChange={(e) => setForm({ ...form, tester: e.target.value })}>
-                      <option value="">Select a tester…</option>
-                      {(testers.data?.docs || []).map((u) => <option key={u.id} value={u.id}>{u.name} ({u.role === 'teacher' ? 'teacher' : 'admin'})</option>)}
+                      <option value="">Select a teacher…</option>
+                      {(testers.data?.docs || []).map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
                     </select>
                   </FormRow>
                 )}
@@ -345,7 +350,7 @@ export default function TestDetail() {
                   <input type="datetime-local" className={inputCls} disabled={!payOk} value={form.scheduledAt} onChange={(e) => setForm({ ...form, scheduledAt: e.target.value })} />
                 </FormRow>
                 {physical && (
-                  <FormRow label="Address" hint="Where the tester meets the student.">
+                  <FormRow label="Address" hint="Where the teacher meets the student.">
                     <input className={inputCls} disabled={!payOk} maxLength={500} value={form.venue} onChange={(e) => setForm({ ...form, venue: e.target.value })} />
                   </FormRow>
                 )}
@@ -364,7 +369,7 @@ export default function TestDetail() {
               <div className="wf-cardhead"><h3><Clock size={18} />Schedule</h3></div>
               <dl className="wf-info">
                 <div><dt>When</dt><dd>{fmtWhen(t.scheduledAt)}</dd></div>
-                {physical && <div><dt>Tester</dt><dd>{t.tester?.email || '—'}</dd></div>}
+                {physical && <div><dt>Teacher</dt><dd>{t.tester?.email || '—'}</dd></div>}
                 {physical && <div><dt>Address</dt><dd><MapPin size={14} />{t.venue || '—'}</dd></div>}
               </dl>
             </Card>

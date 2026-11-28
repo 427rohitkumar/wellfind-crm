@@ -494,8 +494,8 @@ export default function TeacherPayoutDetails() {
         <div className="wf-trust-card">
           <ShieldCheck size={20} className="wf-trust-icon" />
           <div>
-            <b>Bank-Grade 256-bit Encryption</b>
-            <span>Account numbers and payment details are encrypted and securely stored.</span>
+            <b>Verified Payout Details</b>
+            <span>Used only for your approved fee payouts. Keep your primary method up to date.</span>
           </div>
         </div>
 
@@ -701,8 +701,6 @@ function AddEditMethodModal({ method, defaultName, onClose, onSave }) {
       wide
     >
       <form onSubmit={handleSubmit} className="wf-form" style={{ padding: '4px 0' }}>
-        {error && <Notice error={error} onClose={() => setError('')} />}
-
         {/* Step 1: Method Selector */}
         {!isEditing && (
           <div className="wf-field" style={{ marginBottom: 16 }}>
@@ -1413,6 +1411,9 @@ function AddEditMethodModal({ method, defaultName, onClose, onSave }) {
             <span>Admin will disburse monthly earnings to this method by default.</span>
           </div>
         </label>
+
+        {/* Kept beside the submit button: at the top of this long form it would be out of view. */}
+        {error && <Notice error={error} onClose={() => setError('')} />}
 
         {/* Footer */}
         <div className="wf-formfoot" style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid var(--color-border)' }}>

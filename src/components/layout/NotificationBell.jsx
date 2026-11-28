@@ -63,10 +63,35 @@ export function NotificationBell({ enabled = true }) {
     setLoading(false)
   }, [enabled, can])
 
-  // Load once on mount (for the unread dot); it reloads whenever the panel is opened.
+  // Load on mount, refresh on service-worker push messages, tab focus, and 30s visible-tab poll.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load()
+
+    const onSwMessage = (event) => {
+      if (event.data?.type === 'WELLFIND_PUSH_RECEIVED') {
+        void load()
+      }
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void load()
+      }
+    }
+
+    navigator.serviceWorker?.addEventListener('message', onSwMessage)
+    document.addEventListener('visibilitychange', onVisibility)
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void load()
+      }
+    }, 30_000)
+
+    return () => {
+      navigator.serviceWorker?.removeEventListener('message', onSwMessage)
+      document.removeEventListener('visibilitychange', onVisibility)
+      clearInterval(timer)
+    }
   }, [load])
 
   useEffect(() => {

@@ -4,13 +4,14 @@ import { Badge, Button, Card } from '@/components/ui'
 import { FormRow, Modal, Notice } from '@/pages/admin/adminUi'
 import { inputCls, useLoad } from '@/pages/admin/useLoad'
 import {
-  DAYS, SESSION_STATUS, WORK_STATUS, createSession, createWork, deleteSession, deleteWork, fmtTime,
+  DAYS, SESSION_STATUS, TEST_PERIODS, WORK_STATUS, createSession, createWork, deleteSession, deleteWork, fmtTime,
   listSessions, listWork, saveTimetable, updateSession, updateWork,
 } from '@/services/teachingService'
 
 const todayStr = () => new Date().toISOString().slice(0, 10)
 const SESSION_TONE = { scheduled: 'info', taught: 'success', missed: 'danger', cancelled: 'neutral' }
 const WORK_TONE = { assigned: 'warning', submitted: 'info', graded: 'success', missed: 'danger' }
+const TEST_TYPE = { weekly: 'Weekly test', monthly: 'Monthly test', other: 'Class test' }
 
 /* ------------------------------------------------------------------ Timetable */
 export function TimetableTab({ id, detail, onChanged }) {
@@ -243,7 +244,7 @@ export function WorkTab({ id, detail, onChanged }) {
       <div className="wf-testpad" style={{ paddingBottom: 0 }}><Notice {...msg} onClose={() => setMsg({ error: '', success: '' })} /></div>
       <div className="wf-table-wrap">
         <table className="wf-table">
-          <thead><tr><th>Title</th><th>Type</th><th>Due</th><th>Status</th><th>Marks</th><th className="num">Actions</th></tr></thead>
+          <thead><tr><th>Title</th><th>Type</th><th>Due / test date</th><th>Status</th><th>Marks</th><th className="num">Actions</th></tr></thead>
           <tbody>
             {loading && <tr><td colSpan={6} className="wf-state">Loading…</td></tr>}
             {error && <tr><td colSpan={6} className="wf-state is-error">{error}</td></tr>}
@@ -251,7 +252,7 @@ export function WorkTab({ id, detail, onChanged }) {
             {docs.map((w) => (
               <tr key={w.id}>
                 <td><div className="wf-cell-title">{w.title}</div>{w.description && <div className="wf-cell-sub" style={{ maxWidth: 320 }}>{w.description}</div>}{w.feedback && <div className="wf-cell-sub">Feedback: {w.feedback}</div>}</td>
-                <td style={{ textTransform: 'capitalize' }}>{w.kind === 'test' ? 'Class test' : 'Assignment'}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{w.kind === 'test' ? (TEST_TYPE[w.period] || 'Class test') : 'Assignment'}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>{w.dueDate ? new Date(w.dueDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '—'}</td>
                 <td><Badge size="sm" variant={WORK_TONE[w.status]}>{WORK_STATUS[w.status]}</Badge></td>
                 <td>{w.marks != null ? <b>{w.marks}{w.maxMarks ? ` / ${w.maxMarks}` : ''}</b> : <span className="wf-muted">—</span>}</td>
@@ -274,7 +275,8 @@ export function WorkTab({ id, detail, onChanged }) {
 }
 
 function NewWorkModal({ id, onClose, onDone }) {
-  const [form, setForm] = useState({ kind: 'assignment', title: '', description: '', dueDate: '', maxMarks: '' })
+  const [form, setForm] = useState({ kind: 'assignment', period: 'weekly', title: '', description: '', dueDate: '', maxMarks: '' })
+  const isTest = form.kind === 'test'
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
@@ -283,7 +285,7 @@ function NewWorkModal({ id, onClose, onDone }) {
     setSaving(true)
     setError('')
     try {
-      await createWork(id, { kind: form.kind, title: form.title, description: form.description, ...(form.dueDate ? { dueDate: form.dueDate } : {}), ...(form.maxMarks ? { maxMarks: Number(form.maxMarks) } : {}) })
+      await createWork(id, { kind: form.kind, ...(isTest ? { period: form.period } : {}), title: form.title, description: form.description, ...(form.dueDate ? { dueDate: form.dueDate } : {}), ...(form.maxMarks ? { maxMarks: Number(form.maxMarks) } : {}) })
       onDone()
     } catch (err) { setError(err.message); setSaving(false) }
   }
@@ -294,10 +296,17 @@ function NewWorkModal({ id, onClose, onDone }) {
         <div className="wf-presets" style={{ marginTop: 0 }}>
           {[['assignment', 'Assignment'], ['test', 'Class test']].map(([k, l]) => <button key={k} type="button" className={form.kind === k ? 'is-on' : ''} onClick={() => setForm((f) => ({ ...f, kind: k }))}>{l}</button>)}
         </div>
+        {isTest && (
+          <FormRow label="Test period">
+            <select className={inputCls} value={form.period} onChange={set('period')}>
+              {TEST_PERIODS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          </FormRow>
+        )}
         <FormRow label="Title"><input required className={inputCls} maxLength={200} value={form.title} onChange={set('title')} placeholder="e.g. Chapter 3 exercise" /></FormRow>
-        <FormRow label="Details (optional)"><textarea className={inputCls} rows={3} maxLength={3000} value={form.description} onChange={set('description')} /></FormRow>
+        <FormRow label={isTest ? 'Chapters / topics (optional)' : 'Details (optional)'}><textarea className={inputCls} rows={3} maxLength={3000} value={form.description} onChange={set('description')} /></FormRow>
         <div className="wf-grid-2">
-          <FormRow label="Due date"><input type="date" className={inputCls} value={form.dueDate} onChange={set('dueDate')} /></FormRow>
+          <FormRow label={isTest ? 'Test date' : 'Due date'}><input type="date" className={inputCls} value={form.dueDate} onChange={set('dueDate')} /></FormRow>
           <FormRow label="Maximum marks"><input type="number" min="1" className={inputCls} value={form.maxMarks} onChange={set('maxMarks')} /></FormRow>
         </div>
         <div className="wf-formfoot"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" loading={saving}>Add</Button></div>

@@ -49,6 +49,7 @@ function TeacherMenu() {
     { to: '/teacher', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/teacher/application', label: 'Application Status', icon: ClipboardList },
     { to: '/teacher/payouts', label: 'Payment Details', icon: Wallet },
+    { to: '/teacher/tests', label: 'Entry Tests', icon: ClipboardCheck },
     // Available once the application is approved.
     ...(approved
       ? [

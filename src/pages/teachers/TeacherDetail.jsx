@@ -185,6 +185,19 @@ export default function TeacherDetail() {
     setIsEditing(false)
   }
 
+  // Every hook stays above the loading and error returns below.
+  useEffect(() => {
+    if (activeTab === 'payout-settings' && id && !payoutSettings) {
+      setPayoutLoading(true)
+      getTeacherPayoutSettings(id)
+        .then((res) => {
+          if (res) setPayoutSettings(res)
+        })
+        .catch(() => {})
+        .finally(() => setPayoutLoading(false))
+    }
+  }, [activeTab, id, payoutSettings])
+
   const [previewDoc, setPreviewDoc] = useState(null)
   const previewKyc = (ref, name) => { const r = resolveDocRef(ref, name); setPreviewDoc({ url: r.url, name, mimeType: r.mimeType }) }
 
@@ -526,18 +539,6 @@ export default function TeacherDetail() {
       </div>
     )
   }
-
-  useEffect(() => {
-    if (activeTab === 'payout-settings' && id && !payoutSettings) {
-      setPayoutLoading(true)
-      getTeacherPayoutSettings(id)
-        .then((res) => {
-          if (res) setPayoutSettings(res)
-        })
-        .catch(() => {})
-        .finally(() => setPayoutLoading(false))
-    }
-  }, [activeTab, id, payoutSettings])
 
   const renderPayoutSettingsTab = () => {
     const methods = Array.isArray(payoutSettings?.methods) ? payoutSettings.methods : []

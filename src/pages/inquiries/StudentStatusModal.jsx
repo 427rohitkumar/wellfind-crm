@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, ClipboardCheck, GraduationCap, Globe, MapPin } from 'lucide-react'
+import { ArrowRight, ClipboardCheck, GraduationCap, Globe, MapPin, SkipForward } from 'lucide-react'
 import { Button } from '@/components/ui'
 import { FormRow, Modal, Notice } from '@/pages/admin/adminUi'
 import { inputCls } from '@/pages/admin/useLoad'
@@ -57,7 +57,13 @@ export function StudentStatusModal({ enquiry, targetStatus, onClose, onDone }) {
 
   const [notes, setNotes] = useState('')
   const [reason, setReason] = useState('')
-  const [testMode, setTestMode] = useState(enquiry.testMode === 'physical' ? 'physical' : 'digital')
+  const [testMode, setTestMode] = useState(
+    enquiry.testSkipped
+      ? 'skipped'
+      : enquiry.testMode === 'physical'
+      ? 'physical'
+      : 'digital',
+  )
   const navigate = useNavigate()
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -88,7 +94,22 @@ export function StudentStatusModal({ enquiry, targetStatus, onClose, onDone }) {
           navigate(res?.docs?.[0] ? `/admin/tests/${res.docs[0].id}` : '/admin/tests')
           return
         }
-        if (mergedNotes) await updateStudentEnquiry(enquiry.id, { adminNotes: mergedNotes })
+        if (testMode === 'skipped') {
+          const payload = {
+            testSkipped: true,
+            testSkippedAt: new Date().toISOString(),
+            ...(mergedNotes ? { adminNotes: mergedNotes } : {}),
+          }
+          const res = await updateStudentEnquiry(enquiry.id, payload)
+          onDone({ kind: 'updated', doc: res?.doc || res, enquiryId: enquiry.id })
+          return
+        }
+        if (mergedNotes || enquiry.testSkipped) {
+          await updateStudentEnquiry(enquiry.id, {
+            ...(mergedNotes ? { adminNotes: mergedNotes } : {}),
+            ...(enquiry.testSkipped ? { testSkipped: false, testSkippedAt: null } : {}),
+          })
+        }
         const created = await createEnquiryTest({ studentEnquiryId: enquiry.id, mode: testMode })
         onDone({ kind: 'test', testId: created?.id, enquiryId: enquiry.id })
       } else if (isConvert) {
@@ -140,6 +161,18 @@ export function StudentStatusModal({ enquiry, targetStatus, onClose, onDone }) {
                 <small>{key === 'physical' ? 'A tester visits, conducts the test and brings the report.' : 'The student takes an online quiz. Cheaper and quicker.'}</small>
               </button>
             ))}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={testMode === 'skipped'}
+              className={`wf-modecard${testMode === 'skipped' ? ' is-on' : ''}`}
+              onClick={() => setTestMode('skipped')}
+            >
+              <SkipForward size={20} />
+              <strong>Skip Test</strong>
+              <span className="wf-modecard__price">₹0</span>
+              <small>Mark test as skipped and move straight to teacher allocation.</small>
+            </button>
           </div>
         )}
 
@@ -171,7 +204,11 @@ export function StudentStatusModal({ enquiry, targetStatus, onClose, onDone }) {
           <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
           <Button type="submit" loading={saving} variant={targetStatus === 'closed' ? 'warning' : 'primary'}>
             {isConvert ? <GraduationCap size={15} style={{ marginRight: 6 }} /> : isTest ? <ClipboardCheck size={15} style={{ marginRight: 6 }} /> : <ArrowRight size={15} style={{ marginRight: 6 }} />}
-            {isTest && current === 'test' ? 'Open in Tests' : copy.cta}
+            {isTest && current === 'test'
+              ? 'Open in Tests'
+              : isTest && testMode === 'skipped'
+              ? 'Mark Test Skipped'
+              : copy.cta}
           </Button>
         </div>
       </form>

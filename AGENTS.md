@@ -4,6 +4,8 @@ Web dashboard for staff (`/admin`), teachers (`/teacher`) and a student prototyp
 
 Workspace map: `../AGENTS.md`. Find screens and files: Grep `../docs/index/crm.md`; by feature: `../docs/FEATURE_MAP.md`.
 
+Before any feature, fix or issue: check saved audits in `../docs/audits/` (steps: "Audits" in `../AGENTS.md`).
+
 ## Traps
 
 - **No Tailwind build.** `src/index.css` is compiled Tailwind output (very large; never read it whole). Before using a utility class, Grep that file for it; if missing, use an existing class or add a normal CSS rule.

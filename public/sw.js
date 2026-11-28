@@ -76,7 +76,18 @@ self.addEventListener('push', (event) => {
     vibrate: [200, 100, 200],
   }
 
-  event.waitUntil(self.registration.showNotification(title, options))
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(title, options),
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+        for (const client of clientList) {
+          if (client.url.startsWith(self.location.origin)) {
+            client.postMessage({ type: 'WELLFIND_PUSH_RECEIVED', data })
+          }
+        }
+      }),
+    ]),
+  )
 })
 
 self.addEventListener('notificationclick', (event) => {

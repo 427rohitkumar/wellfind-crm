@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarClock, CheckCircle2, ClipboardCheck, Eye, FileText, Globe, IndianRupee, MapPin, Phone, RefreshCw, Search } from 'lucide-react'
+import { CalendarClock, CheckCircle2, ClipboardCheck, Eye, FileText, Globe, IndianRupee, MapPin, Phone, RefreshCw, Search, SkipForward } from 'lucide-react'
 import { Alert, Badge, Button, Card } from '@/components/ui'
 import { TableLoader } from '@/components/ui/Loaders'
 import { LEVEL_LABEL, TEST_MODES, TEST_STATUS_LABEL, listEnquiryTests } from '@/services/adminApi'
@@ -8,6 +8,7 @@ import { useLoad, inputCls } from '@/pages/admin/useLoad'
 import { Pager } from '@/pages/admin/adminUi'
 import { Stat } from '@/pages/payouts/payoutShared'
 
+import AcademicTests from './AcademicTests'
 import { PAY_VARIANT, STATUS_VARIANT, fmtWhen } from './testShared'
 
 export function ModeBadge({ mode }) {
@@ -22,6 +23,7 @@ export function ModeBadge({ mode }) {
 
 /** Tests: students / parents who asked for the assessment test. Skipped tests never show up here. */
 export default function Tests() {
+  const [tab, setTab] = useState('entry')
   const [status, setStatus] = useState('')
   const [mode, setMode] = useState('')
   const [payment, setPayment] = useState('')
@@ -42,7 +44,7 @@ export default function Tests() {
         <div className="page__headline">
           <h1 className="page__title">Tests</h1>
           <p className="page__description">
-            Students who opted for the assessment test. It measures IQ, creativity and academic level, so the best teacher can be matched and knows how much effort the student needs.
+            Entry tests measure a new student’s ability before teaching starts. Academic tests are the weekly and monthly tests teachers record afterwards.
           </p>
         </div>
         <div className="page__action">
@@ -50,12 +52,25 @@ export default function Tests() {
         </div>
       </header>
 
+      <div className="wf-tabsbar" role="tablist" aria-label="Test type">
+        {[['entry', 'Entry tests'], ['academic', 'Academic tests']].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'is-on' : ''} onClick={() => setTab(k)}>{l}</button>)}
+      </div>
+
+      {tab === 'academic' && <AcademicTests />}
+
+      {tab === 'entry' && (<>
       <div className="wf-stat-grid">
         <Stat icon={ClipboardCheck} label="Requested" value={c ? c.requested : '…'} note="Waiting to be scheduled" tone="warning" />
         <Stat icon={IndianRupee} label="Awaiting payment" value={c ? c.awaitingPayment : '…'} note={data ? `₹${data.fees.physical} physical · ₹${data.fees.digital} digital` : ''} tone="info" />
-        <Stat icon={CalendarClock} label="Scheduled" value={c ? c.scheduled : '…'} note="Tester / quiz booked" />
+        <Stat icon={CalendarClock} label="Scheduled" value={c ? c.scheduled : '…'} note="Teacher / quiz booked" />
         <Stat icon={FileText} label="Conducted" value={c ? c.conducted : '…'} note="Report to be written" tone="info" />
         <Stat icon={CheckCircle2} label="Report ready" value={c ? c.reportReady : '…'} note="Ready for allocation" tone="success" />
+      </div>
+
+      <div className="wf-stat-grid" style={{ marginTop: 12 }}>
+        <Stat icon={Globe} label="Online tests (₹49)" value={c ? c.onlineCount : '…'} note="Digital mode" tone="info" />
+        <Stat icon={MapPin} label="Offline tests (₹99)" value={c ? c.offlineCount : '…'} note="Physical home visit" />
+        <Stat icon={SkipForward} label="Skipped tests" value={c ? c.skippedCount : '…'} note="Marked skipped on enquiry" tone="warning" />
       </div>
 
       <Card>
@@ -100,7 +115,7 @@ export default function Tests() {
                 <th>Class &amp; Subjects</th>
                 <th>Mode &amp; fee</th>
                 <th>Payment</th>
-                <th>Schedule / Tester</th>
+                <th>Schedule / Teacher</th>
                 <th>Status</th>
                 <th>Result</th>
                 <th className="num">Open</th>
@@ -133,7 +148,7 @@ export default function Tests() {
                   <td><Badge size="sm" variant={PAY_VARIANT[t.payment.status] || 'neutral'}>{t.payment.status}</Badge></td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     <div className="wf-cell-title">{fmtWhen(t.scheduledAt)}</div>
-                    <div className="wf-cell-sub">{t.mode === 'physical' ? (t.tester?.email || 'No tester yet') : 'Online quiz'}</div>
+                    <div className="wf-cell-sub">{t.mode === 'physical' ? (t.tester?.email || 'No teacher yet') : 'Online quiz'}</div>
                   </td>
                   <td><Badge size="sm" variant={STATUS_VARIANT[t.status] || 'neutral'}>{TEST_STATUS_LABEL[t.status] || t.status}</Badge></td>
                   <td style={{ whiteSpace: 'nowrap' }}>
@@ -161,6 +176,7 @@ export default function Tests() {
           Students who skip the test are never listed here. When a test report is ready (or the test is skipped) the student moves on to the Students tab for teacher allocation.
         </Alert>
       )}
+      </>)}
     </div>
   )
 }

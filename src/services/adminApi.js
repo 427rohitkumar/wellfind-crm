@@ -74,6 +74,7 @@ export const getEnquiryTest = (id) => call(`/api/admin/enquiry-tests/${id}`)
 export const createEnquiryTest = (body) => call('/api/admin/enquiry-tests', json('POST', body))
 export const updateEnquiryTest = (id, body) => call(`/api/admin/enquiry-tests/${id}`, json('PATCH', body))
 export const listTesters = () => call('/api/admin/enquiry-tests/testers')
+export const listAcademicTests = (params) => call(`/api/admin/academic-tests${qs(params)}`)
 
 /* ----------------------- Students (operational) ----------------------- */
 export const STUDENT_RECORD_STATUSES = ['active', 'inactive', 'paused', 'completed']

@@ -598,6 +598,9 @@ function MarkPaidModal({ row, onClose, onDone }) {
         )}&am=${amount}&cu=INR&tn=${encodeURIComponent(`Wellfind Tuition Payout ${row.month}`)}`
       : ''
 
+  // The API sends automatic payouts only for the amount due; other amounts are recorded by hand.
+  const isDueAmount = Number(row.due) > 0 && Math.round(Number(amount) * 100) === Math.round(Number(row.due) * 100)
+
   // Automated Razorpay UPI Payout
   const handleRazorpayPayout = async () => {
     if (!primaryMethod?.upiId) {
@@ -774,13 +777,18 @@ function MarkPaidModal({ row, onClose, onDone }) {
                   {primaryMethod.upiId && (
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, borderTop: '1px dashed var(--color-border)' }}>
                       <span className="wf-muted" style={{ fontSize: 12 }}>
-                        Automated payout via your Razorpay connected account:
+                        {isDueAmount
+                          ? 'Automated payout via your Razorpay connected account:'
+                          : Number(row.due) > 0
+                            ? `Automated payout sends only the amount due (₹${row.due}). Record any other amount manually.`
+                            : 'No payout amount is set for this allocation. Record the payment manually.'}
                       </span>
                       <Button
                         type="button"
                         size="sm"
                         variant="primary"
                         loading={rzpLoading}
+                        disabled={!isDueAmount}
                         onClick={handleRazorpayPayout}
                         style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
                       >

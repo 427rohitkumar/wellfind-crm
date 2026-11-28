@@ -152,6 +152,7 @@ export default function TeacherStudentDetail() {
                 <ScoreCard label="IQ level" icon={Brain} score={d.assessment.report.iqScore} level={d.assessment.report.iqLevel} />
                 <ScoreCard label="Creativity" icon={Sparkles} score={d.assessment.report.creativityScore} level={d.assessment.report.creativityLevel} />
                 <ScoreCard label="Academic level" icon={BookOpen} score={d.assessment.report.academicScore} level={d.assessment.report.academicLevel} />
+                {(d.assessment.report.extraScores || []).map((x) => <ScoreCard key={x.label} label={x.label} icon={Sparkles} score={x.score} level={x.level} />)}
               </div>
               {d.assessment.report.hoursPerWeek != null && <dl className="wf-info"><div><dt>Suggested effort</dt><dd>{d.assessment.report.hoursPerWeek} hours / week</dd></div></dl>}
               {d.assessment.report.recommendation && <div className="wf-note"><b>Guidance for you</b><p>{d.assessment.report.recommendation}</p></div>}
