@@ -1,4 +1,4 @@
-import { apiRequest } from './apiClient'
+import { API_BASE_URL, apiRequest, getAuthToken } from './apiClient'
 
 const unwrap = (res) => (res && typeof res === 'object' && 'success' in res && 'data' in res ? res.data : res)
 
@@ -22,22 +22,73 @@ export async function listMyAllocations(params) {
 
 /** Teachers may only set `accepted` or `rejected` on their own allocation. */
 export async function respondToAllocation(id, status, reason) {
-  return unwrap(
+  const res = unwrap(
     await apiRequest(`/api/teacher-allocations/${id}/status`, {
       method: 'PATCH',
       body: JSON.stringify({ status, ...(reason ? { reason } : {}) }),
     }),
   )
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('wf:teacher-allocations'))
+  }
+  return res
 }
 
 /** The logged-in teacher's own application: stages, documents, registration fee and payment details. */
 export async function getMyApplication() {
-  return unwrap(await apiRequest('/api/teacher-applications/me'))
+  const app = unwrap(await apiRequest('/api/teacher-applications/me'))
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('wf:teacher-approval', { detail: { approved: Boolean(app?.approved) } }))
+  }
+  return app
 }
 
 /** Upload or replace documents. `formData` may hold aadhaarDocument and/or qualificationDocument. */
-export async function uploadMyDocuments(formData) {
-  return unwrap(await apiRequest('/api/teacher-applications/me/documents', { method: 'POST', body: formData }))
+export async function uploadMyDocuments(formData, onProgress) {
+  if (typeof onProgress !== 'function' || typeof XMLHttpRequest === 'undefined') {
+    return unwrap(await apiRequest('/api/teacher-applications/me/documents', { method: 'POST', body: formData }))
+  }
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `${API_BASE_URL}/api/teacher-applications/me/documents`)
+    xhr.withCredentials = true
+    xhr.timeout = 60000
+    const token = getAuthToken()
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+    let serverTimer = null
+    let currentPct = 0
+    const stopTimer = () => { if (serverTimer) { clearInterval(serverTimer); serverTimer = null } }
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && e.total > 0) {
+        currentPct = Math.min(75, Math.round((e.loaded / e.total) * 75))
+        onProgress(currentPct)
+      }
+    }
+    xhr.upload.onload = () => {
+      if (currentPct < 75) { currentPct = 75; onProgress(75) }
+      stopTimer()
+      serverTimer = setInterval(() => {
+        currentPct = Math.min(95, currentPct + 3)
+        onProgress(currentPct)
+        if (currentPct >= 95) stopTimer()
+      }, 300)
+    }
+    xhr.onload = () => {
+      stopTimer()
+      let body = null
+      try { body = JSON.parse(xhr.responseText || '{}') } catch { /* ignore */ }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress(100)
+        resolve(unwrap(body))
+      } else {
+        reject(new Error(body?.message || body?.error || `Upload failed (${xhr.status})`))
+      }
+    }
+    xhr.onerror = () => { stopTimer(); reject(new Error('Network error while uploading documents.')) }
+    xhr.ontimeout = () => { stopTimer(); reject(new Error('Upload timed out. Please try again.')) }
+    xhr.onabort = () => { stopTimer(); reject(new Error('Upload cancelled.')) }
+    xhr.send(formData)
+  })
 }
 
 /** Tell us the registration fee was paid: { method: 'upi'|'bank_transfer'|'other', transactionRef }. */

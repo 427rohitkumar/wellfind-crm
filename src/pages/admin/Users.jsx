@@ -3,7 +3,7 @@ import { useCallback, useState, useEffect } from 'react'
 import { KeyRound, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { Button, Card } from '@/components/ui'
 import {
-  USER_ROLES, USER_STATUSES, blockUser, createUser, deleteUser, docsOf, fmtDateTime,
+  USER_STATUSES, blockUser, createUser, deleteUser, docsOf, fmtDateTime,
   listUsers, reactivateUser, resetUserPassword, suspendUser, unblockUser, updateUser,
 } from '@/services/adminApi'
 import { getAuthUser } from '@/services/apiClient'
@@ -34,10 +34,15 @@ export default function Users() {
   }, [search])
 
   const { data, loading, error, reload } = useLoad(
-    () => listUsers({ page, limit: 10, role, status, search: query }),
+    () => listUsers({ page, limit: 100, role, status, search: query }),
     [page, role, status, query],
   )
-  const users = docsOf(data)
+  const adminStaffRoles = ['super_admin', ...STAFF_ROLES]
+  const getUserRoles = (u) => {
+    const raw = Array.isArray(u.roles) && u.roles.length > 0 ? u.roles : [u.role]
+    return Array.from(new Set([u.role, ...raw.map((r) => (typeof r === 'object' && r ? r.value || r.role || r.id : r))].filter(Boolean)))
+  }
+  const users = docsOf(data).filter((u) => getUserRoles(u).some((r) => adminStaffRoles.includes(r)))
 
   const run = async (id, fn, okMsg) => {
     setBusyId(id)
@@ -71,7 +76,7 @@ export default function Users() {
       <header className="page__header">
         <div className="page__headline">
           <h1 className="page__title">User Management</h1>
-          <p className="page__description">Create admin/teacher accounts, block or suspend access, reset passwords.</p>
+          <p className="page__description">Create admin &amp; staff accounts, block or suspend access, reset passwords.</p>
         </div>
         <div className="page__action">
           <Button variant="outline" onClick={reload}><RefreshCw size={16} style={{ marginRight: 8 }} />Refresh</Button>
@@ -83,15 +88,15 @@ export default function Users() {
 
       <Card>
         <div className="wf-sectionhead" style={{ flexWrap: 'wrap' }}>
-          <div><h3>Accounts</h3><p>{data ? `${data.totalDocs} total` : 'Loading…'}</p></div>
+          <div><h3>Accounts</h3><p>{data ? `${users.length} total` : 'Loading…'}</p></div>
           <div className="wf-filterbar">
             <form className="wf-searchbox" onSubmit={(e) => { e.preventDefault(); setPage(1); setQuery(search.trim()) }}>
               <Search size={14} />
               <input className={inputCls} placeholder="Search by email" value={search} onChange={(e) => setSearch(e.target.value)} />
             </form>
-            <select className={inputCls} style={{ width: 150 }} value={role} onChange={(e) => { setPage(1); setRole(e.target.value) }} aria-label="Role">
+            <select className={inputCls} style={{ width: 170 }} value={role} onChange={(e) => { setPage(1); setRole(e.target.value) }} aria-label="Role">
               <option value="all">All roles</option>
-              {USER_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r] || r}</option>)}
+              {adminStaffRoles.map((r) => <option key={r} value={r}>{ROLE_LABELS[r] || r}</option>)}
             </select>
             <select className={inputCls} style={{ width: 150 }} value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }} aria-label="Status">
               <option value="all">All statuses</option>
@@ -229,7 +234,8 @@ export default function Users() {
 
 function UserForm({ user, onClose, onSaved }) {
   const editing = Boolean(user)
-  const rawRoles = Array.isArray(user?.roles) && user.roles.length > 0 ? user.roles : (user?.role ? [user.role] : ['teacher'])
+  const defaultStaffRole = 'operations_manager'
+  const rawRoles = Array.isArray(user?.roles) && user.roles.length > 0 ? user.roles : (user?.role ? [user.role] : [defaultStaffRole])
   const initialRoles = Array.from(
     new Set([
       user?.role,
@@ -239,8 +245,8 @@ function UserForm({ user, onClose, onSaved }) {
   const [form, setForm] = useState({
     email: user?.email || '',
     password: '',
-    role: user?.role || initialRoles[0] || 'teacher',
-    roles: initialRoles.length > 0 ? initialRoles : ['teacher'],
+    role: user?.role || initialRoles[0] || defaultStaffRole,
+    roles: initialRoles.length > 0 ? initialRoles : [defaultStaffRole],
     status: user?.status || 'active',
   })
   const [saving, setSaving] = useState(false)
@@ -296,7 +302,9 @@ function UserForm({ user, onClose, onSaved }) {
     }
   }, [editing, form, onSaved, user])
 
-  const selectableRoles = ['super_admin', ...STAFF_ROLES, 'teacher', 'student']
+  const selectableRoles = editing && (form.roles.includes('teacher') || form.roles.includes('student'))
+    ? ['super_admin', ...STAFF_ROLES, 'teacher', 'student']
+    : ['super_admin', ...STAFF_ROLES]
 
   return (
     <Modal title={editing ? 'Edit user' : 'New user'} onClose={onClose}>
@@ -320,10 +328,12 @@ function UserForm({ user, onClose, onSaved }) {
                   <option key={r} value={r}>{ROLE_LABELS[r]}</option>
                 ))}
               </optgroup>
-              <optgroup label="Portals">
-                <option value="teacher">{ROLE_LABELS.teacher}</option>
-                <option value="student">{ROLE_LABELS.student}</option>
-              </optgroup>
+              {editing && (form.role === 'teacher' || form.role === 'student') && (
+                <optgroup label="Portals">
+                  <option value="teacher">{ROLE_LABELS.teacher}</option>
+                  <option value="student">{ROLE_LABELS.student}</option>
+                </optgroup>
+              )}
             </select>
           </FormRow>
           <FormRow label="Status">

@@ -4,8 +4,9 @@ import { useAppShell } from '../../context/AppShellContext';
 import { useEnquiryCounts } from '../../context/EnquiryCountContext';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissions } from '@/hooks/usePermissions';
-import { getMyApplication } from '@/services/teacherPortalService';
-import { BarChart3, History, ClipboardCheck, ClipboardList, Mail, GitBranch, IndianRupee, LayoutDashboard, MessageSquare, ShieldCheck, UserRound, Users, Wallet, BookOpen, GraduationCap, PlusCircle, TrendingUp, Layers } from 'lucide-react';
+import { getMyApplication, listMyAllocations } from '@/services/teacherPortalService';
+import { listMyTests } from '@/services/teachingService';
+import { BarChart3, History, Inbox, ClipboardCheck, ClipboardList, Mail, GitBranch, IndianRupee, LayoutDashboard, MessageSquare, ShieldCheck, UserRound, Users, Wallet, BookOpen, PlusCircle, TrendingUp, Layers } from 'lucide-react';
 import { clsx } from 'clsx';
 import { InstallPwaButton } from './InstallPwaButton';
 
@@ -37,44 +38,144 @@ function StudentMenu() {
 
 function TeacherMenu() {
   const [approved, setApproved] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [testCount, setTestCount] = useState(0);
+
   useEffect(() => {
     let alive = true;
-    getMyApplication()
-      .then((app) => { if (alive) setApproved(Boolean(app?.approved)); })
-      .catch(() => {});
-    return () => { alive = false; };
-  }, []);
+    const sync = () => {
+      getMyApplication()
+        .then((app) => { if (alive) setApproved(Boolean(app?.approved)); })
+        .catch(() => {});
+    };
+    const onApprovalEvent = (e) => {
+      if (alive) setApproved(Boolean(e?.detail?.approved));
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') sync();
+    };
 
-  const items = [
-    { to: '/teacher', label: 'Dashboard', icon: LayoutDashboard, end: true },
-    { to: '/teacher/application', label: 'Application Status', icon: ClipboardList },
-    { to: '/teacher/payouts', label: 'Payment Details', icon: Wallet },
-    { to: '/teacher/tests', label: 'Entry Tests', icon: ClipboardCheck },
-    // Available once the application is approved.
+    sync();
+    window.addEventListener('wf:teacher-approval', onApprovalEvent);
+    if (!approved) {
+      window.addEventListener('focus', sync);
+      document.addEventListener('visibilitychange', onVisible);
+    }
+    const timer = !approved ? setInterval(sync, 12000) : null;
+
+    return () => {
+      alive = false;
+      window.removeEventListener('wf:teacher-approval', onApprovalEvent);
+      window.removeEventListener('focus', sync);
+      document.removeEventListener('visibilitychange', onVisible);
+      if (timer) clearInterval(timer);
+    };
+  }, [approved]);
+
+  useEffect(() => {
+    if (!approved) return undefined;
+    let alive = true;
+    const loadCounts = () => {
+      listMyAllocations({ status: 'assigned', limit: 100 })
+        .then((res) => {
+          if (!alive) return;
+          const docs = res?.docs || [];
+          setPendingCount(docs.filter((a) => a.status === 'assigned').length);
+        })
+        .catch(() => {});
+      listMyTests()
+        .then((res) => {
+          if (!alive) return;
+          const docs = res?.docs || [];
+          setTestCount(
+            docs.filter((t) => t.canEnterResult || ['scheduled', 'tester_assigned', 'in_progress'].includes(t.status)).length,
+          );
+        })
+        .catch(() => {});
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') loadCounts();
+    };
+    loadCounts();
+    window.addEventListener('wf:teacher-allocations', loadCounts);
+    window.addEventListener('wf:teacher-tests', loadCounts);
+    window.addEventListener('focus', loadCounts);
+    document.addEventListener('visibilitychange', onVisible);
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') loadCounts();
+    }, 20000);
+    return () => {
+      alive = false;
+      window.removeEventListener('wf:teacher-allocations', loadCounts);
+      window.removeEventListener('wf:teacher-tests', loadCounts);
+      window.removeEventListener('focus', loadCounts);
+      document.removeEventListener('visibilitychange', onVisible);
+      clearInterval(timer);
+    };
+  }, [approved]);
+
+  const groups = [
+    {
+      title: 'Overview',
+      items: [
+        { to: '/teacher', label: 'Dashboard', icon: LayoutDashboard, end: true },
+        ...(approved
+          ? [{ to: '/teacher/requirements', label: 'Requirements', icon: Inbox, badge: pendingCount }]
+          : [{ to: '/teacher/application', label: 'Application Status', icon: ClipboardList }]),
+      ],
+    },
     ...(approved
       ? [
-          { to: '/teacher/students', label: 'My Students', icon: Users },
-          { to: '/teacher/history', label: 'Allocation History', icon: History },
-          { to: '/teacher/fees', label: 'Fees & History', icon: IndianRupee },
-          { to: '/teacher/profile', label: 'Profile', icon: UserRound },
+          {
+            title: 'Teaching',
+            items: [
+              { to: '/teacher/students', label: 'My Students', icon: Users },
+              { to: '/teacher/tests', label: 'Entry Tests', icon: ClipboardCheck, badge: testCount },
+              { to: '/teacher/history', label: 'Allocation History', icon: History },
+            ],
+          },
+          {
+            title: 'Payments & Fees',
+            items: [
+              { to: '/teacher/payouts', label: 'Payment Details', icon: Wallet },
+              { to: '/teacher/fees', label: 'Fees & History', icon: IndianRupee },
+            ],
+          },
+          {
+            title: 'Account',
+            items: [
+              { to: '/teacher/profile', label: 'Profile', icon: UserRound },
+              { to: '/teacher/application', label: 'Application Status', icon: ClipboardList },
+            ],
+          },
         ]
       : []),
   ];
+
   return (
     <nav className="sidebar__menu" aria-label="Teacher menu">
-      <div className="sidebar__group">
-        <span className="sidebar__group-title">Teacher Portal</span>
-        <ul className="sidebar__list" role="menubar">
-          {items.map(({ to, label, icon: Icon, end }) => (
-            <li key={to} className="sidebar__item" role="none">
-              <NavLink to={to} end={end} className="sidebar__button" role="menuitem" title={label}>
-                <Icon className="sidebar__icon" />
-                <span>{label}</span>
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </div>
+      {groups.map((group) => (
+        <div key={group.title} className="sidebar__group">
+          <span className="sidebar__group-title">{group.title}</span>
+          <ul className="sidebar__list" role="menubar">
+            {group.items.map(({ to, label, icon: Icon, end, badge }) => (
+              <li key={to} className="sidebar__item" role="none">
+                <NavLink to={to} end={end} className="sidebar__button" role="menuitem" title={label}>
+                  <Icon className="sidebar__icon" />
+                  <span>{label}</span>
+                </NavLink>
+                {badge > 0 && (
+                  <span className="sidebar__item-action">
+                    <span className="badge badge--primary" title="Pending requirements">
+                      {badge > 99 ? '99+' : badge}
+                    </span>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </nav>
   );
 }

@@ -108,6 +108,7 @@ function DocumentsCard({ app, onDone, onSuccess, onError }) {
   const [files, setFiles] = useState({ aadhaarDocument: null, qualificationDocument: null })
   const [preview, setPreview] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [progress, setProgress] = useState(0)
   const aRef = useRef(null)
   const qRef = useRef(null)
 
@@ -122,17 +123,21 @@ function DocumentsCard({ app, onDone, onSuccess, onError }) {
     const fd = new FormData()
     Object.entries(files).forEach(([k, v]) => v && fd.set(k, v))
     setSaving(true)
+    setProgress(0)
     try {
-      await uploadMyDocuments(fd)
+      await uploadMyDocuments(fd, (pct) => setProgress(pct))
       setFiles({ aadhaarDocument: null, qualificationDocument: null })
       if (aRef.current) aRef.current.value = ''
       if (qRef.current) qRef.current.value = ''
+      setSaving(false)
+      setProgress(0)
       onSuccess('Documents uploaded. Our team will verify them.')
       onDone()
     } catch (err) {
       onError(err.message || 'Upload failed.')
     } finally {
       setSaving(false)
+      setProgress(0)
     }
   }
 
@@ -169,6 +174,25 @@ function DocumentsCard({ app, onDone, onSuccess, onError }) {
           </div>
         ))}
         {!docs.canUpload && <p className="wf-muted" style={{ margin: 0 }}>Uploads are closed for this application.</p>}
+        {docs.canUpload && saving && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 4 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 600, color: '#101D36' }}>
+              <span>{progress < 75 ? 'Uploading files…' : progress < 100 ? 'Saving on server…' : 'Upload complete!'}</span>
+              <span>{progress}%</span>
+            </div>
+            <div style={{ width: '100%', height: 8, borderRadius: 999, background: '#e2e8f0', overflow: 'hidden' }}>
+              <div
+                style={{
+                  width: `${Math.max(4, progress)}%`,
+                  height: '100%',
+                  borderRadius: 999,
+                  background: 'linear-gradient(90deg, #2563eb, #35D0BA)',
+                  transition: 'width 180ms ease',
+                }}
+              />
+            </div>
+          </div>
+        )}
         {docs.canUpload && (
           <div className="wf-formfoot" style={{ marginTop: 0 }}>
             <span className="wf-muted" style={{ marginRight: 'auto' }}>PDF, JPG or PNG, up to 5 MB each.</span>
@@ -195,12 +219,18 @@ function PaymentCard({ app, onDone, onSuccess, onError }) {
   const [ref, setRef] = useState('')
   const [saving, setSaving] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [copiedKey, setCopiedKey] = useState('')
   const opened = ['shortlisted', 'evaluation_completed', 'approved'].includes(app.status)
   const amount = `\u20B9${Number(fee.amount || 1000).toLocaleString('en-IN')}`
   const history = app.payments || []
 
-  const copy = async (text) => {
-    try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1800) } catch { /* ignore */ }
+  const copy = async (text, key = 'main') => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+      setCopiedKey(key)
+      setTimeout(() => { setCopied(false); setCopiedKey('') }, 1800)
+    } catch { /* ignore */ }
   }
 
   // Online payment through Razorpay Checkout. The status then updates on its own.
@@ -246,6 +276,55 @@ function PaymentCard({ app, onDone, onSuccess, onError }) {
               {paying ? <><Spinner size={15} style={{ marginRight: 8 }} />Opening payment…</> : <><ShieldCheck size={15} style={{ marginRight: 8 }} />Pay {amount} securely</>}
             </Button>
             <p className="wf-muted" style={{ margin: 0, textAlign: 'center' }}>UPI, cards and net banking via Razorpay{pay.online.mode === 'test' ? ' (test mode)' : ''}. Your status updates automatically after payment.</p>
+            {pay.online.mode === 'test' && (
+              <div style={{ border: '1px dashed #f59e0b', background: '#fffbeb', borderRadius: 10, padding: '10px 12px', fontSize: 12, color: '#78350f', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ fontWeight: 700 }}>Razorpay Test Mode Credentials (Test Only)</div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <span>UPI ID: <code>success@razorpay</code></span>
+                  <button
+                    type="button"
+                    className="active:scale-95"
+                    onClick={() => copy('success@razorpay', 'upi')}
+                    style={{
+                      border: `1px solid ${copiedKey === 'upi' ? '#22c55e' : '#fcd34d'}`,
+                      background: copiedKey === 'upi' ? '#dcfce7' : '#fff',
+                      color: copiedKey === 'upi' ? '#15803d' : '#78350f',
+                      fontWeight: 600,
+                      borderRadius: 6,
+                      padding: '3px 10px',
+                      fontSize: 11,
+                      cursor: 'pointer',
+                      transition: 'all 150ms ease',
+                      transform: copiedKey === 'upi' ? 'scale(1.04)' : 'scale(1)',
+                    }}
+                  >
+                    {copiedKey === 'upi' ? '✓ Copied!' : 'Copy'}
+                  </button>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <span>Domestic Visa: <code>4100 2800 0000 1007</code> · Exp <code>12/29</code> · CVV <code>123</code> · OTP <code>123456</code></span>
+                  <button
+                    type="button"
+                    className="active:scale-95"
+                    onClick={() => copy('4100280000001007', 'card')}
+                    style={{
+                      border: `1px solid ${copiedKey === 'card' ? '#22c55e' : '#fcd34d'}`,
+                      background: copiedKey === 'card' ? '#dcfce7' : '#fff',
+                      color: copiedKey === 'card' ? '#15803d' : '#78350f',
+                      fontWeight: 600,
+                      borderRadius: 6,
+                      padding: '3px 10px',
+                      fontSize: 11,
+                      cursor: 'pointer',
+                      transition: 'all 150ms ease',
+                      transform: copiedKey === 'card' ? 'scale(1.04)' : 'scale(1)',
+                    }}
+                  >
+                    {copiedKey === 'card' ? '✓ Copied!' : 'Copy'}
+                  </button>
+                </div>
+              </div>
+            )}
           </>
         ) : (
           <>

@@ -9,20 +9,87 @@ import {
 import { ArrowLeft, ChevronLeft, User, Users, Phone, Mail, MapPin, Clock, DollarSign, GraduationCap, Briefcase, FileText, Shield, AlertCircle, Calendar, Edit, Save, X, Loader2, Download, Check, ShieldCheck, Info, Landmark, Smartphone, QrCode, Copy } from 'lucide-react'
 import { getTeacherById, updateTeacher, downloadTeacherDocument } from '@/services/teacherService'
 import { getTeacherPayoutSettings } from '@/services/adminApi'
+import TeacherFeedbackCard from './TeacherFeedbackCard'
 import { DocumentPreviewModal } from '@/components/uploads/DocumentPreview'
 import { resolveDocRef } from '@/components/uploads/docRef'
-import { MyDocuments } from '@/components/uploads/MyDocuments'
 import TeacherAdminControls from '@/pages/admin/TeacherAdminControls'
 import { TeacherStatusBadge } from './TeacherStatusBadge'
 import {
   REGISTRATION_FEE_CONFIG,
   KYC_CONFIG,
-  ALLOCATION_CONFIG,
   ACCOUNT_CONFIG
 } from './teachersSampleData'
 import { getAuthUser } from '@/services/apiClient'
 import { peek, revalidate } from '@/lib/queryClient'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui'
+
+const QUALIFICATION_OPTIONS = [
+  '12th Pass',
+  'Diploma',
+  'Graduate (General: B.A. / B.Sc. / B.Com)',
+  'Graduate (Vocational: BCA / B.Sc-IT / BBA / BBM)',
+  'B.Tech / B.E.',
+  'B.Ed',
+  'Post Graduate (M.A. / M.Sc. / M.Com)',
+  'PGDM',
+  'M.Tech / M.E.',
+  'M.Ed',
+  'PhD',
+  'Other',
+]
+
+const SUBJECT_OPTIONS = [
+  'All School Subjects',
+  'Mathematics',
+  'Science',
+  'English & Grammar',
+  'Social Science',
+  'Hindi',
+  'Sanskrit',
+  'Computer / Coding',
+]
+
+const CLASS_LEVEL_OPTIONS = [
+  'UKG–Class 5',
+  'Class 6–8',
+  'Class 9–10',
+  'Multiple levels',
+]
+
+const AVAILABILITY_OPTIONS = [
+  'Morning',
+  'Afternoon',
+  'Evening',
+  'Morning & evening',
+  'Flexible',
+]
+
+const LOCALITY_OPTIONS = [
+  'Boring Road',
+  'Kankarbagh',
+  'Bailey Road',
+  'Patliputra',
+  'Danapur',
+  'Kadamkuan',
+  'Khagaul',
+  'Phulwari Sharif',
+  'Rajapull',
+  'Saguna Mor',
+  'Patna (Central)',
+  'Rajendra Nagar',
+  'Other Patna locality',
+]
+
+const withCurrentOption = (options, current) => {
+  const val = String(current || '').trim()
+  return val && !options.includes(val) ? [val, ...options] : options
+}
+
+const parseSubjects = (val) =>
+  String(val || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
 
 export default function TeacherDetail() {
   const { id } = useParams()
@@ -825,13 +892,16 @@ export default function TeacherDetail() {
                   <div className="detail-field-item">
                     <span className="detail-field-label">Preferred Availability</span>
                     {isEditing ? (
-                      <input
-                        type="text"
+                      <select
                         value={formData.availability}
                         onChange={(e) => handleFieldChange('availability', e.target.value)}
-                        className="field__control-input text-xs"
-                        placeholder="e.g. Mon-Fri: 5:00 PM – 8:30 PM"
-                      />
+                        className="field__control-select w-full text-xs"
+                      >
+                        <option value="">Select availability</option>
+                        {withCurrentOption(AVAILABILITY_OPTIONS, formData.availability).map((opt) => (
+                          <option key={opt} value={opt}>{opt}</option>
+                        ))}
+                      </select>
                     ) : (
                       <div className="detail-field-value detail-field-icon-row">
                         <Clock size={15} className="text-muted-foreground shrink-0" />
@@ -843,13 +913,16 @@ export default function TeacherDetail() {
                   <div className="detail-field-item">
                     <span className="detail-field-label">Teaching Locality / Areas Covered</span>
                     {isEditing ? (
-                      <input
-                        type="text"
+                      <select
                         value={formData.locality}
                         onChange={(e) => handleFieldChange('locality', e.target.value)}
-                        className="field__control-input text-xs"
-                        placeholder="e.g. Salt Lake, Sector 2, Kolkata"
-                      />
+                        className="field__control-select w-full text-xs"
+                      >
+                        <option value="">Select locality in Patna</option>
+                        {withCurrentOption(LOCALITY_OPTIONS, formData.locality).map((opt) => (
+                          <option key={opt} value={opt}>{opt}</option>
+                        ))}
+                      </select>
                     ) : (
                       <div className="detail-field-value detail-field-icon-row font-medium">
                         <MapPin size={15} className="text-muted-foreground shrink-0" />
@@ -881,13 +954,16 @@ export default function TeacherDetail() {
                   <div className="detail-field-item">
                     <span className="detail-field-label">Highest Qualification</span>
                     {isEditing ? (
-                      <input
-                        type="text"
+                      <select
                         value={formData.qualification}
                         onChange={(e) => handleFieldChange('qualification', e.target.value)}
-                        className="field__control-input text-xs"
-                        placeholder="e.g. M.Sc. in Physics, B.Ed."
-                      />
+                        className="field__control-select w-full text-xs"
+                      >
+                        <option value="">Select qualification</option>
+                        {withCurrentOption(QUALIFICATION_OPTIONS, formData.qualification).map((opt) => (
+                          <option key={opt} value={opt}>{opt}</option>
+                        ))}
+                      </select>
                     ) : (
                       <div className="detail-field-value detail-field-icon-row font-semibold">
                         <GraduationCap size={15} className="text-muted-foreground shrink-0" />
@@ -900,13 +976,46 @@ export default function TeacherDetail() {
                     <span className="detail-field-label">Primary Subject</span>
                     {isEditing ? (
                       <div>
-                        <input
-                          type="text"
-                          value={formData.primarySubject}
-                          onChange={(e) => handleFieldChange('primarySubject', e.target.value)}
-                          className="field__control-input text-xs"
-                          placeholder="e.g. Mathematics"
-                        />
+                        <div
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                            gap: '8px 12px',
+                            paddingTop: '6px',
+                          }}
+                        >
+                          {Array.from(new Set([...SUBJECT_OPTIONS, ...parseSubjects(formData.primarySubject)])).map((subj) => {
+                            const selected = parseSubjects(formData.primarySubject)
+                            const checked = selected.includes(subj)
+                            return (
+                              <label
+                                key={subj}
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '8px',
+                                  fontSize: '13px',
+                                  fontWeight: 500,
+                                  cursor: 'pointer',
+                                  userSelect: 'none',
+                                }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  style={{ width: '15px', height: '15px', accentColor: 'var(--primary, #1f6feb)', cursor: 'pointer', flexShrink: 0 }}
+                                  onChange={() => {
+                                    const next = checked
+                                      ? selected.filter((s) => s !== subj)
+                                      : [...selected, subj]
+                                    handleFieldChange('primarySubject', next.join(', '))
+                                  }}
+                                />
+                                <span>{subj}</span>
+                              </label>
+                            )
+                          })}
+                        </div>
                         {formErrors.primarySubject && (
                           <span className="text-[11px] text-danger mt-1 block">{formErrors.primarySubject}</span>
                         )}
@@ -946,13 +1055,16 @@ export default function TeacherDetail() {
                   <div className="detail-field-item">
                     <span className="detail-field-label">Classes / Level Taught</span>
                     {isEditing ? (
-                      <input
-                        type="text"
+                      <select
                         value={formData.classLevels}
                         onChange={(e) => handleFieldChange('classLevels', e.target.value)}
-                        className="field__control-input text-xs"
-                        placeholder="e.g. Classes 9–10 & CBSE"
-                      />
+                        className="field__control-select w-full text-xs"
+                      >
+                        <option value="">Select class level</option>
+                        {withCurrentOption(CLASS_LEVEL_OPTIONS, formData.classLevels).map((opt) => (
+                          <option key={opt} value={opt}>{opt}</option>
+                        ))}
+                      </select>
                     ) : (
                       <span className="detail-field-value font-medium">{teacher.classLevels || '—'}</span>
                     )}
@@ -1100,32 +1212,27 @@ export default function TeacherDetail() {
               </div>
             </CardHeader>
             <CardBody className="p-5 space-y-4">
-              {/* Operational Availability Status */}
+              {/* Operational Allocation Status (read-only; managed in Allocations) */}
               <div className="field">
                 <span className="field__label text-xs font-semibold block mb-1">
                   Student Allocation Status
                 </span>
-                {isEditing ? (
-                  <select
-                    value={formData.allocationStatus}
-                    onChange={(e) => handleFieldChange('allocationStatus', e.target.value)}
-                    className="field__control-select w-full text-xs"
-                  >
-                    {Object.entries(ALLOCATION_CONFIG).map(([key, cfg]) => (
-                      <option key={key} value={key}>
-                        {cfg.label}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <div className="status-readonly-row">
-                    <span className="text-xs text-foreground font-medium">Current Allocation</span>
-                    <TeacherStatusBadge type="allocation" value={teacher.studentAllocation?.status} />
-                  </div>
-                )}
+                <div className="status-readonly-row">
+                  <span className="text-xs text-foreground font-medium">Current Allocation</span>
+                  <TeacherStatusBadge type="allocation" value={teacher.studentAllocation?.status} />
+                </div>
                 <span className="text-[11px] text-muted-foreground block mt-1">
-                  Availability status indicates if tutor is currently free for student matchings.
+                  Allocation status is updated automatically when you assign or end a student allocation.
                 </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="w-full mt-2"
+                  onClick={() => navigate('/admin/allocation')}
+                >
+                  <Users size={14} className="mr-1.5" /> Go to Allocation
+                </Button>
               </div>
 
               {/* Account Status */}
@@ -1179,7 +1286,6 @@ export default function TeacherDetail() {
                   loginEmail={teacher.email}
                   status={teacher.status || teacher.account?.status}
                   availability={teacher.availability}
-                  availabilityStatus={teacher.availabilityStatus}
                   onChanged={loadTeacher}
                 />
               )}
@@ -1261,7 +1367,7 @@ export default function TeacherDetail() {
       {renderTeachingHistoryTab()}
     </TabsContent>
   </Tabs>
-  {teacher.userId && <div style={{ marginTop: 20 }}><MyDocuments ownerId={teacher.userId} /></div>}
+  <div style={{ marginTop: 20 }}><TeacherFeedbackCard teacherId={id} /></div>
   {previewDoc && <DocumentPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />}
 </div>
   )

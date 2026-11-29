@@ -484,16 +484,18 @@ export default function TeacherEnquiryDetail() {
                 { key: 'qualification', label: 'Qualification Certificate', hint: 'Highest degree / certificate proof', file: data.qualificationDocument, name: 'qualification_certificate' },
               ].map((doc) => {
                 const cfg = getDocStatusConfig(doc.file)
+                const ref = doc.file ? resolveDocRef(doc.file, doc.label) : null
+                const hasFile = Boolean(ref?.url)
                 return (
                   <div key={doc.key} className="wf-doc">
                     <span className="wf-doc__icon"><FileText size={20} /></span>
                     <div className="wf-doc__text">
                       <strong>{doc.label}</strong>
-                      <span>{doc.file ? doc.hint : 'Not uploaded yet'}</span>
+                      <span>{hasFile ? doc.hint : 'Not uploaded yet'}</span>
                     </div>
-                    {doc.file ? (
+                    {hasFile ? (
                       <div className="wf-actions">
-                      <Button variant="outline" size="sm" onClick={() => { const r = resolveDocRef(doc.file, doc.label); setPreviewDoc({ url: r.url, name: doc.label, mimeType: r.mimeType }) }}>Preview</Button>
+                      <Button variant="outline" size="sm" onClick={() => setPreviewDoc({ url: ref.url, name: doc.label, mimeType: ref.mimeType })}>Preview</Button>
                       <Button variant="outline" size="sm" disabled={downloadingDoc === doc.key} onClick={() => handleDownloadDoc(doc.file, doc.name)}>
                         {downloadingDoc === doc.key ? <Spinner size={14} style={{ marginRight: 6 }} /> : <Download size={14} style={{ marginRight: 6 }} />}
                         Download

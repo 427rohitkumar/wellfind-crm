@@ -11,6 +11,10 @@ export function RespondModal({ row, status, onClose, onDone }) {
   const [saving, setSaving] = useState(false)
   const submit = async (e) => {
     e.preventDefault()
+    if (status === 'rejected' && !reason.trim()) {
+      setError('Please provide a reason for rejecting this allocation.')
+      return
+    }
     setSaving(true)
     setError('')
     try {
@@ -25,8 +29,16 @@ export function RespondModal({ row, status, onClose, onDone }) {
     <Modal title={`${status === 'accepted' ? 'Accept' : 'Reject'} allocation`} description={`${row.student?.name} · ${row.subject}`} onClose={onClose}>
       <form onSubmit={submit} className="wf-form">
         <Notice error={error} />
-        <FormRow label={status === 'rejected' ? 'Reason (recommended)' : 'Note (optional)'}>
-          <textarea className={inputCls} rows={3} maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <FormRow label={status === 'rejected' ? 'Reason (required)' : 'Note (optional)'}>
+          <textarea
+            className={inputCls}
+            rows={3}
+            maxLength={2000}
+            required={status === 'rejected'}
+            placeholder={status === 'rejected' ? 'Please explain why you are rejecting this allocation...' : 'Optional note for admin...'}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
         </FormRow>
         <div className="wf-formfoot">
           <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>

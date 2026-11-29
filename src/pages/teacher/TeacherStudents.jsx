@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CheckCircle2, Clock, GraduationCap, RefreshCw, Users } from 'lucide-react'
+import { BookOpen, CheckCircle2, GraduationCap, RefreshCw, Users } from 'lucide-react'
 import { Button, Card } from '@/components/ui'
 import { TableLoader } from '@/components/ui/Loaders'
 import { PersonAvatar } from '@/components/ui/PersonAvatar'
@@ -8,22 +8,20 @@ import { Notice, Pager, StatusBadge } from '@/pages/admin/adminUi'
 import { useLoad } from '@/pages/admin/useLoad'
 import { Stat } from '@/pages/payouts/payoutShared'
 import { listMyAllocations } from '@/services/teacherPortalService'
-import { RespondModal } from './RespondModal'
 import { formatDate } from './teacherPortalUtils'
 
-const FILTERS = [['all', 'All'], ['assigned', 'New requests'], ['accepted', 'Accepted'], ['active', 'Active'], ['completed', 'Completed'], ['rejected', 'Rejected']]
+const CONFIRMED_STATUSES = ['accepted', 'active', 'completed']
+const FILTERS = [['all', 'All'], ['accepted', 'Assign Confirmed'], ['active', 'Active'], ['completed', 'Completed']]
 
 export default function TeacherStudents() {
   const navigate = useNavigate()
   const [status, setStatus] = useState('all')
   const [page, setPage] = useState(1)
-  const [msg, setMsg] = useState({ error: '', success: '' })
-  const [respond, setRespond] = useState(null) // { row, status }
 
   const { data, loading, error, reload } = useLoad(() => listMyAllocations({ page, limit: 10, status, sort: '-allocatedAt' }), [page, status])
   const all = useLoad(() => listMyAllocations({ limit: 100, sort: '-allocatedAt' }), [])
-  const rows = data?.docs || []
-  const every = all.data?.docs || []
+  const rows = (data?.docs || []).filter((a) => (status === 'all' ? CONFIRMED_STATUSES.includes(a.status) : true))
+  const every = (all.data?.docs || []).filter((a) => CONFIRMED_STATUSES.includes(a.status))
   const count = (...s) => every.filter((a) => s.includes(a.status)).length
 
   return (
@@ -31,17 +29,17 @@ export default function TeacherStudents() {
       <header className="page__header">
         <div className="page__headline">
           <h1 className="page__title">My Students</h1>
-          <p className="page__description">Students Wellfind has allocated to you. Open a student to see what to teach, the timetable, classes, assignments and test report.</p>
+          <p className="page__description">Confirmed students assigned to you. Open a student to see what to teach, the timetable, classes, assignments and test report.</p>
         </div>
         <div className="page__action"><Button variant="outline" onClick={() => { reload(); all.reload() }}><RefreshCw size={16} style={{ marginRight: 8 }} />Refresh</Button></div>
       </header>
 
-      <Notice {...msg} onClose={() => setMsg({ error: '', success: '' })} />
+      <Notice error={error} />
 
       <div className="wf-stat-grid">
-        <Stat icon={Users} label="All students" value={all.loading ? '…' : every.length} note="Ever allocated to you" tone="info" />
-        <Stat icon={Clock} label="New requests" value={all.loading ? '…' : count('assigned')} note="Accept or reject" tone="warning" />
-        <Stat icon={CheckCircle2} label="Teaching now" value={all.loading ? '…' : count('accepted', 'active')} note="Accepted or active" tone="success" />
+        <Stat icon={Users} label="All students" value={all.loading ? '…' : every.length} note="Confirmed & active" tone="info" />
+        <Stat icon={CheckCircle2} label="Assign confirmed" value={all.loading ? '…' : count('accepted')} note="Ready to start" tone="success" />
+        <Stat icon={BookOpen} label="Active teaching" value={all.loading ? '…' : count('active')} note="Ongoing classes" tone="success" />
         <Stat icon={GraduationCap} label="Completed" value={all.loading ? '…' : count('completed')} note="Finished" />
       </div>
 
@@ -78,14 +76,7 @@ export default function TeacherStudents() {
                   <td style={{ whiteSpace: 'nowrap' }}>{formatDate(a.allocatedAt)}</td>
                   <td>
                     <div className="wf-actions" style={{ justifyContent: 'flex-end' }} onClick={(e) => e.stopPropagation()}>
-                      {a.status === 'assigned' ? (
-                        <>
-                          <Button size="sm" variant="success" onClick={() => setRespond({ row: a, status: 'accepted' })}>Accept</Button>
-                          <Button size="sm" variant="danger" onClick={() => setRespond({ row: a, status: 'rejected' })}>Reject</Button>
-                        </>
-                      ) : (
-                        <Button size="sm" variant="outline" onClick={() => navigate(`/teacher/students/${a.id}`)}>Open</Button>
-                      )}
+                      <Button size="sm" variant="outline" onClick={() => navigate(`/teacher/students/${a.id}`)}>Open</Button>
                     </div>
                   </td>
                 </tr>
@@ -95,14 +86,6 @@ export default function TeacherStudents() {
         </div>
         <Pager data={data} page={page} onPage={setPage} />
       </Card>
-
-      {respond && (
-        <RespondModal
-          {...respond}
-          onClose={() => setRespond(null)}
-          onDone={(text) => { setRespond(null); setMsg({ error: '', success: text }); reload(); all.reload() }}
-        />
-      )}
     </div>
   )
 }

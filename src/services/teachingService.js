@@ -17,10 +17,19 @@ export const listWork = async (id) => unwrap(await apiRequest(`${base(id)}/work`
 export const createWork = async (id, body) => unwrap(await apiRequest(`${base(id)}/work`, json('POST', body)))
 export const updateWork = async (id, wid, body) => unwrap(await apiRequest(`${base(id)}/work/${wid}`, json('PATCH', body)))
 export const deleteWork = async (id, wid) => unwrap(await apiRequest(`${base(id)}/work/${wid}`, { method: 'DELETE' }))
+export const updateStudentAddress = async (id, body) => unwrap(await apiRequest(`${base(id)}/address`, json('PATCH', body)))
+export const saveLearningTargets = async (id, targets) => unwrap(await apiRequest(`${base(id)}/targets`, json('PUT', { targets })))
+export const createProgressReportLink = async (id) => unwrap(await apiRequest(`${base(id)}/report-link`, json('POST')))
+export const createFeedbackLink = async (id) => unwrap(await apiRequest(`${base(id)}/feedback-link`, json('POST')))
+export const listAllocationFeedbacks = async (id) => unwrap(await apiRequest(`${base(id)}/feedbacks`))
 
 /** Entry (capability) tests allocated to the signed-in teacher. */
 export const listMyTests = async () => unwrap(await apiRequest('/api/teachers/me/tests'))
-export const saveMyTestResult = async (testId, body) => unwrap(await apiRequest(`/api/teachers/me/tests/${testId}`, json('PATCH', body)))
+export const saveMyTestResult = async (testId, body) => {
+  const res = unwrap(await apiRequest(`/api/teachers/me/tests/${testId}`, json('PATCH', body)))
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('wf:teacher-tests'))
+  return res
+}
 
 export const TEST_PERIODS = [['weekly', 'Weekly'], ['monthly', 'Monthly'], ['other', 'Other']]
 

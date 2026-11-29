@@ -37,9 +37,31 @@ export default function WebsiteAnalytics() {
   const [selectedSeries, setSelectedSeries] = useState(['activeUsers', 'newUsers', 'sessions', 'views'])
   const [raw, setRaw] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [progress, setProgress] = useState(0)
+  const [showOverlay, setShowOverlay] = useState(true)
   const [error, setError] = useState('')
   const [tick, setTick] = useState(0)
   const refresh = useCallback(() => setTick((t) => t + 1), [])
+
+  // Smoothly animate progress up to 92% while fetching, then 100% and hide overlay on completion.
+  useEffect(() => {
+    if (loading) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setShowOverlay(true)
+      setProgress((p) => (p >= 92 ? 12 : Math.max(p, 8)))
+      const id = setInterval(() => {
+        setProgress((p) => {
+          if (p >= 92) return 92
+          const step = p < 50 ? 9 : p < 80 ? 4 : 1
+          return Math.min(92, p + step)
+        })
+      }, 140)
+      return () => clearInterval(id)
+    }
+    setProgress(100)
+    const doneId = setTimeout(() => setShowOverlay(false), 260)
+    return () => clearTimeout(doneId)
+  }, [loading])
 
   // Real Google Analytics data (through the API). If it cannot be fetched, every number shows 0.
   useEffect(() => {
@@ -69,7 +91,48 @@ export default function WebsiteAnalytics() {
   const geographyConfig = { type: 'bar', height: 250, series: [{ name: 'Users', data: geography.map((item) => item.value) }], options: { ...chartBase, colors: ['var(--color-success)'], plotOptions: { bar: { borderRadius: 4, columnWidth: '48%' } }, xaxis: { categories: geography.map((item) => item.label) }, yaxis: { labels: { formatter: (value) => (value >= 1000 ? `${Math.round(value / 1000)}k` : `${Math.round(value)}`) } }, legend: { show: false } } }
   const organicChannels = acquisitionChannels.filter((channel) => ['Organic Search', 'Organic Social'].includes(channel.channel))
 
-  return <div className="page__section website-analytics-page"><header className="page__header"><div className="page__headline"><h1 className="page__title">Google Analytics</h1><p className="page__description">Website performance for wellfindacademic.com.</p></div></header><section className="website-analytics">
+  return <div className="page__section website-analytics-page" style={{ position: 'relative' }}>
+    {showOverlay && (
+      <div
+        role="status"
+        aria-live="polite"
+        aria-label={`Loading Google Analytics ${progress}%`}
+        style={{
+          position: 'fixed',
+          inset: 0,
+          zIndex: 50,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '14px',
+          background: 'rgba(255, 255, 255, 0.68)',
+          backdropFilter: 'blur(4px)',
+          WebkitBackdropFilter: 'blur(4px)',
+        }}
+      >
+        <style>{`@keyframes wfGaSpin { to { transform: rotate(360deg); } }`}</style>
+        <div
+          style={{
+            width: '64px',
+            height: '64px',
+            borderRadius: '9999px',
+            border: '4px solid rgba(31, 111, 235, 0.16)',
+            borderTopColor: 'var(--color-primary, #1f6feb)',
+            animation: 'wfGaSpin 0.85s linear infinite',
+          }}
+        />
+        <div style={{ textAlign: 'center' }}>
+          <div style={{ fontSize: '18px', fontWeight: 700, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
+            {progress}%
+          </div>
+          <div style={{ fontSize: '12px', color: '#475569', marginTop: '2px' }}>
+            Loading Google Analytics…
+          </div>
+        </div>
+      </div>
+    )}
+    <header className="page__header"><div className="page__headline"><h1 className="page__title">Google Analytics</h1><p className="page__description">Website performance for wellfindacademic.com.</p></div></header><section className="website-analytics">
     <header className="website-analytics__header"><div><div className="website-analytics__eyebrow"><Globe2 size={16} /> Google Analytics 4 — {error ? 'Not Connected' : loading ? 'Loading' : 'Live Data'}</div><h2>Website Analytics</h2><p>Monitor website performance for <strong>wellfindacademic.com</strong>, fetched from Google Analytics 4.</p></div><div className="website-analytics__actions"><select value={period} onChange={(event) => setPeriod(event.target.value)} aria-label="Analytics date range">{Object.entries(analyticsPeriods).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}<option value="custom">Custom Range</option></select><label className="website-analytics__compare"><input type="checkbox" checked={compare} onChange={(event) => setCompare(event.target.checked)} /> Previous period</label><Button variant="outline" size="sm" onClick={refresh} disabled={loading}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh</Button></div></header>
     <div className="website-analytics__notice">{error ? <><Badge variant="warning" size="sm">NOT CONNECTED</Badge><span>{error} Showing zeros until the connection works.</span></> : <><Badge variant="success" size="sm">{loading ? 'LOADING' : 'LIVE'}</Badge><span>{loading ? 'Fetching data from Google Analytics…' : `Data from Google Analytics 4${raw?.range ? ` · ${raw.range.startDate} to ${raw.range.endDate}` : ''}. Days with no traffic show 0.`}</span></>}</div>
     <div className="website-analytics__kpis">{analyticsKpis.map((metric) => <KpiCard key={metric.key} metric={metric} compare={compare} />)}</div>

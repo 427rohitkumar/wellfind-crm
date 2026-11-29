@@ -3,7 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import { Bell, BookOpen, GraduationCap, IndianRupee, Inbox, Trash2 } from 'lucide-react'
 import { fetchStudentEnquiries } from '@/services/studentEnquiryService'
 import { fetchTeacherEnquiries } from '@/services/teacherEnquiryService'
+import { listMyAllocations } from '@/services/teacherPortalService'
 import { inr, listPayments } from '@/services/adminApi'
+import { useAuth } from '@/hooks/useAuth'
 import { usePermissions } from '@/hooks/usePermissions'
 import { PushToggle } from './PushToggle'
 
@@ -31,7 +33,9 @@ function ago(iso) {
 /** Bell with the latest student enquiries, teacher applications and payments (admin). */
 export function NotificationBell({ enabled = true }) {
   const navigate = useNavigate()
+  const { user, activeRole } = useAuth()
   const { can } = usePermissions()
+  const isTeacher = (activeRole || user?.activeRole || user?.role) === 'teacher'
   const ref = useRef(null)
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState([])
@@ -41,27 +45,44 @@ export function NotificationBell({ enabled = true }) {
   const load = useCallback(async () => {
     if (!enabled) return
     setLoading(true)
-    const [s, t, p] = await Promise.allSettled([
-      can('student_inquiries') ? fetchStudentEnquiries({ limit: 5, sort: '-createdAt' }) : Promise.resolve(null),
-      can('teacher_inquiries') ? fetchTeacherEnquiries({ limit: 5, sort: '-createdAt' }) : Promise.resolve(null),
-      can('payments') ? listPayments({ limit: 5, status: 'paid' }) : Promise.resolve(null),
-    ])
     const out = []
-    if (s.status === 'fulfilled') {
-      for (const e of s.value?.docs || []) out.push({ id: `s${e.id}`, type: 'student', at: e.createdAt, title: 'New student enquiry', text: `${e.name} · ${e.studentClass}${e.locality ? ` · ${e.locality}` : ''}`, to: `/admin/student-enquiries/${e.id}` })
-    }
-    if (t.status === 'fulfilled') {
-      for (const e of t.value?.docs || []) out.push({ id: `t${e.id}`, type: 'teacher', at: e.createdAt, title: 'New teacher application', text: `${e.fullName} · ${e.primarySubject || 'Teacher'}`, to: `/admin/teacher-enquiries/${e.id}` })
-    }
-    if (p.status === 'fulfilled') {
-      for (const x of p.value?.docs || []) out.push({ id: `p${x.id}`, type: 'payment', at: x.paidAt || x.createdAt, title: 'Payment received', text: `${inr(x.amount)}${x.payerName ? ` from ${x.payerName}` : ''}`, to: '/admin/payouts/reports' })
+    if (isTeacher) {
+      try {
+        const res = await listMyAllocations({ limit: 8 })
+        for (const a of res?.docs || []) {
+          const isNew = a.status === 'assigned'
+          out.push({
+            id: `alloc-${a.id}-${a.status}`,
+            type: 'student',
+            at: a.allocatedAt || a.updatedAt || a.createdAt,
+            title: isNew ? 'New allocation request' : `Allocation ${a.status}`,
+            text: `${a.student?.name || 'Student'}${a.subject ? ` · ${a.subject}` : ''}${a.student?.studentClass ? ` · ${a.student.studentClass}` : ''}`,
+            to: isNew ? '/teacher/requirements' : `/teacher/students/${a.id}`,
+          })
+        }
+      } catch { /* ignore */ }
+    } else {
+      const [s, t, p] = await Promise.allSettled([
+        can('student_inquiries') ? fetchStudentEnquiries({ limit: 5, sort: '-createdAt' }) : Promise.resolve(null),
+        can('teacher_inquiries') ? fetchTeacherEnquiries({ limit: 5, sort: '-createdAt' }) : Promise.resolve(null),
+        can('payments') ? listPayments({ limit: 5, status: 'paid' }) : Promise.resolve(null),
+      ])
+      if (s.status === 'fulfilled') {
+        for (const e of s.value?.docs || []) out.push({ id: `s${e.id}`, type: 'student', at: e.createdAt, title: 'New student enquiry', text: `${e.name} · ${e.studentClass}${e.locality ? ` · ${e.locality}` : ''}`, to: `/admin/student-enquiries/${e.id}` })
+      }
+      if (t.status === 'fulfilled') {
+        for (const e of t.value?.docs || []) out.push({ id: `t${e.id}`, type: 'teacher', at: e.createdAt, title: 'New teacher application', text: `${e.fullName} · ${e.primarySubject || 'Teacher'}`, to: `/admin/teacher-enquiries/${e.id}` })
+      }
+      if (p.status === 'fulfilled') {
+        for (const x of p.value?.docs || []) out.push({ id: `p${x.id}`, type: 'payment', at: x.paidAt || x.createdAt, title: 'Payment received', text: `${inr(x.amount)}${x.payerName ? ` from ${x.payerName}` : ''}`, to: '/admin/payouts/reports' })
+      }
     }
     out.sort((a, b) => new Date(b.at) - new Date(a.at))
     const cleared = readCleared()
     const active = cleared ? out.filter((i) => new Date(i.at).getTime() > cleared) : out
     setItems(active.slice(0, 8))
     setLoading(false)
-  }, [enabled, can])
+  }, [enabled, can, isTeacher])
 
   // Load on mount, refresh on service-worker push messages, tab focus, and 30s visible-tab poll.
   useEffect(() => {

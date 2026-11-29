@@ -5,10 +5,10 @@ import { FormRow, Notice } from './adminUi'
 import { inputCls } from './useLoad'
 
 /** Status + availability controls for an approved teacher profile. */
-export default function TeacherAdminControls({ teacherId, userId, loginEmail, status = 'active', availability = '', availabilityStatus = 'free', onChanged }) {
+export default function TeacherAdminControls({ teacherId, userId, loginEmail, status = 'active', availability = '', onChanged }) {
   const [st, setSt] = useState(status)
-  const [text, setText] = useState(availability === 'Flexible' ? '' : availability)
-  const [avSt, setAvSt] = useState(availabilityStatus)
+  const initialAvail = availability === 'Flexible' ? '' : availability
+  const [text, setText] = useState(initialAvail)
   const [msg, setMsg] = useState({ error: '', success: '' })
   const [busy, setBusy] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -39,13 +39,10 @@ export default function TeacherAdminControls({ teacherId, userId, loginEmail, st
             <Button size="sm" loading={busy === 'status'} disabled={st === status} onClick={() => run('status', () => setTeacherStatus(teacherId, st), 'Status updated.')}>Save</Button>
           </div>
         </FormRow>
-        <FormRow label="Availability">
-          <div className="space-y-2">
+        <FormRow label="Availability" hint="Preferred timing only. Allocation status (free / allocated) is managed from Allocations.">
+          <div className="flex gap-2">
             <input className={inputCls} maxLength={200} placeholder="e.g. Weekdays 5–8 PM" value={text} onChange={(e) => setText(e.target.value)} />
-            <div className="flex gap-2">
-              <select className={inputCls} value={avSt} onChange={(e) => setAvSt(e.target.value)}><option value="free">free</option><option value="allocated">allocated</option></select>
-              <Button size="sm" loading={busy === 'avail'} onClick={() => run('avail', () => setTeacherAvailability(teacherId, { availabilityStatus: avSt, ...(text.trim() ? { availability: text.trim() } : {}) }), 'Availability updated.')}>Save</Button>
-            </div>
+            <Button size="sm" loading={busy === 'avail'} disabled={text.trim() === initialAvail.trim()} onClick={() => run('avail', () => setTeacherAvailability(teacherId, { availability: text.trim() || 'Flexible' }), 'Availability updated.')}>Save</Button>
           </div>
         </FormRow>
         <div className="border-t border-border pt-4 space-y-3">

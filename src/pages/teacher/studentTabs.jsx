@@ -5,7 +5,7 @@ import { FormRow, Modal, Notice } from '@/pages/admin/adminUi'
 import { inputCls, useLoad } from '@/pages/admin/useLoad'
 import {
   DAYS, SESSION_STATUS, TEST_PERIODS, WORK_STATUS, createSession, createWork, deleteSession, deleteWork, fmtTime,
-  listSessions, listWork, saveTimetable, updateSession, updateWork,
+  listSessions, listWork, saveLearningTargets, saveTimetable, updateSession, updateWork,
 } from '@/services/teachingService'
 
 const todayStr = () => new Date().toISOString().slice(0, 10)
@@ -172,6 +172,10 @@ function SessionModal({ id, day, session, planned, onClose, onDone }) {
     status: session?.status || (past ? 'taught' : 'scheduled'),
     topic: session?.topic || '',
     notes: session?.notes || '',
+    studentFocus: session?.studentFocus ?? '',
+    homeworkDone: session?.homeworkDone ?? false,
+    behaviourNote: session?.behaviourNote || '',
+    skillsNote: session?.skillsNote || '',
   })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -182,8 +186,13 @@ function SessionModal({ id, day, session, planned, onClose, onDone }) {
     setSaving(true)
     setError('')
     try {
-      if (session) await updateSession(id, session.id, form)
-      else await createSession(id, form)
+      const payload = {
+        ...form,
+        studentFocus: form.studentFocus === '' ? null : Number(form.studentFocus),
+        homeworkDone: Boolean(form.homeworkDone),
+      }
+      if (session) await updateSession(id, session.id, payload)
+      else await createSession(id, payload)
       onDone()
     } catch (err) {
       setError(err.message)
@@ -210,6 +219,24 @@ function SessionModal({ id, day, session, planned, onClose, onDone }) {
           </div>
         </FormRow>
         <FormRow label="Topic covered"><input className={inputCls} maxLength={200} value={form.topic} onChange={set('topic')} placeholder="e.g. Fractions: addition" /></FormRow>
+        <div className="wf-grid-2">
+          <FormRow label="Student focus (1–5)">
+            <select className={inputCls} value={form.studentFocus} onChange={set('studentFocus')}>
+              <option value="">Not rated</option>
+              {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} / 5</option>)}
+            </select>
+          </FormRow>
+          <FormRow label="Homework check">
+            <label className="flex items-center gap-2 text-xs mt-2">
+              <input type="checkbox" checked={Boolean(form.homeworkDone)} onChange={(e) => setForm((f) => ({ ...f, homeworkDone: e.target.checked }))} />
+              Homework completed
+            </label>
+          </FormRow>
+        </div>
+        <div className="wf-grid-2">
+          <FormRow label="Behaviour note"><input className={inputCls} maxLength={500} value={form.behaviourNote} onChange={set('behaviourNote')} placeholder="Attentive, polite…" /></FormRow>
+          <FormRow label="Skills / growth note"><input className={inputCls} maxLength={500} value={form.skillsNote} onChange={set('skillsNote')} placeholder="Speed & accuracy improving" /></FormRow>
+        </div>
         <FormRow label="Notes"><textarea className={inputCls} rows={3} maxLength={2000} value={form.notes} onChange={set('notes')} placeholder="Progress, what to revise next, anything for the parent…" /></FormRow>
         <div className="wf-formfoot">
           {session && <Button type="button" variant="danger" onClick={remove} style={{ marginRight: 'auto' }}>Delete</Button>}
@@ -342,5 +369,103 @@ function GradeModal({ id, item, onClose, onDone }) {
         <div className="wf-formfoot"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" loading={saving}>Save marks</Button></div>
       </form>
     </Modal>
+  )
+}
+
+/* ------------------------------------------------------------------ Learning targets (MF-25) */
+export function TargetsTab({ id, detail, onChanged }) {
+  const [targets, setTargets] = useState(
+    (detail.learningTargets || []).map((t) => ({
+      title: t.title || '',
+      period: t.period || 'monthly',
+      targetDate: t.targetDate ? String(t.targetDate).slice(0, 10) : '',
+      status: t.status || 'pending',
+      notes: t.notes || '',
+    })),
+  )
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState({ ok: '', err: '' })
+
+  const add = () => setTargets((list) => [...list, { title: '', period: 'monthly', targetDate: '', status: 'pending', notes: '' }])
+  const patch = (i, key, val) => setTargets((list) => list.map((item, idx) => (idx === i ? { ...item, [key]: val } : item)))
+  const remove = (i) => setTargets((list) => list.filter((_, idx) => idx !== i))
+
+  const save = async (e) => {
+    e.preventDefault()
+    setSaving(true)
+    setMsg({ ok: '', err: '' })
+    try {
+      await saveLearningTargets(
+        id,
+        targets.map((t) => ({
+          ...t,
+          targetDate: t.targetDate || null,
+        })),
+      )
+      setMsg({ ok: 'Learning targets saved.', err: '' })
+      onChanged()
+    } catch (err) {
+      setMsg({ ok: '', err: err.message || 'Could not save learning targets.' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Card>
+      <div className="wf-cardhead">
+        <h3><ClipboardList size={18} />Learning targets &amp; syllabus</h3>
+        {detail.canRecord && <Button size="sm" variant="outline" onClick={add}><Plus size={14} /> Add target</Button>}
+      </div>
+      <div className="wf-testpad">
+        <Notice error={msg.err} success={msg.ok} />
+        {!detail.canRecord ? (
+          <div className="wf-lock">Accept the student first to set learning targets.</div>
+        ) : (
+          <form onSubmit={save} className="space-y-3">
+            {targets.length === 0 && <p className="wf-muted">No syllabus or monthly targets added yet.</p>}
+            {targets.map((t, i) => (
+              <div key={i} className="rounded-lg border border-slate-200 p-3 space-y-2">
+                <div className="wf-grid-2">
+                  <FormRow label="Target / Chapter">
+                    <input required className={inputCls} maxLength={200} value={t.title} onChange={(e) => patch(i, 'title', e.target.value)} placeholder="e.g. Complete Fractions & Decimals" />
+                  </FormRow>
+                  <FormRow label="Status">
+                    <select className={inputCls} value={t.status} onChange={(e) => patch(i, 'status', e.target.value)}>
+                      <option value="pending">Pending</option>
+                      <option value="in_progress">In Progress</option>
+                      <option value="completed">Completed</option>
+                    </select>
+                  </FormRow>
+                </div>
+                <div className="wf-grid-2">
+                  <FormRow label="Period">
+                    <select className={inputCls} value={t.period} onChange={(e) => patch(i, 'period', e.target.value)}>
+                      <option value="weekly">Weekly</option>
+                      <option value="monthly">Monthly</option>
+                      <option value="custom">Custom</option>
+                    </select>
+                  </FormRow>
+                  <FormRow label="Target date">
+                    <input type="date" className={inputCls} value={t.targetDate} onChange={(e) => patch(i, 'targetDate', e.target.value)} />
+                  </FormRow>
+                </div>
+                <div className="flex items-end gap-2">
+                  <div className="flex-1">
+                    <FormRow label="Notes (optional)">
+                      <input className={inputCls} maxLength={500} value={t.notes} onChange={(e) => patch(i, 'notes', e.target.value)} placeholder="Key concepts or revision notes" />
+                    </FormRow>
+                  </div>
+                  <Button type="button" size="sm" variant="danger" onClick={() => remove(i)} aria-label="Remove target"><Trash2 size={14} /></Button>
+                </div>
+              </div>
+            ))}
+            {targets.length > 0 && (
+              <Button type="submit" loading={saving}><Save size={14} /> Save Targets</Button>
+            )}
+          </form>
+        )}
+      </div>
+    </Card>
   )
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Brain, BookOpen, CalendarDays, CheckCircle2, ChevronLeft, ClipboardCheck, ClipboardList, Clock, FileText, GraduationCap, Lock, MapPin, Phone, Sparkles, UserRound } from 'lucide-react'
+import { Brain, BookOpen, CalendarDays, CheckCircle2, ChevronLeft, ClipboardCheck, ClipboardList, Clock, Copy, FileText, GraduationCap, Lock, MapPin, MessageCircle, Phone, Save, Sparkles, Star, UserRound } from 'lucide-react'
 import { Alert, Badge, Button, Card } from '@/components/ui'
 import { PageLoader } from '@/components/ui/Loaders'
 import { PersonAvatar } from '@/components/ui/PersonAvatar'
@@ -8,12 +8,12 @@ import { StatusBadge } from '@/pages/admin/adminUi'
 import { useLoad } from '@/pages/admin/useLoad'
 import { Stat } from '@/pages/payouts/payoutShared'
 import { LEVEL_LABEL, TEST_MODES } from '@/services/adminApi'
-import { DAY_LABEL, fmtTime, getStudentDetail } from '@/services/teachingService'
+import { DAY_LABEL, createFeedbackLink, createProgressReportLink, fmtTime, getStudentDetail, updateStudentAddress } from '@/services/teachingService'
 import { RespondModal } from './RespondModal'
-import { CalendarTab, TimetableTab, WorkTab } from './studentTabs'
+import { CalendarTab, TargetsTab, TimetableTab, WorkTab } from './studentTabs'
 import { durationBetween, formatDate } from './teacherPortalUtils'
 
-const TABS = [['overview', 'Overview'], ['timetable', 'Timetable'], ['calendar', 'Calendar'], ['work', 'Assignments & tests'], ['assessment', 'Test report']]
+const TABS = [['overview', 'Overview'], ['timetable', 'Timetable'], ['calendar', 'Calendar'], ['targets', 'Learning targets'], ['work', 'Assignments & tests'], ['assessment', 'Test report']]
 
 function ScoreCard({ label, icon: Icon, score, level }) {
   return (
@@ -32,6 +32,13 @@ export default function TeacherStudentDetail() {
   const { data: d, loading, error, reload } = useLoad(() => getStudentDetail(id), [id])
   const [tab, setTab] = useState('overview')
   const [respond, setRespond] = useState(null)
+  const [addrEdit, setAddrEdit] = useState(false)
+  const [addrForm, setAddrForm] = useState({ fullAddress: '', addressLandmark: '', pincode: '' })
+  const [addrMsg, setAddrMsg] = useState('')
+  const [addrSaving, setAddrSaving] = useState(false)
+  const [reportBusy, setReportBusy] = useState(false)
+  const [fbBusy, setFbBusy] = useState('')
+  const [fbCopied, setFbCopied] = useState(false)
 
   if (loading && !d) return <PageLoader label="Loading student…" />
   if (error || !d) {
@@ -64,10 +71,66 @@ export default function TeacherStudentDetail() {
             </div>
           </div>
         </div>
-        {d.status === 'assigned' && (
+        {d.status === 'assigned' ? (
           <div className="page__action">
             <Button variant="success" onClick={() => setRespond({ row: { id: d.id, student: s, subject: d.subject }, status: 'accepted' })}>Accept</Button>
             <Button variant="danger" onClick={() => setRespond({ row: { id: d.id, student: s, subject: d.subject }, status: 'rejected' })}>Reject</Button>
+          </div>
+        ) : d.canRecord && (
+          <div className="page__action" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <Button
+              size="sm"
+              variant="outline"
+              loading={reportBusy}
+              onClick={async () => {
+                setReportBusy(true)
+                try {
+                  const res = await createProgressReportLink(d.id)
+                  if (res?.whatsappUrl) window.open(res.whatsappUrl, '_blank', 'noopener,noreferrer')
+                } finally {
+                  setReportBusy(false)
+                }
+              }}
+            >
+              <MessageCircle size={14} /> Share Progress Report
+            </Button>
+            <Button
+              size="sm"
+              loading={fbBusy === 'wa'}
+              style={{ background: '#16a34a', borderColor: '#16a34a', color: '#fff' }}
+              onClick={async () => {
+                setFbBusy('wa')
+                try {
+                  const res = await createFeedbackLink(d.id)
+                  if (res?.whatsappUrl) window.open(res.whatsappUrl, '_blank', 'noopener,noreferrer')
+                } finally {
+                  setFbBusy('')
+                }
+              }}
+            >
+              <Star size={14} /> Send Feedback Link
+            </Button>
+            <Button
+              size="sm"
+              loading={fbBusy === 'copy'}
+              style={{ color: '#fff' }}
+              onClick={async () => {
+                setFbBusy('copy')
+                setFbCopied(false)
+                try {
+                  const res = await createFeedbackLink(d.id)
+                  if (res?.feedbackUrl) {
+                    await navigator.clipboard?.writeText(res.feedbackUrl).catch(() => {})
+                    setFbCopied(true)
+                    setTimeout(() => setFbCopied(false), 1800)
+                  }
+                } finally {
+                  setFbBusy('')
+                }
+              }}
+            >
+              <Copy size={14} /> {fbCopied ? 'Copied!' : 'Copy Feedback Link'}
+            </Button>
           </div>
         )}
       </header>
@@ -113,13 +176,98 @@ export default function TeacherStudentDetail() {
 
             <div className="wf-portal-side">
               <Card>
-                <div className="wf-cardhead"><h3><UserRound size={18} />Student &amp; parent</h3></div>
+                <div className="wf-cardhead">
+                  <h3><UserRound size={18} />Student &amp; parent</h3>
+                  {d.canRecord && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setAddrForm({ fullAddress: s.fullAddress || '', addressLandmark: s.addressLandmark || '', pincode: s.pincode || '' })
+                        setAddrMsg('')
+                        setAddrEdit((v) => !v)
+                      }}
+                    >
+                      {addrEdit ? 'Cancel' : s.fullAddress ? 'Edit address' : 'Add address'}
+                    </Button>
+                  )}
+                </div>
                 <dl className="wf-info">
                   <div><dt>Student</dt><dd>{s.name}</dd></div>
                   <div><dt>Area</dt><dd><MapPin size={14} />{place}</dd></div>
+                  <div>
+                    <dt>Full address</dt>
+                    <dd>
+                      {s.fullAddress ? (
+                        <div>
+                          <div>{s.fullAddress}</div>
+                          {(s.addressLandmark || s.pincode) && (
+                            <small className="wf-muted">
+                              {s.addressLandmark ? `Landmark: ${s.addressLandmark}` : ''}
+                              {s.addressLandmark && s.pincode ? ' · ' : ''}
+                              {s.pincode ? `PIN: ${s.pincode}` : ''}
+                            </small>
+                          )}
+                        </div>
+                      ) : d.canRecord ? (
+                        <span className="is-empty">Not added yet</span>
+                      ) : (
+                        <span className="is-empty"><Lock size={12} style={{ display: 'inline', marginRight: 4 }} />Shown after you accept</span>
+                      )}
+                    </dd>
+                  </div>
                   <div><dt>Parent</dt><dd>{s.parentName || <span className="is-empty">Shown after you accept</span>}</dd></div>
                   <div><dt>Phone</dt><dd>{s.phoneNumber ? <a href={`tel:${s.phoneNumber}`}><Phone size={14} />{s.phoneNumber}</a> : <span className="is-empty"><Lock size={12} style={{ display: 'inline', marginRight: 4 }} />Shown after you accept</span>}</dd></div>
                 </dl>
+                {addrEdit && (
+                  <form
+                    className="wf-testpad space-y-2 border-t border-border"
+                    onSubmit={async (e) => {
+                      e.preventDefault()
+                      setAddrSaving(true)
+                      setAddrMsg('')
+                      try {
+                        await updateStudentAddress(d.id, addrForm)
+                        setAddrEdit(false)
+                        reload()
+                      } catch (err) {
+                        setAddrMsg(err.message || 'Could not save address.')
+                      } finally {
+                        setAddrSaving(false)
+                      }
+                    }}
+                  >
+                    {addrMsg && <Alert variant="error" title={addrMsg} />}
+                    <textarea
+                      rows={2}
+                      required
+                      maxLength={500}
+                      className="field__control-textarea text-xs w-full"
+                      value={addrForm.fullAddress}
+                      onChange={(e) => setAddrForm((f) => ({ ...f, fullAddress: e.target.value }))}
+                      placeholder="House / Flat No., Street, Mohalla"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        maxLength={200}
+                        className="field__control-input text-xs w-full"
+                        value={addrForm.addressLandmark}
+                        onChange={(e) => setAddrForm((f) => ({ ...f, addressLandmark: e.target.value }))}
+                        placeholder="Landmark"
+                      />
+                      <input
+                        type="text"
+                        maxLength={10}
+                        className="field__control-input text-xs w-full"
+                        value={addrForm.pincode}
+                        onChange={(e) => setAddrForm((f) => ({ ...f, pincode: e.target.value }))}
+                        placeholder="Pincode"
+                      />
+                    </div>
+                    <Button type="submit" size="sm" loading={addrSaving}><Save size={14} /> Save address</Button>
+                  </form>
+                )}
               </Card>
               <Card>
                 <div className="wf-cardhead"><h3><GraduationCap size={18} />Teaching since</h3></div>
@@ -135,6 +283,7 @@ export default function TeacherStudentDetail() {
 
       {tab === 'timetable' && <TimetableTab key={d.timetable.length + d.status} id={id} detail={d} onChanged={reload} />}
       {tab === 'calendar' && <CalendarTab id={id} detail={d} onChanged={reload} />}
+      {tab === 'targets' && <TargetsTab id={id} detail={d} onChanged={reload} />}
       {tab === 'work' && <WorkTab id={id} detail={d} onChanged={reload} />}
 
       {tab === 'assessment' && (

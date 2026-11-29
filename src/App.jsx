@@ -1,10 +1,11 @@
-import { lazy, Suspense } from 'react'
-import { Routes, Route, Navigate, useParams } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { Routes, Route, Navigate, Outlet, useParams } from 'react-router-dom'
 import { PageLoader } from './components/ui/Loaders'
 import { Layout, ErrorLayout } from './components/layout/Layout'
 import { ProtectedRoute } from './components/auth/ProtectedRoute'
 import { RequireModule } from './components/auth/RequireModule'
 import { ADMIN_ROLES } from './services/roles'
+import { getMyApplication } from './services/teacherPortalService'
 
 import { useAuth } from './hooks/useAuth'
 
@@ -38,6 +39,7 @@ const Profile = lazy(() => import('./pages/profile/Profile'))
 const TeacherDashboard = lazy(() => import('./pages/teacher/TeacherDashboard'))
 const TeacherApplication = lazy(() => import('./pages/teacher/TeacherApplication'))
 const TeacherPayoutDetails = lazy(() => import('./pages/teacher/TeacherPayoutDetails'))
+const TeacherRequirements = lazy(() => import('./pages/teacher/TeacherRequirements'))
 const TeacherStudents = lazy(() => import('./pages/teacher/TeacherStudents'))
 const TeacherStudentDetail = lazy(() => import('./pages/teacher/TeacherStudentDetail'))
 const TeacherFees = lazy(() => import('./pages/teacher/TeacherFees'))
@@ -144,15 +146,18 @@ function App() {
         <Route element={<Layout />}>
           <Route path="teacher" element={<TeacherDashboard />} />
           <Route path="teacher/application" element={<TeacherApplication />} />
-          <Route path="teacher/payouts" element={<TeacherPayoutDetails />} />
-          <Route path="teacher/payment-details" element={<TeacherPayoutDetails />} />
-          <Route path="teacher/payout-settings" element={<TeacherPayoutDetails />} />
-          <Route path="teacher/students" element={<TeacherStudents />} />
-          <Route path="teacher/students/:id" element={<TeacherStudentDetail />} />
-          <Route path="teacher/fees" element={<TeacherFees />} />
-          <Route path="teacher/history" element={<TeacherHistory />} />
-          <Route path="teacher/tests" element={<TeacherTests />} />
-          <Route path="teacher/profile" element={<TeacherProfile />} />
+          <Route element={<RequireApprovedTeacher />}>
+            <Route path="teacher/payouts" element={<TeacherPayoutDetails />} />
+            <Route path="teacher/payment-details" element={<TeacherPayoutDetails />} />
+            <Route path="teacher/payout-settings" element={<TeacherPayoutDetails />} />
+            <Route path="teacher/requirements" element={<TeacherRequirements />} />
+            <Route path="teacher/students" element={<TeacherStudents />} />
+            <Route path="teacher/students/:id" element={<TeacherStudentDetail />} />
+            <Route path="teacher/fees" element={<TeacherFees />} />
+            <Route path="teacher/history" element={<TeacherHistory />} />
+            <Route path="teacher/tests" element={<TeacherTests />} />
+            <Route path="teacher/profile" element={<TeacherProfile />} />
+          </Route>
         </Route>
       </Route>
 
@@ -178,6 +183,20 @@ function App() {
     </Routes>
     </Suspense>
   )
+}
+
+function RequireApprovedTeacher() {
+  const [state, setState] = useState({ loading: true, approved: false })
+  useEffect(() => {
+    let alive = true
+    getMyApplication()
+      .then((app) => { if (alive) setState({ loading: false, approved: Boolean(app?.approved) }) })
+      .catch(() => { if (alive) setState({ loading: false, approved: false }) })
+    return () => { alive = false }
+  }, [])
+  if (state.loading) return <PageLoader label="Checking application status" />
+  if (!state.approved) return <Navigate to="/teacher/application" replace />
+  return <Outlet />
 }
 
 export default App

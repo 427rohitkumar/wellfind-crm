@@ -84,6 +84,8 @@ export const listStudentRecords = (params) => call(`/api/students${qs(params)}`)
 export const getStudentRecord = (id) => call(`/api/students/${id}`)
 export const createStudentRecord = (body) => call('/api/students', json('POST', body))
 export const updateStudentRecord = (id, body) => call(`/api/students/${id}`, json('PATCH', body))
+export const createStudentAddressLink = (id) => call(`/api/students/${id}/address-link`, json('POST'))
+export const listTeacherFeedbacks = (params) => call(`/api/admin/teacher-feedbacks${qs(params)}`)
 export const convertStudentEnquiry = (enquiryId, body = {}) =>
   call(`/api/student-enquiries/${enquiryId}/convert`, json('POST', body))
 

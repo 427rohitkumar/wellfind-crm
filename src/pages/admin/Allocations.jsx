@@ -2,8 +2,9 @@ import { TableLoader } from '@/components/ui/Loaders'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { CheckCircle2, Plus, RefreshCw, UserPlus } from 'lucide-react'
-import { Button, Card } from '@/components/ui'
+import { AlertTriangle, CheckCircle2, Clock, Eye, Plus, RefreshCw, ShieldCheck, UserPlus } from 'lucide-react'
+import { Badge, Button, Card } from '@/components/ui'
+import { Stat } from '@/pages/payouts/payoutShared'
 import {
   ALLOCATION_STATUSES, ALLOCATION_TRANSITIONS, DEFAULT_COMMISSION_PERCENT, calcAllocationTerms, createAllocation,
   docsOf, fmtDateTime, inr, labelize, listAllocations, listStudentRecords, listTeacherProfiles,
@@ -13,6 +14,16 @@ import { FormRow, Modal, Notice, Pager, StatusBadge } from './adminUi'
 import { inputCls, useLoad } from './useLoad'
 
 const LIVE_STATUSES = ['assigned', 'accepted', 'active']
+const CONFIRMED_STATUSES = ['accepted', 'active', 'completed']
+const addMonths = (date, months) => {
+  const d = new Date(date)
+  d.setMonth(d.getMonth() + months)
+  return d
+}
+const adminTransitions = (status) =>
+  status === 'assigned'
+    ? []
+    : (ALLOCATION_TRANSITIONS[status] || []).filter((s) => s !== 'accepted' && s !== 'rejected')
 
 export default function Allocations() {
   const { can } = usePermissions()
@@ -24,8 +35,9 @@ export default function Allocations() {
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState('all')
   const [tab, setTab] = useState('awaiting')
+  const [guaranteeFilter, setGuaranteeFilter] = useState('pending')
   const [msg, setMsg] = useState({ error: '', success: '' })
-  // {type:'create', studentId?} | {type:'status'|'detail', row}
+  // {type:'create', studentId?, teacherId?} | {type:'status'|'detail'|'guarantee', row}
   const [modal, setModal] = useState(presetStudent || presetEnquiry ? { type: 'create', studentId: presetStudent, enquiryId: presetEnquiry } : null)
 
   const { data, loading, error, reload } = useLoad(
@@ -47,6 +59,60 @@ export default function Allocations() {
   }, [])
   const waiting = queue.data || []
 
+  // Approved teachers with paid registration fee: track their 6-month allocation guarantee.
+  const guarantee = useLoad(async () => {
+    const [teachersRes, allocRes] = await Promise.all([
+      listTeacherProfiles({ limit: 100 }),
+      listAllocations({ limit: 100 }),
+    ])
+    const allAllocs = docsOf(allocRes)
+    const now = Date.now()
+    return docsOf(teachersRes)
+      .filter((t) => t.approvalStatus === 'approved' && t.registrationFee?.status === 'paid')
+      .map((t) => {
+        const paidAt =
+          t.registrationFee?.paymentDate && t.registrationFee.paymentDate !== 'Pending'
+            ? t.registrationFee.paymentDate
+            : t.createdAt
+        const startMs = new Date(paidAt).getTime()
+        const deadlineDate = addMonths(paidAt, 6)
+        const deadlineMs = deadlineDate.getTime()
+        const mine = allAllocs
+          .filter((a) => String(a.teacherId) === String(t.id))
+          .sort((a, b) => new Date(a.allocatedAt || a.createdAt) - new Date(b.allocatedAt || b.createdAt))
+        const firstConfirmed = mine.find((a) => CONFIRMED_STATUSES.includes(a.status)) || null
+        const pendingRequest = mine.find((a) => a.status === 'assigned') || null
+        const daysLeft = Number.isNaN(deadlineMs) ? 180 : Math.ceil((deadlineMs - now) / 86400000)
+        return {
+          teacher: t,
+          paidAt,
+          startMs,
+          deadlineAt: deadlineDate.toISOString(),
+          deadlineMs,
+          daysLeft,
+          firstConfirmed,
+          pendingRequest,
+        }
+      })
+      .sort((a, b) => {
+        if (Boolean(a.firstConfirmed) !== Boolean(b.firstConfirmed)) return a.firstConfirmed ? 1 : -1
+        return a.daysLeft - b.daysLeft
+      })
+  }, [])
+  const guaranteeRows = useMemo(() => guarantee.data || [], [guarantee.data])
+  const unallocatedGuarantee = useMemo(() => guaranteeRows.filter((g) => !g.firstConfirmed), [guaranteeRows])
+  const endingSoonGuarantee = useMemo(() => unallocatedGuarantee.filter((g) => g.daysLeft <= 30), [unallocatedGuarantee])
+  const refundDueGuarantee = useMemo(() => unallocatedGuarantee.filter((g) => g.daysLeft <= 0), [unallocatedGuarantee])
+  const fulfilledGuarantee = useMemo(() => guaranteeRows.filter((g) => Boolean(g.firstConfirmed)), [guaranteeRows])
+
+  const shownGuarantee = useMemo(() => {
+    if (guaranteeFilter === 'pending') return unallocatedGuarantee
+    if (guaranteeFilter === 'soon') return endingSoonGuarantee
+    if (guaranteeFilter === 'refund') return refundDueGuarantee
+    if (guaranteeFilter === 'fulfilled') return fulfilledGuarantee
+    return guaranteeRows
+  }, [guaranteeFilter, guaranteeRows, unallocatedGuarantee, endingSoonGuarantee, refundDueGuarantee, fulfilledGuarantee])
+
   const closeModal = () => {
     setModal(null)
     if (searchParams.has('student') || searchParams.has('enquiry')) setSearchParams({}, { replace: true })
@@ -56,8 +122,9 @@ export default function Allocations() {
     setMsg({ error: '', success: text })
     reload()
     queue.reload()
+    guarantee.reload()
   }
-  const refreshAll = () => { reload(); queue.reload() }
+  const refreshAll = () => { reload(); queue.reload(); guarantee.reload() }
 
   return (
     <div className="page__section">
@@ -74,12 +141,22 @@ export default function Allocations() {
 
       <Notice {...msg} onClose={() => setMsg({ error: '', success: '' })} />
 
+      <div className="wf-stat-grid">
+        <Stat icon={UserPlus} label="Students awaiting" value={queue.loading ? '…' : waiting.length} note="Need a teacher" tone="info" />
+        <Stat icon={Clock} label="In 6-mo guarantee" value={guarantee.loading ? '…' : unallocatedGuarantee.length} note="Approved, no confirmed student" tone="warning" />
+        <Stat icon={AlertTriangle} label="Ending soon (≤30d)" value={guarantee.loading ? '…' : endingSoonGuarantee.length} note={`${refundDueGuarantee.length} refund due now`} tone={endingSoonGuarantee.length > 0 ? 'danger' : 'info'} />
+        <Stat icon={ShieldCheck} label="Guarantee fulfilled" value={guarantee.loading ? '…' : fulfilledGuarantee.length} note="First student confirmed" tone="success" />
+      </div>
+
       <div className="wf-tabsbar" role="tablist" aria-label="Allocation categories">
         <button type="button" role="tab" aria-selected={tab === 'awaiting'} className={tab === 'awaiting' ? 'is-on' : ''} onClick={() => setTab('awaiting')}>
           Awaiting allocation ({queue.loading ? '…' : waiting.length})
         </button>
         <button type="button" role="tab" aria-selected={tab === 'allocated'} className={tab === 'allocated' ? 'is-on' : ''} onClick={() => setTab('allocated')}>
           Allocated ({data ? data.totalDocs ?? rows.length : '…'})
+        </button>
+        <button type="button" role="tab" aria-selected={tab === 'guarantee'} className={tab === 'guarantee' ? 'is-on' : ''} onClick={() => setTab('guarantee')}>
+          Teacher Guarantee ({guarantee.loading ? '…' : unallocatedGuarantee.length})
         </button>
       </div>
 
@@ -160,8 +237,12 @@ export default function Allocations() {
                     <td style={{ whiteSpace: 'nowrap' }}>{fmtDateTime(a.allocatedAt)}</td>
                     <td>
                       <div className="wf-actions" onClick={(e) => e.stopPropagation()}>
-                        {canEdit && (ALLOCATION_TRANSITIONS[a.status] || []).length > 0 && (
-                          <Button size="sm" onClick={() => setModal({ type: 'status', row: a })}>Update status</Button>
+                        {a.status === 'assigned' ? (
+                          <span className="text-xs text-muted-foreground">Awaiting teacher</span>
+                        ) : (
+                          canEdit && adminTransitions(a.status).length > 0 && (
+                            <Button size="sm" onClick={() => setModal({ type: 'status', row: a })}>Update status</Button>
+                          )
                         )}
                       </div>
                     </td>
@@ -174,9 +255,124 @@ export default function Allocations() {
         </Card>
       )}
 
-      {modal?.type === 'create' && <CreateAllocation presetStudentId={modal.studentId} presetEnquiryId={modal.enquiryId} onClose={closeModal} onSaved={() => done('Teacher allocated. The enquiry is now marked Allocated.')} />}
+      {tab === 'guarantee' && (
+        <Card>
+          <div className="wf-sectionhead" style={{ flexWrap: 'wrap', gap: 12 }}>
+            <div>
+              <h3>Teacher 6-Month Allocation Guarantee</h3>
+              <p>Approved teachers who paid ₹1,000 registration fee, sorted by closest 6-month refund deadline.</p>
+            </div>
+            <select
+              className={inputCls}
+              style={{ width: 220 }}
+              value={guaranteeFilter}
+              onChange={(e) => setGuaranteeFilter(e.target.value)}
+              aria-label="Filter teacher guarantee list"
+            >
+              <option value="pending">Pending Allocation ({unallocatedGuarantee.length})</option>
+              <option value="soon">Ending Soon ≤ 30d ({endingSoonGuarantee.length})</option>
+              <option value="refund">Refund Due ({refundDueGuarantee.length})</option>
+              <option value="fulfilled">Fulfilled ({fulfilledGuarantee.length})</option>
+              <option value="all">All Teachers ({guaranteeRows.length})</option>
+            </select>
+          </div>
+          <div className="wf-table-wrap">
+            <table className="wf-table wf-table--click">
+              <thead>
+                <tr>
+                  <th>Teacher</th>
+                  <th>Reg. Paid On</th>
+                  <th>6-Mo Deadline</th>
+                  <th>Countdown</th>
+                  <th>Allocation State</th>
+                  <th className="num">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {guarantee.loading && <tr><td colSpan={6} style={{ padding: 0 }}><TableLoader columns={6} /></td></tr>}
+                {!guarantee.loading && guarantee.error && <tr><td colSpan={6} className="wf-state is-error">{guarantee.error}</td></tr>}
+                {!guarantee.loading && !guarantee.error && shownGuarantee.length === 0 && (
+                  <tr><td colSpan={6} className="wf-state">No teachers in this list.</td></tr>
+                )}
+                {!guarantee.loading && shownGuarantee.map((g) => {
+                  const t = g.teacher
+                  const isFulfilled = Boolean(g.firstConfirmed)
+                  const badgeVariant = isFulfilled ? 'success' : g.daysLeft <= 30 ? 'danger' : g.daysLeft <= 90 ? 'warning' : 'success'
+                  const rowBg = isFulfilled
+                    ? '#f0fdf4'
+                    : g.daysLeft <= 30
+                      ? '#fef2f2'
+                      : g.daysLeft <= 90
+                        ? '#fff7ed'
+                        : '#f0fdf4'
+                  const rowAccent = isFulfilled
+                    ? '#22c55e'
+                    : g.daysLeft <= 30
+                      ? '#ef4444'
+                      : g.daysLeft <= 90
+                        ? '#f97316'
+                        : '#22c55e'
+                  const countdownLabel = isFulfilled
+                    ? 'Fulfilled · Stopped'
+                    : g.daysLeft <= 0
+                      ? 'Expired · Refund Due'
+                      : `${g.daysLeft} day${g.daysLeft === 1 ? '' : 's'} left`
+                  return (
+                    <tr
+                      key={t.id}
+                      tabIndex={0}
+                      style={{ backgroundColor: rowBg, boxShadow: `inset 4px 0 0 ${rowAccent}` }}
+                      onClick={() => setModal({ type: 'guarantee', row: g })}
+                      onKeyDown={(e) => e.key === 'Enter' && setModal({ type: 'guarantee', row: g })}
+                    >
+                      <td>
+                        <div className="wf-cell-title">{t.name || t.fullName}</div>
+                        <div className="wf-cell-sub">{t.primarySubject || '—'}{t.locality ? ` · ${t.locality}` : ''}</div>
+                      </td>
+                      <td style={{ whiteSpace: 'nowrap' }}>{fmtDateTime(g.paidAt)}</td>
+                      <td style={{ whiteSpace: 'nowrap' }}>{fmtDateTime(g.deadlineAt)}</td>
+                      <td><Badge size="sm" variant={badgeVariant}>{countdownLabel}</Badge></td>
+                      <td>
+                        {isFulfilled ? (
+                          <Badge size="sm" variant="success">Confirmed ({g.firstConfirmed.student?.name || 'Student'})</Badge>
+                        ) : g.pendingRequest ? (
+                          <Badge size="sm" variant="warning">Request Sent</Badge>
+                        ) : (
+                          <Badge size="sm" variant="neutral">No Student Yet</Badge>
+                        )}
+                      </td>
+                      <td className="num">
+                        <div className="wf-actions" style={{ justifyContent: 'flex-end' }} onClick={(e) => e.stopPropagation()}>
+                          <Button size="sm" variant="outline" onClick={() => setModal({ type: 'guarantee', row: g })}>
+                            <Eye size={14} style={{ marginRight: 4 }} />Details
+                          </Button>
+                          {canEdit && !isFulfilled && (
+                            <Button size="sm" onClick={() => setModal({ type: 'create', teacherId: String(t.id) })}>
+                              <UserPlus size={14} style={{ marginRight: 4 }} />Allocate
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      {modal?.type === 'create' && <CreateAllocation presetStudentId={modal.studentId} presetEnquiryId={modal.enquiryId} presetTeacherId={modal.teacherId} onClose={closeModal} onSaved={() => done('Teacher allocated. The enquiry is now marked Allocated.')} />}
       {modal?.type === 'status' && <StatusForm row={modal.row} onClose={closeModal} onSaved={() => done('Status updated.')} />}
       {modal?.type === 'detail' && <Detail row={modal.row} onClose={closeModal} onSaved={() => done('Allocation updated.')} />}
+      {modal?.type === 'guarantee' && (
+        <GuaranteeDetailModal
+          row={modal.row}
+          canEdit={canEdit}
+          onClose={closeModal}
+          onAllocate={() => setModal({ type: 'create', teacherId: String(modal.row.teacher.id) })}
+        />
+      )}
     </div>
   )
 }
@@ -279,10 +475,10 @@ function TermsFields({
   )
 }
 
-function CreateAllocation({ presetStudentId = '', presetEnquiryId = '', onClose, onSaved }) {
+function CreateAllocation({ presetStudentId = '', presetEnquiryId = '', presetTeacherId = '', onClose, onSaved }) {
   const [students, setStudents] = useState([])
   const [teachers, setTeachers] = useState([])
-  const [form, setForm] = useState({ studentId: presetStudentId, teacherId: '', subject: '', allocationNotes: '' })
+  const [form, setForm] = useState({ studentId: presetStudentId, teacherId: presetTeacherId, subject: '', allocationNotes: '' })
   const [fee, setFee] = useState('')
   const [pct, setPct] = useState(String(DEFAULT_COMMISSION_PERCENT))
   const [roundingRule, setRoundingRule] = useState('round100')
@@ -302,11 +498,12 @@ function CreateAllocation({ presetStudentId = '', presetEnquiryId = '', onClose,
         const list = docsOf(s)
         setStudents(list)
         setTeachers(docsOf(t))
-        // Opened from "Allocate": prefill the subject and the parent's budget hint.
+        // Opened from "Allocate": prefill only when the student has a single subject so multi-subject students show all choices.
         const preset = list.find((x) => String(x.id) === presetStudentId || (presetEnquiryId && String(x.studentEnquiry) === presetEnquiryId))
         if (preset) {
-          const first = preset.subjects?.[0] || preset.customSubject || ''
-          setForm((f) => ({ ...f, studentId: String(preset.id), subject: f.subject || first }))
+          const allSubj = [...(preset.subjects || []), ...(preset.customSubject ? [preset.customSubject] : [])]
+          const onlyOne = allSubj.length === 1 ? allSubj[0] : ''
+          setForm((f) => ({ ...f, studentId: String(preset.id), subject: f.subject || onlyOne }))
         }
       })
       .catch((e) => alive && setError(e.message))
@@ -319,14 +516,23 @@ function CreateAllocation({ presetStudentId = '', presetEnquiryId = '', onClose,
     [student],
   )
   const subjectKey = form.subject.trim().toLowerCase()
-  const isMatch = (t) => Boolean(subjectKey) && String(t.primarySubject || '').toLowerCase().includes(subjectKey)
+  const isMatch = (t) => {
+    if (!subjectKey) return false
+    const tp = String(t.primarySubject || '').toLowerCase()
+    if (tp.includes('all school subjects') || tp.includes('all subjects')) return true
+    if (subjectKey === 'all subjects' || subjectKey === 'all school subjects') {
+      return subjects.some((s) => tp.includes(s.trim().toLowerCase()))
+    }
+    return tp.includes(subjectKey)
+  }
   const orderedTeachers = [...teachers].sort((a, b) => Number(isMatch(b)) - Number(isMatch(a)))
 
   const pickStudent = (e) => {
     const id = e.target.value
     const picked = students.find((s) => String(s.id) === id)
-    const first = picked?.subjects?.[0] || picked?.customSubject || ''
-    setForm((f) => ({ ...f, studentId: id, subject: first, teacherId: '' }))
+    const allSubj = [...(picked?.subjects || []), ...(picked?.customSubject ? [picked.customSubject] : [])]
+    const onlyOne = allSubj.length === 1 ? allSubj[0] : ''
+    setForm((f) => ({ ...f, studentId: id, subject: onlyOne, teacherId: '' }))
   }
 
   const submit = async (e) => {
@@ -374,7 +580,8 @@ function CreateAllocation({ presetStudentId = '', presetEnquiryId = '', onClose,
             <FormRow label="Subject to teach">
               {subjects.length > 0 ? (
                 <select required className={inputCls} value={form.subject} onChange={set('subject')}>
-                  <option value="">Select subject…</option>
+                  <option value="">{subjects.length > 1 ? `Select subject (${subjects.length} requested)…` : 'Select subject…'}</option>
+                  {subjects.length > 1 && <option value="All Subjects">All Subjects ({subjects.length})</option>}
                   {subjects.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               ) : (
@@ -383,12 +590,42 @@ function CreateAllocation({ presetStudentId = '', presetEnquiryId = '', onClose,
             </FormRow>
           </div>
           {student && (
-            <div className="wf-summary">
-              <span>{student.studentClass}</span>
-              <span>{student.locality}</span>
-              <span>{student.preferredTiming}</span>
-              {student.budgetRange && <span className="is-accent">Parent budget {student.budgetRange}</span>}
-            </div>
+            <>
+              {subjects.length > 0 && (
+                <div className="wf-summary" style={{ marginTop: 8 }}>
+                  <span style={{ fontWeight: 600 }}>Required subjects:</span>
+                  {subjects.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setForm((f) => ({ ...f, subject: 'All Subjects' }))}
+                      className={form.subject === 'All Subjects' ? 'is-accent' : ''}
+                      style={{ cursor: 'pointer', border: 'none', fontWeight: 600 }}
+                      title="Select All Subjects"
+                    >
+                      All Subjects
+                    </button>
+                  )}
+                  {subjects.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setForm((f) => ({ ...f, subject: s }))}
+                      className={form.subject === s ? 'is-accent' : ''}
+                      style={{ cursor: 'pointer', border: 'none' }}
+                      title={`Select ${s}`}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="wf-summary">
+                <span>{student.studentClass}</span>
+                <span>{student.locality}</span>
+                <span>{student.preferredTiming}</span>
+                {student.budgetRange && <span className="is-accent">Parent budget {student.budgetRange}</span>}
+              </div>
+            </>
           )}
         </section>
 
@@ -436,7 +673,7 @@ function CreateAllocation({ presetStudentId = '', presetEnquiryId = '', onClose,
 }
 
 function StatusForm({ row, onClose, onSaved }) {
-  const options = ALLOCATION_TRANSITIONS[row.status] || []
+  const options = adminTransitions(row.status)
   const [status, setStatus] = useState(options[0] || '')
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
@@ -444,6 +681,10 @@ function StatusForm({ row, onClose, onSaved }) {
 
   const submit = async (e) => {
     e.preventDefault()
+    if (status === 'rejected' && !reason.trim()) {
+      setError('Please provide a reason for rejecting this allocation.')
+      return
+    }
     setSaving(true)
     setError('')
     try {
@@ -466,8 +707,16 @@ function StatusForm({ row, onClose, onSaved }) {
             {options.map((s) => <option key={s} value={s}>{labelize(s)}</option>)}
           </select>
         </FormRow>
-        <FormRow label="Reason (optional)">
-          <textarea className={inputCls} rows={3} maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <FormRow label={status === 'rejected' ? 'Reason (required)' : 'Reason (optional)'}>
+          <textarea
+            className={inputCls}
+            rows={3}
+            maxLength={2000}
+            required={status === 'rejected'}
+            placeholder={status === 'rejected' ? 'Enter reason for rejection...' : ''}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
         </FormRow>
         <div className="wf-formfoot">
           <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
@@ -513,6 +762,13 @@ function Detail({ row, onClose, onSaved }) {
   return (
     <Modal wide title={`Allocation #${row.id}`} description={`${row.student?.name} ↔ ${row.teacher?.name} · ${row.subject}`} onClose={onClose}>
       <Notice error={error} />
+      <div className="wf-summary" style={{ marginBottom: 14 }}>
+        <StatusBadge status={row.status} />
+        <span>Requested: {fmtDateTime(row.allocatedAt || row.createdAt)}</span>
+        {history.length > 0 && (
+          <span>Last updated: {fmtDateTime(history[history.length - 1].changedAt || history[history.length - 1].at)}</span>
+        )}
+      </div>
       <TermsFields
         fee={fee}
         pct={pct}
@@ -540,6 +796,83 @@ function Detail({ row, onClose, onSaved }) {
             ))}
           </ul>
         )}
+      </div>
+    </Modal>
+  )
+}
+
+function GuaranteeDetailModal({ row, canEdit, onClose, onAllocate }) {
+  const [nowMs] = useState(() => Date.now())
+  const { teacher, paidAt, startMs, deadlineAt, deadlineMs, daysLeft, firstConfirmed, pendingRequest } = row
+  const confirmedHistory = Array.isArray(firstConfirmed?.statusHistory)
+    ? firstConfirmed.statusHistory.find((h) => h.toStatus === 'accepted' || h.toStatus === 'active')
+    : null
+  const confirmedAt = confirmedHistory?.changedAt || firstConfirmed?.updatedAt || firstConfirmed?.allocatedAt
+  const freezeMs = confirmedAt ? new Date(confirmedAt).getTime() : nowMs
+  const totalSpan = Math.max(1, deadlineMs - startMs)
+  const elapsedPct = Math.min(100, Math.max(0, Math.round(((freezeMs - startMs) / totalSpan) * 100)))
+  const daysToConfirm = confirmedAt ? Math.max(0, Math.floor((new Date(confirmedAt).getTime() - startMs) / 86400000)) : null
+
+  return (
+    <Modal
+      wide
+      title={`6-Month Guarantee · ${teacher.name || teacher.fullName}`}
+      description={`${teacher.primarySubject || 'Teacher'} · ${teacher.locality || 'Patna'}`}
+      onClose={onClose}
+    >
+      <div className="wf-form" style={{ gap: 14 }}>
+        <div className="wf-summary" style={{ marginBottom: 2 }}>
+          {firstConfirmed ? (
+            <Badge size="sm" variant="success">Guarantee Fulfilled</Badge>
+          ) : daysLeft <= 0 ? (
+            <Badge size="sm" variant="danger">Expired · 100% Refund Due</Badge>
+          ) : (
+            <Badge size="sm" variant={daysLeft <= 30 ? 'warning' : 'info'}>{daysLeft} days remaining</Badge>
+          )}
+          <span>Reg. Paid: {fmtDateTime(paidAt)}</span>
+          <span>Deadline: {fmtDateTime(deadlineAt)}</span>
+        </div>
+
+        <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: '14px 16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#64748b', marginBottom: 6 }}>
+            <span>6-Month Timeline Progress</span>
+            <strong>{elapsedPct}% elapsed</strong>
+          </div>
+          <div style={{ height: 8, borderRadius: 999, background: '#e2e8f0', overflow: 'hidden' }}>
+            <div
+              style={{
+                width: `${elapsedPct}%`,
+                height: '100%',
+                borderRadius: 999,
+                background: firstConfirmed ? '#16a34a' : daysLeft <= 0 ? '#dc2626' : daysLeft <= 30 ? '#d97706' : '#2563eb',
+              }}
+            />
+          </div>
+        </div>
+
+        {firstConfirmed ? (
+          <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 12, padding: '14px 16px', fontSize: 13, lineHeight: 1.7 }}>
+            <div><strong>First Confirmed Student:</strong> {firstConfirmed.student?.name || 'Student'} ({firstConfirmed.student?.studentClass || '—'})</div>
+            <div><strong>Subject:</strong> {firstConfirmed.subject}</div>
+            <div><strong>Allocated On:</strong> {fmtDateTime(firstConfirmed.allocatedAt)}</div>
+            <div><strong>Confirmed On:</strong> {fmtDateTime(confirmedAt)} (Day {daysToConfirm} after registration)</div>
+          </div>
+        ) : (
+          <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 12, padding: '14px 16px', fontSize: 13 }}>
+            {pendingRequest
+              ? `An allocation request for ${pendingRequest.student?.name || 'a student'} (${pendingRequest.subject}) is currently awaiting teacher confirmation.`
+              : 'No student has been confirmed for this teacher yet. Allocate a matching student before the 6-month deadline to fulfill the guarantee.'}
+          </div>
+        )}
+
+        <div className="wf-formfoot" style={{ justifyContent: 'flex-end', gap: 8 }}>
+          <Button type="button" variant="outline" onClick={onClose}>Close</Button>
+          {canEdit && !firstConfirmed && (
+            <Button type="button" onClick={onAllocate}>
+              <UserPlus size={14} style={{ marginRight: 6 }} />Allocate Student to This Teacher
+            </Button>
+          )}
+        </div>
       </div>
     </Modal>
   )

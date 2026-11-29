@@ -10,6 +10,7 @@ import { ArrowLeft, ChevronLeft, User, Phone, Mail, MapPin, Clock, DollarSign, B
 import { getStudentById, updateStudent } from '@/services/studentService'
 import { listStudentRecords } from '@/services/adminApi'
 import StudentAssessments from '../admin/StudentAssessments'
+import StudentAddressCard from './StudentAddressCard'
 import { StudentStatusBadge } from './StudentStatusBadge'
 import { STUDENT_STATUS_CONFIG, CLASS_OPTIONS, LOCALITY_OPTIONS } from './studentsSampleData'
 import { getAuthUser } from '@/services/apiClient'
@@ -645,6 +646,7 @@ export default function StudentDetail() {
             </CardBody>
           </Card>
 
+          {studentRecordId && <StudentAddressCard studentId={studentRecordId} />}
           {studentRecordId && <StudentAssessments studentId={studentRecordId} />}
         </div>
 

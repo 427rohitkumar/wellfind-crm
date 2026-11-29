@@ -1,10 +1,23 @@
+import { useEffect, useRef } from 'react'
 import { Alert } from '@/components/ui/Alert'
 import { X } from 'lucide-react'
 import { Badge } from '@/components/ui'
 
 export function Notice({ error, success, onClose }) {
+  const ref = useRef(null)
+
+  useEffect(() => {
+    if (!error || !ref.current) return
+    ref.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    ref.current.focus({ preventScroll: true })
+  }, [error])
+
   if (!error && !success) return null
-  return <Alert variant={error ? 'error' : 'success'} title={error || success} onClose={onClose} className="mb-4" />
+  return (
+    <div ref={ref} tabIndex={-1} className="outline-none">
+      <Alert variant={error ? 'error' : 'success'} title={error || success} onClose={onClose} className="mb-4" />
+    </div>
+  )
 }
 
 export function Modal({ title, description, onClose, children, wide = false }) {
@@ -48,17 +61,22 @@ export function FormRow({ label, hint, children }) {
 
 const STATUS_VARIANT = {
   active: 'success', accepted: 'success', approved: 'success', completed: 'success', paid: 'success',
-  eligible: 'info', assigned: 'info', shortlisted: 'primary', scheduled: 'info', tester_assigned: 'info',
+  eligible: 'info', shortlisted: 'primary', scheduled: 'info', tester_assigned: 'info',
   report_available: 'success',
-  pending: 'warning', payment_pending: 'warning', paused: 'warning', in_progress: 'warning', inactive: 'neutral',
+  assigned: 'warning', pending: 'warning', payment_pending: 'warning', paused: 'warning', in_progress: 'warning', inactive: 'neutral',
   blocked: 'danger', suspended: 'danger', rejected: 'danger', cancelled: 'neutral', failed: 'danger',
+}
+
+const STATUS_LABEL = {
+  assigned: 'Request Sent',
+  accepted: 'Assign Confirmed',
 }
 
 export function StatusBadge({ status }) {
   if (!status) return <Badge size="sm">—</Badge>
   return (
     <Badge size="sm" variant={STATUS_VARIANT[status] || 'neutral'}>
-      {String(status).replace(/_/g, ' ')}
+      {STATUS_LABEL[status] || String(status).replace(/_/g, ' ')}
     </Badge>
   )
 }

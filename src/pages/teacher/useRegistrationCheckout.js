@@ -20,8 +20,9 @@ export function useRegistrationCheckout({ onSuccess, onError, onDone }) {
           currency: order.currency,
           name: order.name,
           description: order.description,
+          image: 'https://wellfindacademic.com/icon-logo-wellfind-blue.png',
           prefill: order.prefill,
-          theme: { color: '#35D0BA' },
+          theme: { color: '#101D36', backdrop_color: '#35D0BA' },
           modal: { ondismiss: () => resolve() },
           handler: async (result) => {
             try {
