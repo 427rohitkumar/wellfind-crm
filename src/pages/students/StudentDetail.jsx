@@ -8,6 +8,8 @@ import {
 } from '@/components/ui'
 import { ArrowLeft, ChevronLeft, User, Phone, Mail, MapPin, Clock, DollarSign, BookOpen, Calendar, Shield, AlertCircle, GraduationCap, School, Edit, Save, X, Check } from 'lucide-react'
 import { getStudentById, updateStudent } from '@/services/studentService'
+import { listStudentRecords } from '@/services/adminApi'
+import StudentAssessments from '../admin/StudentAssessments'
 import { StudentStatusBadge } from './StudentStatusBadge'
 import { STUDENT_STATUS_CONFIG, CLASS_OPTIONS, LOCALITY_OPTIONS } from './studentsSampleData'
 import { getAuthUser } from '@/services/apiClient'
@@ -18,6 +20,7 @@ export default function StudentDetail() {
   const navigate = useNavigate()
 
   const [student, setStudent] = useState(null)
+  const [studentRecordId, setStudentRecordId] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
@@ -78,6 +81,25 @@ export default function StudentDetail() {
       loadStudent()
     }
   }, [id, loadStudent])
+
+  useEffect(() => {
+    let ignore = false
+    const numId = Number(id)
+    if (!Number.isInteger(numId) || numId <= 0) return
+    listStudentRecords({
+      where: JSON.stringify({ studentEnquiry: { equals: numId } }),
+      limit: 1,
+    })
+      .then((res) => {
+        if (!ignore && res?.docs?.[0]?.id) {
+          setStudentRecordId(res.docs[0].id)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      ignore = true
+    }
+  }, [id])
 
   const handleFieldChange = (field, value) => {
     setFormData((prev) => ({
@@ -622,6 +644,8 @@ export default function StudentDetail() {
               )}
             </CardBody>
           </Card>
+
+          {studentRecordId && <StudentAssessments studentId={studentRecordId} />}
         </div>
 
         {/* Right Column: Enrollment Management & Status Administration */}

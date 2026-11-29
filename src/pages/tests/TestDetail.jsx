@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
-  Brain, Check, CheckCircle2, ChevronLeft, ClipboardCheck, Clock, FileText, GraduationCap, History, IndianRupee,
+  Brain, Check, CheckCircle2, ChevronLeft, ClipboardCheck, Clock, Copy, FileText, GraduationCap, History, IndianRupee,
   Lock, Mail, MapPin, MessageCircle, Phone, Send, Sparkles, UserCheck, Globe, BookOpen, Ban,
 } from 'lucide-react'
 import { Alert, Badge, Button, Card } from '@/components/ui'
@@ -10,7 +10,7 @@ import { FormRow, Notice } from '@/pages/admin/adminUi'
 import { inputCls, useLoad } from '@/pages/admin/useLoad'
 import {
   LEVEL_LABEL, TEST_MODES, TEST_STATUS_LABEL,
-  convertStudentEnquiry, getEnquiryTest, listTesters, updateEnquiryTest,
+  convertStudentEnquiry, createTestPaymentLink, getEnquiryTest, listTesters, updateEnquiryTest,
 } from '@/services/adminApi'
 import { ModeBadge } from './Tests'
 import { PAY_VARIANT, STATUS_VARIANT, fmtWhen } from './testShared'
@@ -68,6 +68,8 @@ export default function TestDetail() {
   const [form, setForm] = useState({ tester: '', scheduledAt: '', venue: '', schedulingNote: '' })
   const [rep, setRep] = useState({ iqScore: '', creativityScore: '', academicScore: '', strengths: '', improvementAreas: '', recommendation: '', hoursPerWeek: '', testerNotes: '' })
   const [payRef, setPayRef] = useState('')
+  const [payLink, setPayLink] = useState(null)
+  const [copiedLink, setCopiedLink] = useState(false)
 
   // Seed the forms once per loaded test (re-seed after each save).
   const stamp = t?.updatedAt
@@ -111,6 +113,29 @@ export default function TestDetail() {
     } catch (e) {
       setMsg({ ok: '', err: e.message || 'Could not update the test.' })
       return false
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const handlePaymentLink = async (openWhatsapp) => {
+    setBusy(openWhatsapp ? 'wa-link' : 'copy-link')
+    setMsg({ ok: '', err: '' })
+    setCopiedLink(false)
+    try {
+      const res = await createTestPaymentLink(t.id)
+      setPayLink(res)
+      if (res.test) setData(res.test)
+      if (openWhatsapp && res.whatsappUrl) {
+        window.open(res.whatsappUrl, '_blank', 'noopener,noreferrer')
+        setMsg({ ok: 'WhatsApp payment message opened.', err: '' })
+      } else if (res.paymentUrl) {
+        await navigator.clipboard?.writeText(res.paymentUrl).catch(() => {})
+        setCopiedLink(true)
+        setMsg({ ok: 'Payment link copied to clipboard.', err: '' })
+      }
+    } catch (e) {
+      setMsg({ ok: '', err: e.message || 'Could not generate payment link.' })
     } finally {
       setBusy('')
     }
@@ -316,11 +341,28 @@ export default function TestDetail() {
               {t.payment.paidAt && <span className="wf-muted">Paid {fmtWhen(t.payment.paidAt)}</span>}
             </div>
             <div className="wf-testpad" style={{ paddingTop: 0 }}>
-              <Alert variant="info" title="Online payment comes later">
-                Payment must be done before the test is booked. Until the gateway is connected, record it by hand here.
+              <Alert variant="info" title="Razorpay WhatsApp Payment Link">
+                Send the Razorpay payment link to the parent/student on WhatsApp. Payment status updates automatically once paid, or record it manually below.
               </Alert>
               {!locked && (
                 <>
+                  {t.payment.status === 'pending' && (
+                    <div className="mb-3 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                      <div className="flex flex-wrap gap-2">
+                        <Button size="sm" loading={busy === 'wa-link'} onClick={() => handlePaymentLink(true)}>
+                          <MessageCircle size={14} /> Send Payment Link on WhatsApp
+                        </Button>
+                        <Button size="sm" variant="outline" loading={busy === 'copy-link'} onClick={() => handlePaymentLink(false)}>
+                          <Copy size={14} /> {copiedLink ? 'Copied!' : 'Copy Payment Link'}
+                        </Button>
+                      </div>
+                      {payLink?.paymentUrl && (
+                        <div className="text-xs text-slate-600 break-all">
+                          Link: <a href={payLink.paymentUrl} target="_blank" rel="noreferrer" className="underline text-slate-900">{payLink.paymentUrl}</a>
+                        </div>
+                      )}
+                    </div>
+                  )}
                   <FormRow label="Reference (optional)"><input className={inputCls} maxLength={120} value={payRef} onChange={(e) => setPayRef(e.target.value)} placeholder="UPI / receipt no." /></FormRow>
                   <div className="flex gap-2 flex-wrap">
                     <Button size="sm" disabled={t.payment.status === 'paid'} loading={busy === 'paid'} onClick={() => act('paid', { paymentStatus: 'paid', paymentReference: payRef }, 'Marked as paid.')}>Mark paid</Button>
