@@ -11,7 +11,7 @@ import { useLoad } from '@/pages/admin/useLoad'
 import { getMyApplication } from '@/services/teacherPortalService'
 import TeacherOverview from './TeacherOverview'
 import RegistrationRenewalCard from './RegistrationRenewalCard'
-import { buildSteps, progressPercent } from './teacherApplicationUtils'
+import { buildSteps, progressPercent, useAutoRefreshPendingApproval } from './teacherApplicationUtils'
 
 function nextAction(app) {
   const docsDone = [app.documents.aadhaar, app.documents.qualification].filter((d) => d.uploaded).length
@@ -43,6 +43,8 @@ function Stat({ icon: Icon, label, value, note, tone = 'primary' }) {
 export default function TeacherDashboard() {
   const { user } = useAuth()
   const { data: app, loading, error, reload } = useLoad(getMyApplication, [])
+
+  useAutoRefreshPendingApproval(app, reload)
 
   if (loading && !app) {
     return <PageLoader label="Loading your dashboard…" />

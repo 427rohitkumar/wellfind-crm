@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+
 export function formatDateTime(v) {
   if (!v) return ''
   const d = new Date(v)
@@ -68,4 +70,16 @@ export function progressPercent(app) {
   const steps = buildSteps(app)
   const done = steps.filter((st) => st.state === 'done').length
   return Math.round((done / steps.length) * 100)
+}
+
+/** Reload the active teacher view automatically when background polling detects admin approval. */
+export function useAutoRefreshPendingApproval(app, reload) {
+  useEffect(() => {
+    if (!app || app.approved || app.rejected) return undefined
+    const onApproval = (e) => {
+      if (e?.detail?.approved) reload()
+    }
+    window.addEventListener('wf:teacher-approval', onApproval)
+    return () => window.removeEventListener('wf:teacher-approval', onApproval)
+  }, [app, reload])
 }

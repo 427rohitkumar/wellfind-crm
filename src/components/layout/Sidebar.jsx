@@ -61,7 +61,11 @@ function TeacherMenu() {
       window.addEventListener('focus', sync);
       document.addEventListener('visibilitychange', onVisible);
     }
-    const timer = !approved ? setInterval(sync, 12000) : null;
+    const timer = !approved
+      ? setInterval(() => {
+          if (document.visibilityState === 'visible') sync();
+        }, 5000)
+      : null;
 
     return () => {
       alive = false;

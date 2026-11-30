@@ -9,7 +9,7 @@ import { useLoad } from '@/pages/admin/useLoad'
 import { getMyApplication, submitMyPayment, uploadMyDocuments } from '@/services/teacherPortalService'
 import RegistrationRenewalCard from './RegistrationRenewalCard'
 import { useRegistrationCheckout } from './useRegistrationCheckout'
-import { buildSteps, formatDateTime } from './teacherApplicationUtils'
+import { buildSteps, formatDateTime, useAutoRefreshPendingApproval } from './teacherApplicationUtils'
 
 const MAX_BYTES = 5 * 1024 * 1024
 const ALLOWED = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg']
@@ -19,6 +19,8 @@ const inputCls = 'input field__input w-full'
 export default function TeacherApplication() {
   const { data: app, loading, error, reload } = useLoad(getMyApplication, [])
   const [msg, setMsg] = useState({ error: '', success: '' })
+
+  useAutoRefreshPendingApproval(app, reload)
 
   // Deep link from the dashboard shortcut (#documents)
   useEffect(() => {
