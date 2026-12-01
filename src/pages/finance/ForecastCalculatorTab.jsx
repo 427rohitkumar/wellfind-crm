@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { AlertTriangle, RotateCcw, Save, Trash2 } from 'lucide-react'
+import { AlertTriangle, Info, RotateCcw, Save, Trash2 } from 'lucide-react'
 import { Badge, Button, Card, Chart } from '@/components/ui'
 import { PageLoader } from '@/components/ui/Loaders'
 import { Notice } from '@/pages/admin/adminUi'
@@ -92,6 +92,8 @@ export default function ForecastCalculatorTab({ refreshTick }) {
   const [customMonths, setCustomMonths] = useState(6)
   const [scenarioName, setScenarioName] = useState('')
   const [compareIds, setCompareIds] = useState([])
+  const [openInfoKey, setOpenInfoKey] = useState(null)
+  const [showOverviewInfo, setShowOverviewInfo] = useState(false)
   const [msg, setMsg] = useState({ error: '', success: '' })
 
   const baseAssumptions = useMemo(() => {
@@ -169,14 +171,96 @@ export default function ForecastCalculatorTab({ refreshTick }) {
   }
 
   const sliders = [
-    { key: 'activeStudents', label: 'Active Students', min: 0, max: 500, step: 1, unavailable: !avail.activeStudents },
-    { key: 'avgMonthlyTuitionFee', label: 'Avg Monthly Tuition Fee (₹)', min: 0, max: 20000, step: 100, unavailable: !avail.avgMonthlyTuitionFee },
-    { key: 'commissionPercent', label: 'Commission Percentage (%)', min: 0, max: 40, step: 0.5, unavailable: !avail.commissionPercent },
-    { key: 'physicalAssessmentVolume', label: 'Physical Assessment Volume / mo', min: 0, max: 300, step: 1, unavailable: !avail.assessmentVolume },
-    { key: 'onlineAssessmentVolume', label: 'Online Assessment Volume / mo', min: 0, max: 500, step: 1, unavailable: !avail.assessmentVolume },
-    { key: 'physicalAssessmentPrice', label: 'Physical Assessment Price (₹)', min: 0, max: 500, step: 1, unavailable: false },
-    { key: 'onlineAssessmentPrice', label: 'Online Assessment Price (₹)', min: 0, max: 500, step: 1, unavailable: false },
-    { key: 'operatingExpenses', label: 'Operating Expenses / mo (₹)', min: 0, max: 500000, step: 500, unavailable: !avail.operatingExpenses },
+    {
+      key: 'activeStudents',
+      label: 'Active Students',
+      min: 0,
+      max: 500,
+      step: 1,
+      unavailable: !avail.activeStudents,
+      info: 'Total number of students currently taking paid home tuition classes. More active students directly increase total monthly tuition collection and Wellfind commission.',
+    },
+    {
+      key: 'avgMonthlyTuitionFee',
+      label: 'Avg Monthly Tuition Fee (₹)',
+      min: 0,
+      max: 20000,
+      step: 100,
+      unavailable: !avail.avgMonthlyTuitionFee,
+      info: 'The average monthly fee paid by a parent per student. Total Tuition = Active Students × Average Monthly Tuition Fee.',
+    },
+    {
+      key: 'commissionPercent',
+      label: 'Commission Percentage (%)',
+      min: 0,
+      max: 40,
+      step: 0.5,
+      unavailable: !avail.commissionPercent,
+      info: 'Wellfind’s average margin out of the parent tuition fee (Parent Fee − Teacher Payout). The remaining percentage goes to the teacher as their payout.',
+    },
+    {
+      key: 'physicalAssessmentVolume',
+      label: 'Physical Assessment Volume / mo',
+      min: 0,
+      max: 300,
+      step: 1,
+      unavailable: !avail.assessmentVolume,
+      info: 'Expected number of in-person (home visit) capability assessments conducted per month.',
+    },
+    {
+      key: 'onlineAssessmentVolume',
+      label: 'Online Assessment Volume / mo',
+      min: 0,
+      max: 500,
+      step: 1,
+      unavailable: !avail.assessmentVolume,
+      info: 'Expected number of online (digital) capability assessments conducted per month.',
+    },
+    {
+      key: 'physicalAssessmentPrice',
+      label: 'Physical Assessment Price (₹)',
+      min: 0,
+      max: 500,
+      step: 1,
+      unavailable: false,
+      info: 'Fee charged to a student for one physical home-visit assessment (default ₹99). Wellfind keeps its share after subtracting the tester payout.',
+    },
+    {
+      key: 'onlineAssessmentPrice',
+      label: 'Online Assessment Price (₹)',
+      min: 0,
+      max: 500,
+      step: 1,
+      unavailable: false,
+      info: 'Fee charged to a student for one online assessment (default ₹49). Wellfind keeps its share after subtracting the conducting tester payout.',
+    },
+    {
+      key: 'operatingExpenses',
+      label: 'Operating Expenses / mo (₹)',
+      min: 0,
+      max: 500000,
+      step: 500,
+      unavailable: !avail.operatingExpenses,
+      info: 'Total monthly fixed and variable business costs (servers, marketing, salaries, tools). Subtracted from Wellfind Gross Revenue to calculate Net Operating Profit.',
+    },
+    {
+      key: 'monthlyChurnPercent',
+      label: 'Monthly Student Churn (%)',
+      min: 0,
+      max: 50,
+      step: 0.5,
+      unavailable: false,
+      info: 'Percentage of active students expected to stop classes each month. Used in multi-month forecasts (3, 6, or 12 months) so student count adjusts realistically.',
+    },
+    {
+      key: 'monthlyNewStudents',
+      label: 'New Students Acquired / Month',
+      min: 0,
+      max: 200,
+      step: 1,
+      unavailable: false,
+      info: 'Number of new paying students added each month. Combined with churn to project future student growth over the selected forecast horizon.',
+    },
   ]
 
   const chartOpts = {
@@ -208,7 +292,33 @@ export default function ForecastCalculatorTab({ refreshTick }) {
 
       <Card>
         <div className="wf-sectionhead" style={{ flexWrap: 'wrap', gap: 10 }}>
-          <div><h3>Forecast Horizon &amp; Growth / Churn Assumptions</h3><p>Baseline loaded from actual CRM operational data</p></div>
+          <div>
+            <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              Forecast Horizon &amp; Growth / Churn Assumptions
+              <button
+                type="button"
+                onClick={() => setShowOverviewInfo((v) => !v)}
+                aria-label="Explain forecast calculator"
+                aria-expanded={showOverviewInfo}
+                title="Click to see how these sliders work"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: 24,
+                  height: 24,
+                  borderRadius: 999,
+                  border: '1px solid var(--color-border)',
+                  background: showOverviewInfo ? 'var(--color-primary)' : 'var(--color-surface-2)',
+                  color: showOverviewInfo ? '#fff' : 'var(--color-muted-foreground)',
+                  cursor: 'pointer',
+                }}
+              >
+                <Info size={14} />
+              </button>
+            </h3>
+            <p>Baseline loaded from actual CRM operational data</p>
+          </div>
           <div className="wf-fin-toolbar">
             <select className={inputCls} style={{ width: 175 }} value={periodChoice} onChange={(e) => setPeriodChoice(e.target.value)}>
               {PERIOD_CHOICES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
@@ -219,50 +329,93 @@ export default function ForecastCalculatorTab({ refreshTick }) {
             <Button size="sm" variant="outline" onClick={resetToActual}><RotateCcw size={14} style={{ marginRight: 5 }} />Reset to Actual</Button>
           </div>
         </div>
+        {showOverviewInfo && (
+          <div
+            style={{
+              margin: '0 20px 4px',
+              padding: '12px 14px',
+              borderRadius: 10,
+              border: '1px solid color-mix(in srgb, var(--color-primary) 30%, var(--color-border))',
+              background: 'color-mix(in srgb, var(--color-primary) 6%, var(--color-surface))',
+              fontSize: 13,
+              lineHeight: 1.5,
+              color: 'var(--color-foreground)',
+            }}
+          >
+            <strong>How the Forecast Sliders Work:</strong> Each slider lets you test &ldquo;what-if&rdquo; business scenarios without changing any real accounting data. Move any slider (or click its <Info size={13} style={{ display: 'inline', verticalAlign: 'middle' }} /> icon for details) to instantly see projected tuition collection, teacher payouts, Wellfind revenue, and net profit.
+          </div>
+        )}
         <div className="wf-pad">
           <div className="wf-fin-grid-2">
-            {sliders.map((s) => (
-              <div key={s.key} className="wf-fin-slider-row">
-                <div className="wf-fin-slider-row__head">
-                  <span>
-                    {s.label}{' '}
-                    {s.unavailable && <Badge size="sm" variant="neutral">Unavailable in DB</Badge>}
-                  </span>
+            {sliders.map((s) => {
+              const isOpen = openInfoKey === s.key
+              return (
+                <div key={s.key} className="wf-fin-slider-row">
+                  <div className="wf-fin-slider-row__head">
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span>{s.label}</span>
+                      <button
+                        type="button"
+                        onClick={() => setOpenInfoKey((prev) => (prev === s.key ? null : s.key))}
+                        aria-label={`Info about ${s.label}`}
+                        aria-expanded={isOpen}
+                        title={`What does "${s.label}" represent?`}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: 20,
+                          height: 20,
+                          borderRadius: 999,
+                          border: '1px solid var(--color-border)',
+                          background: isOpen ? 'var(--color-primary)' : 'var(--color-surface)',
+                          color: isOpen ? '#fff' : 'var(--color-muted-foreground)',
+                          cursor: 'pointer',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Info size={12} />
+                      </button>
+                      {s.unavailable && <Badge size="sm" variant="neutral">Unavailable in DB</Badge>}
+                    </span>
+                    <input
+                      type="number"
+                      min={s.min}
+                      max={s.max}
+                      step={s.step}
+                      className={inputCls}
+                      style={{ width: 110, textAlign: 'right' }}
+                      value={assumptions[s.key]}
+                      onChange={(e) => updateField(s.key, e.target.value)}
+                    />
+                  </div>
                   <input
-                    type="number"
+                    type="range"
                     min={s.min}
                     max={s.max}
                     step={s.step}
-                    className={inputCls}
-                    style={{ width: 110, textAlign: 'right' }}
-                    value={assumptions[s.key]}
+                    value={Math.min(s.max, Number(assumptions[s.key] || 0))}
                     onChange={(e) => updateField(s.key, e.target.value)}
                   />
+                  {isOpen && (
+                    <div
+                      style={{
+                        marginTop: 4,
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        background: 'var(--color-surface)',
+                        border: '1px solid var(--color-border)',
+                        fontSize: 12.5,
+                        lineHeight: 1.45,
+                        color: 'var(--color-muted-foreground)',
+                      }}
+                    >
+                      {s.info}
+                    </div>
+                  )}
                 </div>
-                <input
-                  type="range"
-                  min={s.min}
-                  max={s.max}
-                  step={s.step}
-                  value={Math.min(s.max, Number(assumptions[s.key] || 0))}
-                  onChange={(e) => updateField(s.key, e.target.value)}
-                />
-              </div>
-            ))}
-            <div className="wf-fin-slider-row">
-              <div className="wf-fin-slider-row__head">
-                <span>Monthly Student Churn (%)</span>
-                <input type="number" min="0" max="50" step="0.5" className={inputCls} style={{ width: 110, textAlign: 'right' }} value={assumptions.monthlyChurnPercent} onChange={(e) => updateField('monthlyChurnPercent', e.target.value)} />
-              </div>
-              <input type="range" min="0" max="50" step="0.5" value={assumptions.monthlyChurnPercent} onChange={(e) => updateField('monthlyChurnPercent', e.target.value)} />
-            </div>
-            <div className="wf-fin-slider-row">
-              <div className="wf-fin-slider-row__head">
-                <span>New Students Acquired / Month</span>
-                <input type="number" min="0" max="200" step="1" className={inputCls} style={{ width: 110, textAlign: 'right' }} value={assumptions.monthlyNewStudents} onChange={(e) => updateField('monthlyNewStudents', e.target.value)} />
-              </div>
-              <input type="range" min="0" max="200" step="1" value={assumptions.monthlyNewStudents} onChange={(e) => updateField('monthlyNewStudents', e.target.value)} />
-            </div>
+              )
+            })}
           </div>
         </div>
       </Card>
