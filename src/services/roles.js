@@ -45,6 +45,7 @@ export const MODULE_LABELS = {
   allocation: 'Allocation',
   mail: 'Mail',
   payments: 'Payments & payouts',
+  business_finance: 'Business Finance',
   analytics: 'Google Analytics',
   users: 'User management',
   courses: 'Course Management',

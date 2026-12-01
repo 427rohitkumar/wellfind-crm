@@ -1,0 +1,155 @@
+import { useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import {
+  Calculator,
+  ClipboardCheck,
+  FileSpreadsheet,
+  IndianRupee,
+  LayoutDashboard,
+  ListOrdered,
+  Receipt,
+  RefreshCw,
+  RotateCcw,
+  Settings,
+  TrendingUp,
+  Users,
+} from 'lucide-react'
+import { Button } from '@/components/ui'
+import { inputCls } from '@/pages/admin/useLoad'
+import OverviewTab from './OverviewTab'
+import RevenueTab from './RevenueTab'
+import ExpensesTab from './ExpensesTab'
+import TeacherCommissionTab from './TeacherCommissionTab'
+import AssessmentRevenueTab from './AssessmentRevenueTab'
+import TransactionsTab from './TransactionsTab'
+import ForecastCalculatorTab from './ForecastCalculatorTab'
+import FinancialReportsTab from './FinancialReportsTab'
+import FinancialSettingsTab from './FinancialSettingsTab'
+
+const TABS = [
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'revenue', label: 'Revenue', icon: TrendingUp },
+  { id: 'expenses', label: 'Expenses', icon: Receipt },
+  { id: 'teacher-commission', label: 'Teacher Commission', icon: Users },
+  { id: 'assessment-revenue', label: 'Assessment Revenue', icon: ClipboardCheck },
+  { id: 'transactions', label: 'Transactions', icon: ListOrdered },
+  { id: 'forecast', label: 'Forecast & Calculator', icon: Calculator },
+  { id: 'reports', label: 'Financial Reports', icon: FileSpreadsheet },
+  { id: 'settings', label: 'Financial Settings', icon: Settings },
+]
+
+const PERIOD_OPTIONS = [
+  { value: 'today', label: 'Today' },
+  { value: 'yesterday', label: 'Yesterday' },
+  { value: 'last_7_days', label: 'Last 7 Days' },
+  { value: 'last_30_days', label: 'Last 30 Days' },
+  { value: 'this_month', label: 'This Month' },
+  { value: 'last_month', label: 'Last Month' },
+  { value: 'this_quarter', label: 'This Quarter' },
+  { value: 'this_year', label: 'This Year' },
+  { value: 'custom', label: 'Custom Date Range' },
+]
+
+export default function BusinessFinance() {
+  const { tab } = useParams()
+  const navigate = useNavigate()
+  const activeTab = TABS.some((t) => t.id === tab) ? tab : 'overview'
+
+  const [period, setPeriod] = useState('this_month')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [includeTest, setIncludeTest] = useState(false)
+  const [refreshTick, setRefreshTick] = useState(0)
+
+  const setTab = (next) => navigate(next === 'overview' ? '/admin/business-finance' : `/admin/business-finance/${next}`)
+
+  const resetPeriod = () => {
+    setPeriod('this_month')
+    setFrom('')
+    setTo('')
+    setRefreshTick((n) => n + 1)
+  }
+
+  const filterProps = { period, from, to, includeTest, refreshTick }
+
+  return (
+    <div className="page__section">
+      <header className="page__header">
+        <div className="page__headline">
+          <h1 className="page__title" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <IndianRupee size={24} style={{ color: 'var(--color-primary)' }} />
+            Business Finance &amp; Revenue Analytics
+          </h1>
+          <p className="page__description">
+            Central financial control room for Wellfind Academic — revenue, commissions, expenses, cash flow, forecasts, and reports (IST).
+          </p>
+        </div>
+
+        <div className="wf-fin-toolbar">
+          <select
+            className={inputCls}
+            style={{ width: 175 }}
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+            aria-label="Global reporting period"
+          >
+            {PERIOD_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+
+          {period === 'custom' && (
+            <>
+              <input type="date" className={inputCls} style={{ width: 145 }} value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From date" />
+              <input type="date" className={inputCls} style={{ width: 145 }} value={to} onChange={(e) => setTo(e.target.value)} aria-label="To date" />
+            </>
+          )}
+
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--color-muted-foreground)', cursor: 'pointer' }}>
+            <input type="checkbox" checked={includeTest} onChange={(e) => setIncludeTest(e.target.checked)} />
+            Include Razorpay Test
+          </label>
+
+          {period !== 'this_month' && (
+            <Button size="sm" variant="outline" onClick={resetPeriod}>
+              <RotateCcw size={14} style={{ marginRight: 5 }} />
+              Reset to Current Period
+            </Button>
+          )}
+          <Button size="sm" variant="outline" onClick={() => setRefreshTick((n) => n + 1)}>
+            <RefreshCw size={14} style={{ marginRight: 5 }} />
+            Refresh
+          </Button>
+        </div>
+      </header>
+
+      <nav className="wf-fin-tabs" role="tablist" aria-label="Business Finance Sections">
+        {TABS.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === id}
+            className={`wf-fin-tab ${activeTab === id ? 'is-on' : ''}`}
+            onClick={() => setTab(id)}
+          >
+            <Icon size={15} />
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
+
+      {activeTab === 'overview' && <OverviewTab {...filterProps} onNavigateTab={setTab} />}
+      {activeTab === 'revenue' && <RevenueTab {...filterProps} />}
+      {activeTab === 'expenses' && <ExpensesTab {...filterProps} />}
+      {activeTab === 'teacher-commission' && <TeacherCommissionTab {...filterProps} />}
+      {activeTab === 'assessment-revenue' && <AssessmentRevenueTab {...filterProps} />}
+      {activeTab === 'transactions' && <TransactionsTab {...filterProps} />}
+      {activeTab === 'forecast' && <ForecastCalculatorTab refreshTick={refreshTick} />}
+      {activeTab === 'reports' && <FinancialReportsTab {...filterProps} />}
+      {activeTab === 'settings' && <FinancialSettingsTab refreshTick={refreshTick} />}
+    </div>
+  )
+}

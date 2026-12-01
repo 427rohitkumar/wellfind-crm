@@ -142,7 +142,7 @@ export const updateAllocation = (id, body) => call(`/api/teacher-allocations/${i
 export const updateAllocationStatus = (id, status, reason) =>
   call(`/api/teacher-allocations/${id}/status`, json('PATCH', { status, ...(reason ? { reason } : {}) }))
 
-export const DEFAULT_COMMISSION_PERCENT = 25
+export const DEFAULT_COMMISSION_PERCENT = 15
 
 /**
  * Calculates allocation terms with smart teacher payout rounding.

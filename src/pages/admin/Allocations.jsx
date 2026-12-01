@@ -398,7 +398,7 @@ function TermsFields({
     if (effective !== null && effective !== String(pct)) setPct(effective)
   }, [effective, pct, setPct])
 
-  const COMMISSION_PRESETS = [20, 25, 30, 50]
+  const COMMISSION_PRESETS = [5, 10, 15, 20, 25]
   const ROUNDING_OPTIONS = [
     { value: 'round100', label: 'Nearest ₹100 (Recommended, e.g. ₹2,625 → ₹2,600)' },
     { value: 'round50', label: 'Nearest ₹50 (e.g. ₹2,625 → ₹2,650)' },
@@ -483,6 +483,8 @@ function CreateAllocation({ presetStudentId = '', presetEnquiryId = '', presetTe
   const [pct, setPct] = useState(String(DEFAULT_COMMISSION_PERCENT))
   const [roundingRule, setRoundingRule] = useState('round100')
   const [customPayout, setCustomPayout] = useState('')
+  const [overrideCommission, setOverrideCommission] = useState(false)
+  const [overrideReason, setOverrideReason] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
@@ -543,6 +545,10 @@ function CreateAllocation({ presetStudentId = '', presetEnquiryId = '', presetTe
       setError('Enter a valid monthly fee and a commission between 0 and 100.')
       return
     }
+    if ((terms.effectivePct < 5 || terms.effectivePct > 25) && (!overrideCommission || overrideReason.trim().length < 5)) {
+      setError('Commission outside 5%–25% requires Super Admin Override and an audit reason (min 5 chars).')
+      return
+    }
     setSaving(true)
     try {
       await createAllocation({
@@ -553,6 +559,7 @@ function CreateAllocation({ presetStudentId = '', presetEnquiryId = '', presetTe
         commissionPercent: Number(pct),
         teacherPayout: terms.payout,
         commissionAmount: terms.commission,
+        ...(overrideCommission ? { overrideCommission: true, overrideReason: overrideReason.trim() } : {}),
         ...(form.allocationNotes.trim() ? { allocationNotes: form.allocationNotes.trim() } : {}),
       })
       onSaved()
@@ -658,6 +665,15 @@ function CreateAllocation({ presetStudentId = '', presetEnquiryId = '', presetTe
             studentBudget={student?.budgetRange}
             required
           />
+          <div style={{ marginTop: 10, padding: '10px 12px', border: '1px solid var(--color-border)', borderRadius: 10, background: 'var(--color-surface-2)' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600 }}>
+              <input type="checkbox" checked={overrideCommission} onChange={(e) => setOverrideCommission(e.target.checked)} />
+              Super Admin Commission Override (if outside 5%–25%)
+            </label>
+            {overrideCommission && (
+              <input className={inputCls} style={{ marginTop: 8 }} placeholder="Mandatory audit reason (min 5 chars)..." value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} />
+            )}
+          </div>
         </section>
 
         <FormRow label="Notes (optional)">

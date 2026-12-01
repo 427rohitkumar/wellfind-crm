@@ -6,7 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { usePermissions } from '@/hooks/usePermissions';
 import { getMyApplication, listMyAllocations } from '@/services/teacherPortalService';
 import { listMyTests } from '@/services/teachingService';
-import { BarChart3, History, Inbox, ClipboardCheck, ClipboardList, Mail, GitBranch, IndianRupee, LayoutDashboard, MessageSquare, ShieldCheck, UserRound, Users, Wallet, BookOpen, PlusCircle, TrendingUp, Layers } from 'lucide-react';
+import { BarChart3, History, Inbox, ClipboardCheck, ClipboardList, Mail, GitBranch, IndianRupee, Landmark, LayoutDashboard, MessageSquare, ShieldCheck, UserRound, Users, Wallet, BookOpen, PlusCircle, TrendingUp, Layers } from 'lucide-react';
 import { clsx } from 'clsx';
 import { InstallPwaButton } from './InstallPwaButton';
 
@@ -427,10 +427,24 @@ export function Sidebar() {
           )}
 
           {/* Group 3: Insights */}
-          {can('payments') && (
+          {(can('payments') || can('business_finance')) && (
           <div className="sidebar__group">
             <span className="sidebar__group-title">Insights</span>
             <ul className="sidebar__list" role="menubar">
+              {can('business_finance') && (
+              <li className="sidebar__item" role="none">
+                <NavLink
+                  to="/admin/business-finance"
+                  className="sidebar__button"
+                  role="menuitem"
+                  title="Business Finance"
+                >
+                  <Landmark className="sidebar__icon" />
+                  <span>Business Finance</span>
+                </NavLink>
+              </li>
+              )}
+              {can('payments') && (
               <li
                 className="sidebar__item"
                 data-state={reportsOpen ? 'open' : 'closed'}
@@ -504,6 +518,7 @@ export function Sidebar() {
                   </ul>
                 </div>
               </li>
+              )}
             </ul>
           </div>
           )}

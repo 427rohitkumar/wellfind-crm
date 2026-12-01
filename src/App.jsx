@@ -33,6 +33,7 @@ const Mail = lazy(() => import('./pages/admin/Mail'))
 const StudentPayments = lazy(() => import('./pages/payouts/StudentPayments'))
 const TeacherPayments = lazy(() => import('./pages/payouts/TeacherPayments'))
 const PayoutReports = lazy(() => import('./pages/payouts/PayoutReports'))
+const BusinessFinance = lazy(() => import('./pages/finance/BusinessFinance'))
 const Profile = lazy(() => import('./pages/profile/Profile'))
 
 // Teacher pages
@@ -121,6 +122,10 @@ function App() {
           <Route path="admin/payouts/student-payments" element={G('payments', <StudentPayments />)} />
           <Route path="admin/payouts/teacher-payments" element={G('payments', <TeacherPayments />)} />
           <Route path="admin/payouts/reports" element={G('payments', <PayoutReports />)} />
+
+          {/* Business Finance Control Room */}
+          <Route path="admin/business-finance" element={G('business_finance', <BusinessFinance />)} />
+          <Route path="admin/business-finance/:tab" element={G('business_finance', <BusinessFinance />)} />
 
           <Route path="admin/profile" element={<Profile />} />
 
