@@ -265,9 +265,34 @@ function PaymentCard({ app, onDone, onSuccess, onError }) {
 
   let body
   if (fee.status === 'paid') {
-    body = <div className="wf-paystate is-ok"><CheckCircle2 size={20} /><div><b>Payment received</b><span>Registration fee of {amount} is confirmed{fee.paidAt ? ` on ${formatDateTime(fee.paidAt)}` : ''}.</span></div></div>
+    body = (
+      <div className="wf-paystate is-ok">
+        <CheckCircle2 size={20} />
+        <div>
+          <b>Payment received</b>
+          <span>
+            {Number(fee.deductedAmount || 0) > 0
+              ? `Registration fee of ₹${Number(fee.deductedAmount).toLocaleString('en-IN')} was settled from your 1st tuition payout. Valid for 1 year (not deducted again until next year).`
+              : `Registration fee of ${amount} is confirmed${fee.paidAt ? ` on ${formatDateTime(fee.paidAt)}` : ''}.`}
+          </span>
+        </div>
+      </div>
+    )
   } else if (fee.status === 'waived') {
-    body = <div className="wf-paystate is-ok"><CheckCircle2 size={20} /><div><b>Fee skipped</b><span>No registration fee is due for your application.</span></div></div>
+    const deductFirst = fee.recoveryMode === 'deduct_from_first_payout' && Number(fee.remainingToDeduct || 0) > 0
+    body = (
+      <div className="wf-paystate is-ok">
+        <CheckCircle2 size={20} />
+        <div>
+          <b>{deductFirst ? 'Included in 1st Tuition Payout' : 'Fee skipped'}</b>
+          <span>
+            {deductFirst
+              ? `Your ₹${Number(fee.remainingToDeduct).toLocaleString('en-IN')} annual registration fee (valid for 1 year) was skipped upfront and will be deducted once from your first tuition payout.`
+              : 'No registration fee is due for your application.'}
+          </span>
+        </div>
+      </div>
+    )
   } else if (!opened) {
     body = <div className="wf-paystate"><Lock size={20} /><div><b>Opens after shortlisting</b><span>If you are shortlisted, you will pay the {amount} registration fee here. Registration is valid for one year.</span></div></div>
   } else {

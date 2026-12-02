@@ -648,9 +648,17 @@ function CreateAllocation({ presetStudentId = '', presetEnquiryId = '', presetTe
           <FormRow label="Assign teacher" hint="Teachers matching the subject are listed first (★). Must be approved & active and cover the class.">
             <select required className={inputCls} value={form.teacherId} onChange={set('teacherId')} disabled={teachers.length === 0}>
               <option value="">{teachers.length === 0 ? 'No approved teachers available' : 'Select teacher…'}</option>
-              {orderedTeachers.map((t) => (
-                <option key={t.id} value={t.id}>{isMatch(t) ? '★ ' : ''}{t.name || t.fullName} — {t.primarySubject}</option>
-              ))}
+              {orderedTeachers.map((t) => {
+                const regNote =
+                  t.registrationFee?.status === 'waived' &&
+                  t.registrationFee?.recoveryMode === 'deduct_from_first_payout' &&
+                  Number(t.registrationFee?.deductedAmount || 0) === 0
+                    ? ' [Fee: Deduct on 1st Payout]'
+                    : ''
+                return (
+                  <option key={t.id} value={t.id}>{isMatch(t) ? '★ ' : ''}{t.name || t.fullName} — {t.primarySubject}{regNote}</option>
+                )
+              })}
             </select>
           </FormRow>
           {teachers.length === 0 && (

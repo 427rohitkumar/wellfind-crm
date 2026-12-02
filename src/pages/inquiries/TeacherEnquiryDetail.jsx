@@ -798,6 +798,7 @@ function ApplicationFlow({ status, feeStatus }) {
 function RegistrationFeeCard({ enquiry, locked, onSaved, onError }) {
   const fee = enquiry.registrationFee || {}
   const [status, setStatus] = useState(fee.status === 'submitted' ? 'paid' : fee.status || 'pending')
+  const [recoveryMode, setRecoveryMode] = useState(fee.recoveryMode || 'deduct_from_first_payout')
   const [ref, setRef] = useState(fee.transactionRef || '')
   const [notes, setNotes] = useState(fee.notes || '')
   const [saving, setSaving] = useState(false)
@@ -812,6 +813,7 @@ function RegistrationFeeCard({ enquiry, locked, onSaved, onError }) {
           transactionRef: ref.trim(),
           notes: notes.trim(),
           paymentDate: status === 'paid' ? (fee.paymentDate || new Date().toISOString()) : null,
+          recoveryMode: status === 'waived' ? recoveryMode : 'none',
         },
       })
       onSaved(res?.doc || res)
@@ -905,9 +907,36 @@ function RegistrationFeeCard({ enquiry, locked, onSaved, onError }) {
         {status === 'paid' && (
           <input className="input field__input w-full" placeholder="Transaction / receipt reference (optional)" maxLength={200} value={ref} onChange={(e) => setRef(e.target.value)} disabled={locked || saving} />
         )}
+        {status === 'waived' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 10px', borderRadius: 8, background: 'var(--color-muted, #f8fafc)', border: '1px solid var(--color-border, #e2e8f0)', fontSize: 12 }}>
+            <span style={{ fontWeight: 600 }}>How should this ₹{Number(fee.amount ?? 1000).toLocaleString('en-IN')} annual fee be handled?</span>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+              <input
+                type="radio"
+                name="reg-recovery-mode"
+                value="deduct_from_first_payout"
+                checked={recoveryMode === 'deduct_from_first_payout'}
+                onChange={() => setRecoveryMode('deduct_from_first_payout')}
+                disabled={locked || saving}
+              />
+              <span>Deduct ₹{Number(fee.amount ?? 1000).toLocaleString('en-IN')} from 1st Tuition Payout (1-year fee)</span>
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+              <input
+                type="radio"
+                name="reg-recovery-mode"
+                value="none"
+                checked={recoveryMode === 'none'}
+                onChange={() => setRecoveryMode('none')}
+                disabled={locked || saving}
+              />
+              <span>Waive completely (no deduction)</span>
+            </label>
+          </div>
+        )}
         <textarea className="input field__input w-full" rows={2} placeholder={status === 'waived' ? 'Why is the fee skipped? (optional)' : 'Notes (optional)'} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} disabled={locked || saving} />
         {!locked && (
-          <Button variant="primary" className="w-full" onClick={save} disabled={saving || (status === (fee.status || 'pending') && ref === (fee.transactionRef || '') && notes === (fee.notes || ''))}>
+          <Button variant="primary" className="w-full" onClick={save} disabled={saving || (status === (fee.status || 'pending') && recoveryMode === (fee.recoveryMode || 'deduct_from_first_payout') && ref === (fee.transactionRef || '') && notes === (fee.notes || ''))}>
             {saving ? <Spinner size={15} /> : 'Save fee status'}
           </Button>
         )}

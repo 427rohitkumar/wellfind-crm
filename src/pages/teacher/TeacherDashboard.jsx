@@ -54,7 +54,20 @@ export default function TeacherDashboard() {
   const docsDone = app ? [app.documents.aadhaar, app.documents.qualification].filter((d) => d.uploaded).length : 0
   const steps = app ? buildSteps(app) : []
   const action = app ? nextAction(app) : null
-  const feeLabel = { pending: 'Pending', submitted: 'Verifying', paid: 'Paid', waived: 'Skipped' }[app?.registrationFee.status] || '—'
+  const isDeductPending =
+    app?.registrationFee?.status === 'waived' &&
+    app?.registrationFee?.recoveryMode === 'deduct_from_first_payout' &&
+    Number(app?.registrationFee?.remainingToDeduct || 0) > 0
+  const isSettledViaPayout =
+    app?.registrationFee?.status === 'paid' && Number(app?.registrationFee?.deductedAmount || 0) > 0
+  const feeLabel = isDeductPending
+    ? '1st Payout'
+    : { pending: 'Pending', submitted: 'Verifying', paid: 'Paid', waived: 'Skipped' }[app?.registrationFee.status] || '—'
+  const feeNote = isDeductPending
+    ? `₹${Number(app.registrationFee.remainingToDeduct).toLocaleString('en-IN')} deducted once on 1st payout (1-yr)`
+    : isSettledViaPayout
+      ? `Settled from 1st payout · Valid 1 year`
+      : `₹${Number(app?.registrationFee.amount || 1000).toLocaleString('en-IN')} per year`
   const stageNow = steps.find((s) => s.state === 'active')?.label || (app?.approved ? 'Approved' : '—')
 
   return (
@@ -77,8 +90,20 @@ export default function TeacherDashboard() {
             <Stat icon={ClipboardCheck} label="Application stage" value={stageNow} note={app.approved ? 'All steps complete' : `${steps.filter((s) => s.state === 'done').length} of ${steps.length} steps done`} />
             <Stat icon={CheckCircle2} label="Progress" value={`${progressPercent(app)}%`} note="Towards approval" tone="success" />
             <Stat icon={FileText} label="Documents" value={`${docsDone} / 2`} note={docsDone === 2 ? 'All uploaded' : 'Upload pending'} tone="info" />
-            <Stat icon={IndianRupee} label="Registration fee" value={feeLabel} note={`₹${Number(app.registrationFee.amount).toLocaleString('en-IN')} per year`} tone={['paid', 'waived'].includes(app.registrationFee.status) ? 'success' : 'warning'} />
+            <Stat icon={IndianRupee} label="Registration fee" value={feeLabel} note={feeNote} tone={['paid', 'waived'].includes(app.registrationFee.status) ? 'success' : 'warning'} />
           </div>
+
+          {isDeductPending && (
+            <div style={{ marginBottom: 14, padding: '12px 16px', borderRadius: 10, border: '1px solid #bfdbfe', background: '#eff6ff', color: '#1e3a8a', fontSize: 13 }}>
+              <b>Registration Fee Included in 1st Tuition Payout:</b> Your ₹{Number(app.registrationFee.remainingToDeduct).toLocaleString('en-IN')} annual registration fee (valid for 1 year) was skipped upfront and will be deducted once from your first tuition payout. It will not be deducted again until next year.
+            </div>
+          )}
+
+          {isSettledViaPayout && (
+            <div style={{ marginBottom: 14, padding: '12px 16px', borderRadius: 10, border: '1px solid #bbf7d0', background: '#f0fdf4', color: '#166534', fontSize: 13 }}>
+              <b>Annual Registration Fee Settled:</b> ₹{Number(app.registrationFee.deductedAmount).toLocaleString('en-IN')} was deducted from your first tuition payout. Your registration is valid for 1 year and will not be deducted again on upcoming payouts this year.
+            </div>
+          )}
 
           <RegistrationRenewalCard app={app} onDone={reload} onSuccess={() => {}} onError={() => {}} />
 

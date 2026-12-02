@@ -504,7 +504,14 @@ function PayoutLedger({ month, search = '', onChanged }) {
                     )}
                   </td>
                   <td>{r.subject}</td>
-                  <td className="num"><b>{inr(r.status === 'paid' ? r.amount : r.due)}</b></td>
+                  <td className="num">
+                    <b>{inr(r.status === 'paid' ? r.amount : r.due)}</b>
+                    {r.status !== 'paid' && Number(r.registrationFeeRecovery?.remainingToDeduct || 0) > 0 && r.registrationFeeRecovery?.recoveryMode === 'deduct_from_first_payout' && (
+                      <div style={{ marginTop: 2 }}>
+                        <Badge size="xs" variant="warning">Reg Fee Due: {inr(r.registrationFeeRecovery.remainingToDeduct)}</Badge>
+                      </div>
+                    )}
+                  </td>
                   <td>{r.status === 'paid' ? <Badge size="sm" variant="success">Paid</Badge> : <Badge size="sm" variant="warning">Pending</Badge>}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(r.paidAt)}</td>
                   <td>
@@ -540,7 +547,12 @@ function PayoutLedger({ month, search = '', onChanged }) {
 }
 
 function MarkPaidModal({ row, onClose, onDone }) {
-  const [amount, setAmount] = useState(row.due ?? '')
+  const regDue = Number(row.registrationFeeRecovery?.remainingToDeduct || 0)
+  const hasRegRecovery = regDue > 0 && row.registrationFeeRecovery?.recoveryMode === 'deduct_from_first_payout'
+  const [deductRegistrationFee, setDeductRegistrationFee] = useState(hasRegRecovery)
+  const [amount, setAmount] = useState(() =>
+    hasRegRecovery ? Math.max(0, Number(row.due || 0) - regDue) : (row.due ?? '')
+  )
   const [paidAt, setPaidAt] = useState(new Date().toISOString().slice(0, 10))
   const [paymentMethod, setPaymentMethod] = useState('upi')
   const [reference, setReference] = useState('')
@@ -675,6 +687,7 @@ function MarkPaidModal({ row, onClose, onDone }) {
         paymentMethod,
         note,
         payoutDetails: primaryMethod,
+        deductRegistrationFee: hasRegRecovery ? deductRegistrationFee : false,
       })
       onDone(`Payout of ₹${amount} recorded successfully under ${paymentMethod.toUpperCase()}.`)
     } catch (err) {
@@ -872,6 +885,42 @@ function MarkPaidModal({ row, onClose, onDone }) {
 
         {/* Payout Tracking Fields */}
         <div className="wf-grid-2">
+          {hasRegRecovery && (
+            <div style={{ marginBottom: 12, padding: '10px 12px', borderRadius: 8, background: '#fffbeb', border: '1px solid #fcd34d', fontSize: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ fontWeight: 700, color: '#92400e' }}>
+                Skipped Registration Fee Recovery (1-Year Fee: {inr(regDue)})
+              </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', color: '#78350f' }}>
+                <input
+                  type="radio"
+                  name="deduct-reg-fee"
+                  checked={deductRegistrationFee}
+                  onChange={() => {
+                    setDeductRegistrationFee(true)
+                    setAmount(Math.max(0, Number(row.due || 0) - regDue))
+                  }}
+                />
+                <span>
+                  Deduct {inr(regDue)} from this payout (Net Pay: <b>{inr(Math.max(0, Number(row.due || 0) - regDue))}</b>)
+                </span>
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', color: '#78350f' }}>
+                <input
+                  type="radio"
+                  name="deduct-reg-fee"
+                  checked={!deductRegistrationFee}
+                  onChange={() => {
+                    setDeductRegistrationFee(false)
+                    setAmount(row.due ?? '')
+                  }}
+                />
+                <span>
+                  Pay full {inr(row.due)} now (ask separate payment / deduct later)
+                </span>
+              </label>
+            </div>
+          )}
+
           <FormRow label="Payout Amount (₹)">
             <input
               type="number"
