@@ -265,15 +265,18 @@ function PaymentCard({ app, onDone, onSuccess, onError }) {
 
   let body
   if (fee.status === 'paid') {
+    const isTestModePending = Boolean(fee.isTestModePayment) && Number(fee.remainingToDeduct || 0) > 0
     body = (
-      <div className="wf-paystate is-ok">
-        <CheckCircle2 size={20} />
+      <div className={`wf-paystate ${isTestModePending ? 'is-wait' : 'is-ok'}`}>
+        {isTestModePending ? <Clock size={20} /> : <CheckCircle2 size={20} />}
         <div>
-          <b>Payment received</b>
+          <b>{isTestModePending ? 'Test-Mode Payment (Temporary)' : 'Payment received'}</b>
           <span>
-            {Number(fee.deductedAmount || 0) > 0
-              ? `Registration fee of ₹${Number(fee.deductedAmount).toLocaleString('en-IN')} was settled from your 1st tuition payout. Valid for 1 year (not deducted again until next year).`
-              : `Registration fee of ${amount} is confirmed${fee.paidAt ? ` on ${formatDateTime(fee.paidAt)}` : ''}.`}
+            {isTestModePending
+              ? `Your initial ₹${Number(fee.remainingToDeduct).toLocaleString('en-IN')} payment was confirmed in Test Mode for system verification only. Once you are allocated a student through Wellfind, ₹${Number(fee.remainingToDeduct).toLocaleString('en-IN')} (1-year registration fee) will be deducted once from your first tuition payout.`
+              : Number(fee.deductedAmount || 0) > 0
+                ? `Registration fee of ₹${Number(fee.deductedAmount).toLocaleString('en-IN')} was settled from your 1st tuition payout. Valid for 1 year (not deducted again until next year).`
+                : `Registration fee of ${amount} is confirmed${fee.paidAt ? ` on ${formatDateTime(fee.paidAt)}` : ''}.`}
           </span>
         </div>
       </div>

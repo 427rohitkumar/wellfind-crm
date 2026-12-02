@@ -302,6 +302,22 @@ export default function StudentEnquiryDetail() {
         </div>
 
         <div className="page__action flex items-center gap-2">
+          <Button
+            variant={data.isTestRecord ? 'warning' : 'outline'}
+            size="sm"
+            onClick={async () => {
+              try {
+                const next = !data.isTestRecord
+                const res = await updateStudentEnquiry(id, { isTestRecord: next })
+                setData(res?.doc || res || { ...data, isTestRecord: next })
+                setSaveSuccess(next ? 'Tagged as Test Record (excluded from finance analytics).' : 'Removed Test Record tag.')
+              } catch (err) {
+                setSaveError(err.message || 'Could not update test tag.')
+              }
+            }}
+          >
+            {data.isTestRecord ? 'Test Record ✓' : 'Mark as Test Record'}
+          </Button>
           {data.enquiryStatus === 'in_progress' && (
             <Button variant="outline" size="sm" onClick={() => setStatusAction({ target: 'test' })}>
               <ClipboardCheck size={16} className="mr-1" /> Request Test

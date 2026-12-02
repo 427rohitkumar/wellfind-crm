@@ -54,20 +54,28 @@ export default function TeacherDashboard() {
   const docsDone = app ? [app.documents.aadhaar, app.documents.qualification].filter((d) => d.uploaded).length : 0
   const steps = app ? buildSteps(app) : []
   const action = app ? nextAction(app) : null
+  const isTestModePending =
+    Boolean(app?.registrationFee?.isTestModePayment) &&
+    Number(app?.registrationFee?.remainingToDeduct || 0) > 0
   const isDeductPending =
+    !isTestModePending &&
     app?.registrationFee?.status === 'waived' &&
     app?.registrationFee?.recoveryMode === 'deduct_from_first_payout' &&
     Number(app?.registrationFee?.remainingToDeduct || 0) > 0
   const isSettledViaPayout =
     app?.registrationFee?.status === 'paid' && Number(app?.registrationFee?.deductedAmount || 0) > 0
-  const feeLabel = isDeductPending
-    ? '1st Payout'
-    : { pending: 'Pending', submitted: 'Verifying', paid: 'Paid', waived: 'Skipped' }[app?.registrationFee.status] || '—'
-  const feeNote = isDeductPending
-    ? `₹${Number(app.registrationFee.remainingToDeduct).toLocaleString('en-IN')} deducted once on 1st payout (1-yr)`
-    : isSettledViaPayout
-      ? `Settled from 1st payout · Valid 1 year`
-      : `₹${Number(app?.registrationFee.amount || 1000).toLocaleString('en-IN')} per year`
+  const feeLabel = isTestModePending
+    ? 'Test Mode'
+    : isDeductPending
+      ? '1st Payout'
+      : { pending: 'Pending', submitted: 'Verifying', paid: 'Paid', waived: 'Skipped' }[app?.registrationFee.status] || '—'
+  const feeNote = isTestModePending
+    ? `₹${Number(app.registrationFee.remainingToDeduct).toLocaleString('en-IN')} will be deducted on 1st payout (1-yr)`
+    : isDeductPending
+      ? `₹${Number(app.registrationFee.remainingToDeduct).toLocaleString('en-IN')} deducted once on 1st payout (1-yr)`
+      : isSettledViaPayout
+        ? `Settled from 1st payout · Valid 1 year`
+        : `₹${Number(app?.registrationFee.amount || 1000).toLocaleString('en-IN')} per year`
   const stageNow = steps.find((s) => s.state === 'active')?.label || (app?.approved ? 'Approved' : '—')
 
   return (
@@ -92,6 +100,12 @@ export default function TeacherDashboard() {
             <Stat icon={FileText} label="Documents" value={`${docsDone} / 2`} note={docsDone === 2 ? 'All uploaded' : 'Upload pending'} tone="info" />
             <Stat icon={IndianRupee} label="Registration fee" value={feeLabel} note={feeNote} tone={['paid', 'waived'].includes(app.registrationFee.status) ? 'success' : 'warning'} />
           </div>
+
+          {isTestModePending && (
+            <div style={{ marginBottom: 14, padding: '12px 16px', borderRadius: 10, border: '1px solid #fcd34d', background: '#fffbeb', color: '#78350f', fontSize: 13 }}>
+              <b>Test-Mode Registration Payment (Temporary for System Verification):</b> Your initial ₹{Number(app.registrationFee.remainingToDeduct).toLocaleString('en-IN')} registration payment was confirmed in Test Mode for system checking only. Once you are allocated a student through Wellfind, ₹{Number(app.registrationFee.remainingToDeduct).toLocaleString('en-IN')} (for your 1-year registration fee) will be deducted once from your first tuition payout.
+            </div>
+          )}
 
           {isDeductPending && (
             <div style={{ marginBottom: 14, padding: '12px 16px', borderRadius: 10, border: '1px solid #bfdbfe', background: '#eff6ff', color: '#1e3a8a', fontSize: 13 }}>

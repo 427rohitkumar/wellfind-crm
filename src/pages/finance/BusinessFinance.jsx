@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   Calculator,
@@ -11,11 +11,13 @@ import {
   RefreshCw,
   RotateCcw,
   Settings,
+  Trash2,
   TrendingUp,
   Users,
 } from 'lucide-react'
 import { Button } from '@/components/ui'
 import { inputCls } from '@/pages/admin/useLoad'
+import { apiRequest } from '@/services/apiClient'
 import OverviewTab from './OverviewTab'
 import RevenueTab from './RevenueTab'
 import ExpensesTab from './ExpensesTab'
@@ -60,6 +62,35 @@ export default function BusinessFinance() {
   const [to, setTo] = useState('')
   const [includeTest, setIncludeTest] = useState(false)
   const [refreshTick, setRefreshTick] = useState(0)
+  const [testSummary, setTestSummary] = useState(null)
+  const [clearingTests, setClearingTests] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    apiRequest('/api/admin/test-records')
+      .then((res) => {
+        if (active) setTestSummary(res?.data || res || null)
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [refreshTick])
+
+  const handleClearTestRecords = async () => {
+    const count = testSummary?.totalTagged || 0
+    if (!count) return
+    if (!window.confirm(`Clear ${count} tagged Test Record(s) and their linked test allocations, payments, and ledger entries? Real data will not be touched.`)) {
+      return
+    }
+    setClearingTests(true)
+    try {
+      await apiRequest('/api/admin/test-records', { method: 'DELETE' })
+      setRefreshTick((n) => n + 1)
+    } catch (err) {
+      window.alert(err?.message || 'Failed to clear test records.')
+    } finally {
+      setClearingTests(false)
+    }
+  }
 
   const setTab = (next) => navigate(next === 'overview' ? '/admin/business-finance' : `/admin/business-finance/${next}`)
 
@@ -116,6 +147,12 @@ export default function BusinessFinance() {
             <Button size="sm" variant="outline" onClick={resetPeriod}>
               <RotateCcw size={14} style={{ marginRight: 5 }} />
               Reset to Current Period
+            </Button>
+          )}
+          {testSummary?.totalTagged > 0 && (
+            <Button size="sm" variant="warning" onClick={handleClearTestRecords} disabled={clearingTests}>
+              <Trash2 size={14} style={{ marginRight: 5 }} />
+              {clearingTests ? 'Clearing…' : `Clear Test Records (${testSummary.totalTagged})`}
             </Button>
           )}
           <Button size="sm" variant="outline" onClick={() => setRefreshTick((n) => n + 1)}>

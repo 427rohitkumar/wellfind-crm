@@ -742,6 +742,11 @@ export default function TeacherDetail() {
                 Live API Synced
               </Badge>
             )}
+            {teacher.isTestRecord && (
+              <Badge variant="warning" size="xs" dot>
+                Test Record
+              </Badge>
+            )}
           </div>
           <p className="page__description">
             Teacher Faculty Profile &bull; Manage qualifications, registration fees, KYC verification, and student tutoring allocations.
@@ -751,6 +756,22 @@ export default function TeacherDetail() {
         <div className="page__action flex items-center gap-2">
           {!isEditing ? (
             <>
+              <Button
+                variant={teacher.isTestRecord ? 'warning' : 'outline'}
+                size="sm"
+                onClick={async () => {
+                  try {
+                    const next = !teacher.isTestRecord
+                    const res = await updateTeacher(teacher.id, { isTestRecord: next })
+                    setTeacher(res?.doc || res || { ...teacher, isTestRecord: next })
+                    setSaveSuccess(next ? 'Tagged as Test Record (excluded from finance analytics).' : 'Removed Test Record tag.')
+                  } catch (err) {
+                    setSaveError(err.message || 'Could not update test record tag.')
+                  }
+                }}
+              >
+                {teacher.isTestRecord ? 'Test Record ✓' : 'Mark as Test Record'}
+              </Button>
               <Button variant="outline" size="sm" onClick={() => navigate('/admin/teachers')}>
                 <ChevronLeft size={16} className="mr-1" /> Back to Teachers
               </Button>
@@ -1200,6 +1221,49 @@ export default function TeacherDetail() {
                   {teacher.registrationFee?.transactionRef || 'None'}
                 </span>
               </div>
+              {teacher.registrationFee?.isTestModePayment && !teacher.registrationFee?.deductedAmount && (
+                <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] leading-snug">
+                  <b>Test-Mode Payment:</b> Marked temporary for system checking. ₹{(teacher.registrationFee?.amount ?? 1000).toLocaleString('en-IN')} will be deducted once on 1st tuition payout.
+                </div>
+              )}
+              {teacher.registrationFee?.status === 'paid' && !teacher.registrationFee?.deductedAmount && (
+                <Button
+                  size="sm"
+                  variant={teacher.registrationFee?.isTestModePayment ? 'outline' : 'warning'}
+                  className="w-full"
+                  onClick={async () => {
+                    try {
+                      const next = !teacher.registrationFee?.isTestModePayment
+                      const res = await updateTeacher(teacher.id, {
+                        registrationFee: {
+                          ...teacher.registrationFee,
+                          isTestModePayment: next,
+                          recoveryMode: next ? 'deduct_from_first_payout' : 'none',
+                        },
+                      })
+                      setTeacher(res?.doc || res || {
+                        ...teacher,
+                        registrationFee: {
+                          ...teacher.registrationFee,
+                          isTestModePayment: next,
+                          recoveryMode: next ? 'deduct_from_first_payout' : 'none',
+                        },
+                      })
+                      setSaveSuccess(
+                        next
+                          ? 'Marked as Test-Mode Payment. ₹1,000 will be deducted from 1st tuition payout.'
+                          : 'Reverted to normal paid registration fee.',
+                      )
+                    } catch (err) {
+                      setSaveError(err.message || 'Could not update registration fee mode.')
+                    }
+                  }}
+                >
+                  {teacher.registrationFee?.isTestModePayment
+                    ? 'Revert to Real Paid Fee'
+                    : 'Mark as Test-Mode Pay (Deduct 1st Payout)'}
+                </Button>
+              )}
             </CardBody>
           </Card>
 

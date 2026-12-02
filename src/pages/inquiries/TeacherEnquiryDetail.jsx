@@ -401,6 +401,22 @@ export default function TeacherEnquiryDetail() {
         </div>
 
         <div className="page__action flex items-center gap-2">
+          <Button
+            variant={data.isTestRecord ? 'warning' : 'outline'}
+            size="sm"
+            onClick={async () => {
+              try {
+                const next = !data.isTestRecord
+                const res = await updateTeacherEnquiry(data.id, { isTestRecord: next })
+                setData(res?.doc || res || { ...data, isTestRecord: next })
+                setSaveSuccess(next ? 'Tagged as Test Record (excluded from finance analytics).' : 'Removed Test Record tag.')
+              } catch (err) {
+                setSaveError(err.message || 'Could not update test tag.')
+              }
+            }}
+          >
+            {data.isTestRecord ? 'Test Record ✓' : 'Mark as Test Record'}
+          </Button>
           {data.applicationStatus === 'approved' && (
             <Button
               variant="primary"
@@ -858,6 +874,39 @@ function RegistrationFeeCard({ enquiry, locked, onSaved, onError }) {
             <dl className="wf-info" style={{ padding: 0 }}>
               <div><dt>{online ? 'Payment ID' : 'Reference'}</dt><dd style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 13 }}>{fee.transactionRef}</dd></div>
             </dl>
+          )}
+          {fee.isTestModePayment && !fee.deductedAmount && (
+            <div style={{ padding: '8px 10px', borderRadius: 8, background: '#fffbeb', border: '1px solid #fcd34d', color: '#78350f', fontSize: 12 }}>
+              <b>Test-Mode Payment:</b> Temporary for checking. ₹{(fee.amount ?? 1000).toLocaleString('en-IN')} will be deducted once on 1st tuition payout.
+            </div>
+          )}
+          {!fee.deductedAmount && (
+            <Button
+              variant={fee.isTestModePayment ? 'outline' : 'warning'}
+              size="sm"
+              className="w-full"
+              disabled={saving}
+              onClick={async () => {
+                setSaving(true)
+                try {
+                  const next = !fee.isTestModePayment
+                  const res = await updateTeacherEnquiry(enquiry.id, {
+                    registrationFee: {
+                      ...fee,
+                      isTestModePayment: next,
+                      recoveryMode: next ? 'deduct_from_first_payout' : 'none',
+                    },
+                  })
+                  onSaved(res?.doc || res)
+                } catch (err) {
+                  onError(err.message || 'Could not update payment mode.')
+                } finally {
+                  setSaving(false)
+                }
+              }}
+            >
+              {fee.isTestModePayment ? 'Revert to Real Paid Fee' : 'Mark as Test-Mode Pay (Deduct 1st Payout)'}
+            </Button>
           )}
           {!locked && <p className="wf-muted" style={{ margin: 0 }}>Nothing to verify. You can now approve this application.</p>}
         </div>

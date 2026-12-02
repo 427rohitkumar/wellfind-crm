@@ -268,6 +268,22 @@ export default function StudentDetail() {
         <div className="page__action flex items-center gap-2">
           {!isEditing ? (
             <>
+              <Button
+                variant={student.isTestRecord ? 'warning' : 'outline'}
+                size="sm"
+                onClick={async () => {
+                  try {
+                    const next = !student.isTestRecord
+                    const res = await updateStudent(student.id, { isTestRecord: next })
+                    setStudent(res?.doc || res || { ...student, isTestRecord: next })
+                    setSaveSuccess(next ? 'Tagged as Test Record (excluded from finance analytics).' : 'Removed Test Record tag.')
+                  } catch (err) {
+                    setSaveError(err.message || 'Could not update test tag.')
+                  }
+                }}
+              >
+                {student.isTestRecord ? 'Test Record ✓' : 'Mark as Test Record'}
+              </Button>
               <Button variant="outline" size="sm" onClick={() => navigate('/admin/students')}>
                 <ChevronLeft size={16} className="mr-1" /> Back to Students
               </Button>
