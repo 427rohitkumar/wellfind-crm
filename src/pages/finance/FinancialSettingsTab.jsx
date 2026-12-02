@@ -107,10 +107,12 @@ export default function FinancialSettingsTab({ refreshTick }) {
                 <option value="cash_on_collection">Cash on Collection</option>
               </select>
             </FormRow>
-            <FormRow label="Mid-Month Proration Policy">
+            <FormRow label="Tuition Billing & Proration Policy">
               <select className={inputCls} value={form.prorationPolicy} onChange={(e) => setForm({ ...form, prorationPolicy: e.target.value })}>
-                <option value="calendar_days">Calendar Days (activeDays / daysInMonth)</option>
-                <option value="exact_30_days">30-Day Standard (activeDays / 30)</option>
+                <option value="anniversary_date">Start-Date Cycle (e.g. 2 Dec → 2 Jan, Full Month)</option>
+                <option value="calendar_days">Calendar Month Prorated (activeDays / daysInMonth)</option>
+                <option value="exact_30_days">30-Day Standard Prorated (activeDays / 30)</option>
+                <option value="calendar_full_carryforward">Calendar Month Full + Next-Month Credit</option>
                 <option value="no_proration">Full Month (No Proration)</option>
               </select>
             </FormRow>

@@ -25,7 +25,7 @@ const USER_KEY = 'wellfind_admin_user';
 
 export function getAuthToken() {
   try {
-    return localStorage.getItem(TOKEN_KEY) || '';
+    return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || '';
   } catch {
     return '';
   }
@@ -33,27 +33,37 @@ export function getAuthToken() {
 
 export function getAuthUser() {
   try {
-    const raw = localStorage.getItem(USER_KEY);
+    const raw = localStorage.getItem(USER_KEY) || sessionStorage.getItem(USER_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
   }
 }
 
-export function setAuthSession(token, user) {
+export function setAuthSession(token, user, remember) {
   try {
+    // Preserve existing storage choice when updating user/role mid-session.
+    const persist = typeof remember === 'boolean'
+      ? remember
+      : (Boolean(localStorage.getItem(TOKEN_KEY)) || !sessionStorage.getItem(TOKEN_KEY));
+    const primary = persist ? localStorage : sessionStorage;
+    const secondary = persist ? sessionStorage : localStorage;
+
+    secondary.removeItem(TOKEN_KEY);
+    secondary.removeItem(USER_KEY);
+
     if (token) {
-      localStorage.setItem(TOKEN_KEY, token);
+      primary.setItem(TOKEN_KEY, token);
     } else {
-      localStorage.removeItem(TOKEN_KEY);
+      primary.removeItem(TOKEN_KEY);
     }
     if (user) {
-      localStorage.setItem(USER_KEY, JSON.stringify(user));
+      primary.setItem(USER_KEY, JSON.stringify(user));
     } else {
-      localStorage.removeItem(USER_KEY);
+      primary.removeItem(USER_KEY);
     }
   } catch {
-    // ignore local storage errors
+    // ignore storage errors
   }
 }
 
@@ -61,6 +71,8 @@ export function clearAuthSession() {
   try {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(USER_KEY);
   } catch {
     // ignore
   }
@@ -191,14 +203,14 @@ export async function fetchPrivateDocumentBlob(pathOrUrl) {
 /**
  * Admin Login Helper
  */
-export async function loginAdmin(email, password) {
+export async function loginAdmin(email, password, remember = false) {
   const res = await apiRequest('/api/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, rememberMe: Boolean(remember) }),
   });
 
   if (res?.token) {
-    setAuthSession(res.token, res.user);
+    setAuthSession(res.token, res.user, Boolean(remember));
   }
 
   return res;

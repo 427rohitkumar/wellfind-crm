@@ -8,7 +8,7 @@ import { Stat } from '@/pages/payouts/payoutShared'
 import {
   ALLOCATION_STATUSES, ALLOCATION_TRANSITIONS, DEFAULT_COMMISSION_PERCENT, calcAllocationTerms, createAllocation,
   docsOf, fmtDateTime, inr, labelize, listAllocations, listStudentRecords, listTeacherProfiles,
-  updateAllocation, updateAllocationStatus,
+  updateAllocation, updateAllocationJoining, updateAllocationStatus,
 } from '@/services/adminApi'
 import { FormRow, Modal, Notice, Pager, StatusBadge } from './adminUi'
 import { inputCls, useLoad } from './useLoad'
@@ -234,7 +234,14 @@ export default function Allocations() {
                       {a.commissionPercent != null && <div className="wf-cell-sub" style={{ justifyContent: 'flex-end' }}>{a.commissionPercent}%</div>}
                     </td>
                     <td className="num">{inr(a.teacherPayout)}</td>
-                    <td style={{ whiteSpace: 'nowrap' }}>{fmtDateTime(a.allocatedAt)}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {fmtDateTime(a.allocatedAt)}
+                      <div className="wf-cell-sub">
+                        {a.effectiveStartDate
+                          ? `Joining: ${String(a.effectiveStartDate).slice(0, 10)} · ${a.joiningConfirmedByTeacher ? 'Confirmed' : 'Pending teacher'}`
+                          : 'Joining not set'}
+                      </div>
+                    </td>
                     <td>
                       <div className="wf-actions" onClick={(e) => e.stopPropagation()}>
                         {a.status === 'assigned' ? (
@@ -749,9 +756,29 @@ function Detail({ row, onClose, onSaved }) {
   const [pct, setPct] = useState(row.commissionPercent != null ? String(row.commissionPercent) : String(DEFAULT_COMMISSION_PERCENT))
   const [roundingRule, setRoundingRule] = useState('round100')
   const [customPayout, setCustomPayout] = useState(row.teacherPayout != null ? String(row.teacherPayout) : '')
+  const [joiningDate, setJoiningDate] = useState(row.effectiveStartDate ? String(row.effectiveStartDate).slice(0, 10) : '')
+  const [joiningNotes, setJoiningNotes] = useState(row.joiningNotes || '')
+  const [joiningSaving, setJoiningSaving] = useState(false)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const history = Array.isArray(row.statusHistory) ? row.statusHistory : []
+
+  const saveJoining = async () => {
+    if (!joiningDate) {
+      setError('Select a tuition joining date first.')
+      return
+    }
+    setJoiningSaving(true)
+    setError('')
+    try {
+      await updateAllocationJoining(row.id, { joiningDate, joiningNotes })
+      onSaved()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setJoiningSaving(false)
+    }
+  }
 
   const save = async () => {
     setSaving(true)
@@ -800,6 +827,33 @@ function Detail({ row, onClose, onSaved }) {
         <textarea className={inputCls} rows={3} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </FormRow>
       <div className="wf-formfoot"><Button size="sm" loading={saving} onClick={save}>Save changes</Button></div>
+      <div style={{ marginTop: 16, padding: '12px 14px', borderRadius: 10, border: '1px solid var(--color-border)', background: 'var(--color-surface-2)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+          <h3 style={{ fontSize: 14, fontWeight: 700, margin: 0 }}>Tuition Joining Date &amp; Monthly Cycle</h3>
+          <span className="wf-chip" style={{ fontSize: 11 }}>
+            {row.joiningConfirmedByTeacher ? 'Confirmed by teacher' : row.effectiveStartDate ? 'Pending teacher confirmation' : 'Not set'}
+          </span>
+        </div>
+        <p className="wf-muted" style={{ fontSize: 12, margin: '0 0 10px' }}>
+          Billing cycle starts from the actual joining date (e.g. 2 Dec → 2 Jan). Setting or changing this asks the teacher to confirm.
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: 10 }}>
+          <FormRow label="Joining / Class Start Date">
+            <input type="date" className={inputCls} value={joiningDate} onChange={(e) => setJoiningDate(e.target.value)} />
+          </FormRow>
+          <FormRow label="Joining Note (optional)">
+            <input type="text" className={inputCls} maxLength={500} placeholder="e.g. First class started at 5 PM" value={joiningNotes} onChange={(e) => setJoiningNotes(e.target.value)} />
+          </FormRow>
+        </div>
+        {row.billingCycle && (
+          <div className="wf-muted" style={{ fontSize: 12, marginTop: 6 }}>
+            Cycle day: <strong>{row.billingCycle.billingDay}th of every month</strong> · Next cycle due: <strong>{row.billingCycle.nextDueDate}</strong>
+          </div>
+        )}
+        <div className="wf-formfoot" style={{ marginTop: 10 }}>
+          <Button size="sm" variant="outline" loading={joiningSaving} onClick={saveJoining}>Save joining date</Button>
+        </div>
+      </div>
       <div>
         <h3 style={{ fontSize: 14, fontWeight: 700, margin: "4px 0 10px" }}>Status history</h3>
         {history.length === 0 ? <p className="wf-muted">No history.</p> : (

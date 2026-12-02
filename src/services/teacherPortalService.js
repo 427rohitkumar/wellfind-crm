@@ -34,6 +34,20 @@ export async function respondToAllocation(id, status, reason) {
   return res
 }
 
+/** Teacher confirms the tuition joining date & starts the monthly billing cycle. */
+export async function confirmAllocationJoining(id, body = {}) {
+  const res = unwrap(
+    await apiRequest(`/api/teacher-allocations/${id}/joining`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+  )
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('wf:teacher-allocations'))
+  }
+  return res
+}
+
 /** The logged-in teacher's own application: stages, documents, registration fee and payment details. */
 export async function getMyApplication() {
   const app = unwrap(await apiRequest('/api/teacher-applications/me'))

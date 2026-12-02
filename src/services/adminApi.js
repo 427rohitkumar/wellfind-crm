@@ -139,6 +139,7 @@ export const updateAllocationNotes = (id, allocationNotes) =>
   call(`/api/teacher-allocations/${id}`, json('PATCH', { allocationNotes }))
 /** Update notes and/or commercial terms: { allocationNotes?, monthlyFee?, commissionPercent? } */
 export const updateAllocation = (id, body) => call(`/api/teacher-allocations/${id}`, json('PATCH', body))
+export const updateAllocationJoining = (id, body) => call(`/api/teacher-allocations/${id}/joining`, json('PATCH', body))
 export const updateAllocationStatus = (id, status, reason) =>
   call(`/api/teacher-allocations/${id}/status`, json('PATCH', { status, ...(reason ? { reason } : {}) }))
 
@@ -258,7 +259,12 @@ export const runMailJob = (job, body = {}) => call('/api/admin/mail/jobs', json(
 /* -------------------------------- Payments -------------------------------- */
 export const getPaymentStats = () => call('/api/admin/payments/stats')
 export const listPayments = (params) => call(`/api/admin/payments${qs(params)}`)
-export const getFinanceSummary = () => call('/api/admin/payments/finance')
+export const getFinanceSummary = (month) =>
+  call(`/api/admin/payments/finance${month ? `?month=${encodeURIComponent(month)}` : ''}`)
+export const createTuitionPaymentLink = (allocationId, body = {}) =>
+  call(`/api/admin/allocations/${allocationId}/tuition-payment-link`, json('POST', body))
+export const recordManualTuitionPayment = (allocationId, body) =>
+  call(`/api/admin/allocations/${allocationId}/tuition-payment-manual`, json('POST', body))
 export const listTeacherPayouts = (params) => call(`/api/admin/payments/payouts${qs(params)}`)
 export const recordTeacherPayout = (body) => call('/api/admin/payments/payouts', json('POST', body))
 export const undoTeacherPayout = (id) => call(`/api/admin/payments/payouts/${id}`, { method: 'DELETE' })

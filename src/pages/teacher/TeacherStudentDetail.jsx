@@ -9,6 +9,7 @@ import { useLoad } from '@/pages/admin/useLoad'
 import { Stat } from '@/pages/payouts/payoutShared'
 import { LEVEL_LABEL, TEST_MODES } from '@/services/adminApi'
 import { DAY_LABEL, createFeedbackLink, createProgressReportLink, fmtTime, getStudentDetail, updateStudentAddress } from '@/services/teachingService'
+import { confirmAllocationJoining } from '@/services/teacherPortalService'
 import { RespondModal } from './RespondModal'
 import { CalendarTab, TargetsTab, TimetableTab, WorkTab } from './studentTabs'
 import { durationBetween, formatDate } from './teacherPortalUtils'
@@ -39,6 +40,9 @@ export default function TeacherStudentDetail() {
   const [reportBusy, setReportBusy] = useState(false)
   const [fbBusy, setFbBusy] = useState('')
   const [fbCopied, setFbCopied] = useState(false)
+  const [joiningDateInput, setJoiningDateInput] = useState('')
+  const [joiningSaving, setJoiningSaving] = useState(false)
+  const [joiningMsg, setJoiningMsg] = useState('')
 
   if (loading && !d) return <PageLoader label="Loading student…" />
   if (error || !d) {
@@ -163,6 +167,72 @@ export default function TeacherStudentDetail() {
                 {s.learningNotes && <div className="wf-note"><b>Learning notes</b><p>{s.learningNotes}</p></div>}
                 {d.notes && <div className="wf-note"><b>Note from Wellfind</b><p>{d.notes}</p></div>}
               </Card>
+
+              {['accepted', 'active', 'paused'].includes(d.status) && (
+                <Card>
+                  <div className="wf-cardhead">
+                    <h3><CalendarDays size={18} />Tuition Joining &amp; Monthly Cycle</h3>
+                    <Badge size="sm" variant={d.joiningConfirmedByTeacher ? 'success' : 'warning'}>
+                      {d.joiningConfirmedByTeacher ? 'Confirmed' : 'Confirmation needed'}
+                    </Badge>
+                  </div>
+                  <dl className="wf-info">
+                    <div>
+                      <dt>Joining date</dt>
+                      <dd>{d.effectiveStartDate ? formatDate(d.effectiveStartDate) : <span className="is-empty">Not set yet</span>}</dd>
+                    </div>
+                    <div>
+                      <dt>Monthly cycle</dt>
+                      <dd>{d.billingCycle ? `${d.billingCycle.billingDay}th of every month` : '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>Next cycle date</dt>
+                      <dd>{d.billingCycle?.nextDueDate ? formatDate(d.billingCycle.nextDueDate) : '—'}</dd>
+                    </div>
+                  </dl>
+                  {d.joiningNotes && <div className="wf-note"><b>Joining note</b><p>{d.joiningNotes}</p></div>}
+                  {joiningMsg && <div className="wf-muted" style={{ fontSize: 12, marginTop: 8 }}>{joiningMsg}</div>}
+                  {!d.joiningConfirmedByTeacher && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 12 }}>
+                      {!d.effectiveStartDate && (
+                        <input
+                          type="date"
+                          className="input field__input"
+                          style={{ maxWidth: 180 }}
+                          value={joiningDateInput}
+                          onChange={(e) => setJoiningDateInput(e.target.value)}
+                          aria-label="Select joining date"
+                        />
+                      )}
+                      <Button
+                        size="sm"
+                        variant="success"
+                        loading={joiningSaving}
+                        onClick={async () => {
+                          const targetDate = d.effectiveStartDate ? String(d.effectiveStartDate).slice(0, 10) : joiningDateInput
+                          if (!targetDate) {
+                            setJoiningMsg('Please select the date when classes started.')
+                            return
+                          }
+                          setJoiningSaving(true)
+                          setJoiningMsg('')
+                          try {
+                            await confirmAllocationJoining(d.id, { joiningDate: targetDate })
+                            setJoiningMsg('Joining date confirmed.')
+                            reload()
+                          } catch (err) {
+                            setJoiningMsg(err.message || 'Could not confirm joining date.')
+                          } finally {
+                            setJoiningSaving(false)
+                          }
+                        }}
+                      >
+                        <CheckCircle2 size={14} /> Confirm Joining Date
+                      </Button>
+                    </div>
+                  )}
+                </Card>
+              )}
 
               <Card>
                 <div className="wf-cardhead"><h3><CalendarDays size={18} />Weekly timetable</h3><Button size="sm" variant="outline" onClick={() => setTab('timetable')}>Edit</Button></div>

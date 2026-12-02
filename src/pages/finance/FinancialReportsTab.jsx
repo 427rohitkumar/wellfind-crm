@@ -19,6 +19,7 @@ const REPORT_CATEGORIES = [
   { id: 'outstanding_receivables', label: '9. Outstanding Receivables Report' },
   { id: 'outstanding_payables', label: '10. Outstanding Payables Report' },
   { id: 'transaction_ledger', label: '11. Transaction Ledger Report' },
+  { id: 'held_registration_deposits', label: '12. Held Registration Deposits (Refund-Protected)' },
 ]
 
 export default function FinancialReportsTab({ period, from, to, includeTest, refreshTick }) {

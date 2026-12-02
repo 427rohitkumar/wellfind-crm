@@ -3,7 +3,7 @@ import { PageLoader } from '@/components/ui/Loaders'
 import { useLoad } from '@/pages/admin/useLoad'
 import { Notice } from '@/pages/admin/adminUi'
 import { fmtDateIst, fmtInr, getFinanceOverview } from '@/services/financeService'
-import { ArrowDownRight, ArrowUpRight, Banknote, Download, Wallet } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, Banknote, Download, ShieldAlert, Wallet } from 'lucide-react'
 import { downloadCSV } from '@/utils/exportData'
 
 function KpiCard({ item }) {
@@ -40,7 +40,7 @@ export default function OverviewTab({ period, from, to, includeTest, refreshTick
   if (error) return <Notice error={error} />
   if (!data) return null
 
-  const { kpis, cashFlow, revenueSources, expenseBreakdown, monthlyTrend, businessPosition, recentTransactions } = data
+  const { kpis, cashFlow, revenueSources, expenseBreakdown, monthlyTrend, registrationEscrow, businessPosition, recentTransactions } = data
 
   const trendOptions = {
     chart: { type: 'bar', toolbar: { show: false } },
@@ -153,6 +153,73 @@ export default function OverviewTab({ period, from, to, includeTest, refreshTick
           />
         </div>
       </Card>
+
+      {/* Section 3B: Refund-Protected Registration Deposits (Unallocated Teachers) */}
+      {registrationEscrow && (
+        <Card>
+          <div className="wf-sectionhead">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <ShieldAlert size={18} style={{ color: 'var(--color-warning)' }} />
+              <div>
+                <h3>Refund-Protected Registration Deposits (Unallocated Teachers)</h3>
+                <p>Registration fees become 100% earned revenue only after a teacher receives a student allocation; unallocated deposits stay guarded for the 6-month refund guarantee.</p>
+              </div>
+            </div>
+            <Badge variant={registrationEscrow.refundEligibleCount > 0 ? 'warning' : 'info'}>
+              Held: {fmtInr(registrationEscrow.heldAmount)}
+            </Badge>
+          </div>
+          <div className="wf-fin-pos-grid">
+            <div className="wf-fin-pos-item">
+              <small>Earned Registration Revenue (Allocated)</small>
+              <b>{fmtInr(registrationEscrow.earnedAmount)} ({registrationEscrow.earnedCount} teachers)</b>
+            </div>
+            <div className="wf-fin-pos-item">
+              <small>Held Deposit (Unallocated · Excluded from Gross Revenue)</small>
+              <b>{fmtInr(registrationEscrow.heldAmount)} ({registrationEscrow.heldCount} teachers)</b>
+            </div>
+            <div className="wf-fin-pos-item">
+              <small>Refund-Eligible Liability (180+ Days)</small>
+              <b>{fmtInr(registrationEscrow.refundEligibleAmount)} ({registrationEscrow.refundEligibleCount} teachers)</b>
+            </div>
+          </div>
+          {registrationEscrow.items?.length > 0 && (
+            <div className="wf-table-wrap">
+              <table className="wf-table">
+                <thead>
+                  <tr>
+                    <th>Teacher</th>
+                    <th>Paid Date</th>
+                    <th className="num">Held Deposit</th>
+                    <th>6-Month Guarantee Deadline</th>
+                    <th className="num">Days Left</th>
+                    <th>Escrow Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {registrationEscrow.items.map((item) => (
+                    <tr key={item.paymentId}>
+                      <td>
+                        <div className="wf-cell-title">{item.teacherName}</div>
+                        {item.email && <div className="wf-cell-sub">{item.email}</div>}
+                      </td>
+                      <td>{fmtDateIst(item.paidAt)}</td>
+                      <td className="num"><b>{fmtInr(item.amount)}</b></td>
+                      <td>{fmtDateIst(item.guaranteeDeadline)}</td>
+                      <td className="num">{item.daysRemaining}d</td>
+                      <td>
+                        <Badge variant={item.status === 'Refund Eligible' ? 'warning' : 'info'} size="sm">
+                          {item.status}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
 
       {/* Section 4: Revenue Source & Expense Breakdown */}
       <div className="wf-fin-grid-2">

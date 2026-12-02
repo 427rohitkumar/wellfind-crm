@@ -14,7 +14,7 @@ export default function Login() {
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [remember, setRemember] = useState(false)
+  const [remember, setRemember] = useState(true)
   const [showPassword, setShowPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
@@ -30,7 +30,7 @@ export default function Login() {
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!email.trim() || !password) {
-      setErrorMessage('Please enter both email and password.')
+      setErrorMessage('Please enter both email/phone number and password.')
       return
     }
 
@@ -38,7 +38,7 @@ export default function Login() {
     setErrorMessage('')
 
     try {
-      const res = await login(email.trim(), password)
+      const res = await login(email.trim(), password, remember)
       const authUser = res?.user
 
       if (!authUser?.role) {
@@ -59,7 +59,7 @@ export default function Login() {
       }
     } catch (err) {
       if (err.status === 401 || err.isUnauthorized) {
-        setErrorMessage('Invalid email or password. Please verify your credentials.')
+        setErrorMessage('Invalid email/phone or password. Please verify your credentials.')
       } else if (err.status === 403 || err.isForbidden) {
         setErrorMessage('Your account is not active or has been suspended. Please contact support.')
       } else if (err.status === 429) {
@@ -158,18 +158,18 @@ export default function Login() {
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-5">
             <Field>
-              <Label htmlFor="loginEmail" className="font-medium text-sm">Email</Label>
+              <Label htmlFor="loginEmail" className="font-medium text-sm">Email or Phone Number</Label>
               <InputGroup size="lg" className="w-full">
                 <InputGroupText>
                   <Mail className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
                 </InputGroupText>
                 <Input
-                  type="email"
+                  type="text"
                   id="loginEmail"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  autoComplete="email"
+                  placeholder="you@example.com or 9876543210"
+                  autoComplete="username"
                   required
                   className="flex-1 w-full min-w-0"
                 />

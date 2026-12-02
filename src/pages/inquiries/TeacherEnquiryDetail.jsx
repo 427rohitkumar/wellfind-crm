@@ -417,6 +417,14 @@ export default function TeacherEnquiryDetail() {
               <User size={16} className="mr-1" /> View Teacher Profile
             </Button>
           )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => { loadData(); loadAuditHistory() }}
+            disabled={loading}
+          >
+            <RefreshCw size={15} className={`mr-1 ${loading ? 'animate-spin' : ''}`} /> Refresh
+          </Button>
           <Button variant="outline" size="sm" onClick={() => navigate('/admin/inquiries')}>
             <ChevronLeft size={16} className="mr-1" /> Back to List
           </Button>

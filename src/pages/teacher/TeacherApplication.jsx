@@ -1,7 +1,7 @@
 import { Alert } from '@/components/ui/Alert'
 import { PageLoader, Spinner } from '@/components/ui/Loaders'
 import { useEffect, useRef, useState } from 'react'
-import { AlertCircle, Check, CheckCircle2, Clock, Copy, ExternalLink, FileText, IndianRupee, Lock, ShieldCheck, Upload } from 'lucide-react'
+import { AlertCircle, Check, CheckCircle2, Clock, Copy, ExternalLink, FileText, IndianRupee, Lock, RefreshCw, ShieldCheck, Upload } from 'lucide-react'
 import { Button, Card } from '@/components/ui'
 import { Notice } from '@/pages/admin/adminUi'
 import { DocumentPreviewModal } from '@/components/uploads/DocumentPreview'
@@ -47,6 +47,11 @@ export default function TeacherApplication() {
         <div className="page__headline">
           <h1 className="page__title">Application Status</h1>
           <p className="page__description">Follow your application, upload your documents and complete the registration payment.</p>
+        </div>
+        <div className="page__actions">
+          <Button variant="outline" size="sm" onClick={reload} disabled={loading}>
+            <RefreshCw size={15} className={`mr-1 ${loading ? 'animate-spin' : ''}`} /> Refresh
+          </Button>
         </div>
       </header>
 

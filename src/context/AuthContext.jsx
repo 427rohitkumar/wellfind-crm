@@ -77,10 +77,10 @@ export function AuthProvider({ children }) {
     }
   }, [user, token]);
 
-  const login = useCallback(async (email, password) => {
+  const login = useCallback(async (email, password, remember = false) => {
     setIsLoading(true);
     try {
-      const res = await loginAdmin(email, password);
+      const res = await loginAdmin(email, password, remember);
       if (res?.token && res?.user) {
         setToken(res.token);
         const roles = Array.isArray(res.user.roles) && res.user.roles.length > 0 ? res.user.roles : [res.user.role];

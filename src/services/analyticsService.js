@@ -54,7 +54,24 @@ export function normalizeAnalytics(data) {
     channels,
     landingPages: d.landingPages || [],
     devices,
-    geography: d.geography?.length ? d.geography : [{ label: 'No data', value: 0 }],
+    geography: d.geography?.length
+      ? d.geography.map((g) => ({
+        label: g.label || 'Unknown',
+        value: Number(g.value || 0),
+        countryCode: g.countryCode || '',
+        sessions: Number(g.sessions || 0),
+      }))
+      : [{ label: 'No data', value: 0, countryCode: '', sessions: 0 }],
+    cities: Array.isArray(d.cities)
+      ? d.cities.map((c) => ({
+        city: c.city || '(not set)',
+        region: c.region || '',
+        country: c.country || '',
+        countryCode: c.countryCode || '',
+        users: Number(c.users || 0),
+        sessions: Number(c.sessions || 0),
+      }))
+      : [],
     topEvents,
     summary: { engagedSessions: 0, keyEvents: 0, returningUsers: 0, ...(d.summary || {}) },
   }
