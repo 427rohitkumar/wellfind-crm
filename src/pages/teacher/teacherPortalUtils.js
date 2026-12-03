@@ -44,3 +44,40 @@ export function endedAt(allocation) {
   const last = h[h.length - 1]
   return last?.changedAt || allocation.updatedAt || null
 }
+
+/**
+ * Computes a student's current anniversary-date monthly billing cycle
+ * (e.g. 10 Dec -> 10 Jan, 15 Dec -> 15 Jan) and payout release date.
+ */
+export function getStudentBillingCycle(allocation) {
+  const raw = allocation?.effectiveStartDate || allocation?.allocatedAt || allocation?.createdAt
+  if (!raw) return null
+  const start = new Date(raw)
+  if (Number.isNaN(start.getTime())) return null
+
+  const anchorDay = start.getDate()
+  const now = new Date()
+
+  const buildDate = (year, monthIndex, day) => {
+    const lastDay = new Date(year, monthIndex + 1, 0).getDate()
+    return new Date(year, monthIndex, Math.min(day, lastDay))
+  }
+
+  let cycleStart = buildDate(start.getFullYear(), start.getMonth(), anchorDay)
+  let cycleEnd = buildDate(start.getFullYear(), start.getMonth() + 1, anchorDay)
+
+  // Advance to the current active cycle if past cycles already finished
+  while (cycleEnd <= now) {
+    cycleStart = cycleEnd
+    cycleEnd = buildDate(cycleStart.getFullYear(), cycleStart.getMonth() + 1, anchorDay)
+  }
+
+  const daysRemaining = Math.max(0, Math.ceil((cycleEnd.getTime() - now.getTime()) / 86400000))
+  return {
+    cycleStart,
+    cycleEnd,
+    payoutReleaseDate: cycleEnd,
+    daysRemaining,
+    isCycleComplete: now >= cycleEnd,
+  }
+}

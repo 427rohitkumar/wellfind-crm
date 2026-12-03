@@ -21,6 +21,12 @@ export function usePermissions() {
         return false
       }
 
+      // When acting as assessment_manager, strictly allow question_papers & dashboard only
+      if (currentRole === 'assessment_manager') {
+        if (module === 'question_papers' || module === 'dashboard') return true
+        return false
+      }
+
       const have = user.permissions?.[module]
       if (!have) return false
       return level === 'read' ? true : have === 'write'

@@ -68,6 +68,15 @@ export default function TeacherFees() {
   const fee = profile.data?.registrationFee
   const rows = useMemo(() => payouts.data?.rows || [], [payouts.data])
   const totals = payouts.data?.totals
+  const testEarnings = payouts.data?.testEarnings || {
+    pendingAmount: 0,
+    paidAmount: 0,
+    onlinePendingAmount: 0,
+    physicalPendingAmount: 0,
+    pendingCount: 0,
+    paidCount: 0,
+    items: [],
+  }
 
   const tuitionYears = useMemo(
     () => [...new Set([String(new Date().getFullYear()), ...rows.map((r) => r.month.slice(0, 4))])].sort().reverse(),
@@ -204,6 +213,15 @@ export default function TeacherFees() {
         <button
           type="button"
           role="tab"
+          aria-selected={tab === 'tests'}
+          className={tab === 'tests' ? 'is-on' : ''}
+          onClick={() => setTab('tests')}
+        >
+          Test Earnings ({testEarnings.pendingCount})
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={tab === 'registration'}
           className={tab === 'registration' ? 'is-on' : ''}
           onClick={() => setTab('registration')}
@@ -212,11 +230,22 @@ export default function TeacherFees() {
         </button>
       </div>
 
-      {tab === 'tuition' ? (
+      {tab === 'tuition' && (
         <>
+          <div style={{ marginBottom: 14, padding: '12px 16px', borderRadius: 10, background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e3a8a', fontSize: 13 }}>
+            <b>Fixed Cycle-Wise Payout Policy:</b> Payouts are calculated per student from their joining date to the same date next month (e.g., 10th → 10th or 15th → 15th, not 30th-to-30th). Each student&apos;s payout is released only after that student&apos;s 1-month cycle completes — no advance payouts.
+          </div>
+
           <div className="wf-stat-grid">
             <Stat icon={CheckCircle2} label="Total received" value={totals ? money(totals.received) : '…'} note={totals ? `${totals.paidCount} payment${totals.paidCount === 1 ? '' : 's'}` : ''} tone="success" />
             <Stat icon={Clock} label="Yet to receive" value={totals ? money(totals.pending) : '…'} note={totals ? `${totals.pendingCount} month${totals.pendingCount === 1 ? '' : 's'} pending` : ''} tone="warning" />
+            <Stat
+              icon={IndianRupee}
+              label="Test earnings (pending)"
+              value={payouts.loading ? '…' : `₹${testEarnings.pendingAmount}`}
+              note={testEarnings.pendingCount > 0 ? `Offline ₹${testEarnings.physicalPendingAmount} · Online ₹${testEarnings.onlinePendingAmount} (paid with tuition)` : 'Resets to ₹0 when paid out'}
+              tone="info"
+            />
             <Stat icon={Wallet} label="Students paid for" value={payouts.loading ? '…' : new Set(rows.map((r) => r.studentName)).size} note="Across all months" tone="info" />
           </div>
 
@@ -253,17 +282,28 @@ export default function TeacherFees() {
             </div>
             <div className="wf-table-wrap">
               <table className="wf-table">
-                <thead><tr><th>Month</th><th>Student</th><th>Subject</th><th className="num">Amount</th><th>Status</th><th>Paid on</th><th>Reference</th></tr></thead>
+                <thead><tr><th>Month</th><th>Student</th><th>Subject</th><th>Student Cycle</th><th>Payout Release</th><th className="num">Amount</th><th>Status</th><th>Paid on</th><th>Reference</th></tr></thead>
                 <tbody>
-                  {payouts.loading && <tr><td colSpan={7} style={{ padding: 0 }}><TableLoader columns={7} /></td></tr>}
+                  {payouts.loading && <tr><td colSpan={9} style={{ padding: 0 }}><TableLoader columns={9} /></td></tr>}
                   {!payouts.loading && !payouts.error && shownTuition.length === 0 && (
-                    <tr><td colSpan={7} className="wf-state">{rows.length === 0 ? 'No tuition payments yet. A row appears for every month you teach a student.' : 'Nothing matches these filters.'}</td></tr>
+                    <tr><td colSpan={9} className="wf-state">{rows.length === 0 ? 'No tuition payments yet. A row appears for every month you teach a student.' : 'Nothing matches these filters.'}</td></tr>
                   )}
                   {!payouts.loading && pagedTuition.map((r) => (
                     <tr key={`${r.allocationId}-${r.month}`}>
                       <td className="wf-cell-title">{monthLabel(r.month)}</td>
                       <td>{r.studentName}<div className="wf-cell-sub">{r.studentClass}</div></td>
                       <td>{r.subject}</td>
+                      <td style={{ whiteSpace: 'nowrap', fontSize: 12 }}>
+                        {r.cycleStart && r.cycleEnd ? `${formatDate(r.cycleStart)} – ${formatDate(r.cycleEnd)}` : '—'}
+                      </td>
+                      <td style={{ whiteSpace: 'nowrap', fontSize: 12 }}>
+                        {r.payoutReleaseDate ? (
+                          <div>
+                            <b>{formatDate(r.payoutReleaseDate)}</b>
+                            <div className="wf-cell-sub">{r.cycleCompleted ? 'Cycle complete' : 'On completion'}</div>
+                          </div>
+                        ) : '—'}
+                      </td>
                       <td className="num"><b>{money(r.status === 'paid' ? r.amount : r.due)}</b></td>
                       <td>{r.status === 'paid' ? <Badge size="sm" variant="success">Paid</Badge> : <Badge size="sm" variant="warning">Pending</Badge>}</td>
                       <td style={{ whiteSpace: 'nowrap' }}>{r.paidAt ? formatDate(r.paidAt) : '—'}</td>
@@ -276,7 +316,9 @@ export default function TeacherFees() {
             <Pager data={tuitionPagerData} page={safeTuitionPage} onPage={setTuitionPage} />
           </Card>
         </>
-      ) : (
+      )}
+
+      {tab === 'registration' && (
         <>
           {appState.data ? (
             <div className="wf-portal-grid" style={{ marginBottom: 18 }}>
@@ -321,6 +363,85 @@ export default function TeacherFees() {
                       <td style={{ whiteSpace: 'nowrap' }}>{r.paidOn ? formatDate(r.paidOn) : '—'}</td>
                       <td>{r.method}</td>
                       <td>{r.reference}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </>
+      )}
+
+      {tab === 'tests' && (
+        <>
+          <div className="wf-stat-grid">
+            <Stat
+              icon={Clock}
+              label="Pending test earnings"
+              value={payouts.loading ? '…' : `₹${testEarnings.pendingAmount}`}
+              note={testEarnings.pendingCount > 0 ? `Offline ₹${testEarnings.physicalPendingAmount} · Online ₹${testEarnings.onlinePendingAmount}` : 'No pending test earnings (₹0)'}
+              tone="warning"
+            />
+            <Stat
+              icon={CheckCircle2}
+              label="Total test payouts received"
+              value={payouts.loading ? '…' : `₹${testEarnings.paidAmount}`}
+              note={`${testEarnings.paidCount} test${testEarnings.paidCount === 1 ? '' : 's'} settled`}
+              tone="success"
+            />
+          </div>
+
+          <Card>
+            <div className="wf-sectionhead">
+              <div>
+                <h3>Assessment test earnings</h3>
+                <p>Credited only after you complete the test and submit the report (80% Offline · 20% Online). Resets to ₹0 when paid out with your monthly tuition fee.</p>
+              </div>
+            </div>
+            <div className="wf-table-wrap">
+              <table className="wf-table">
+                <thead>
+                  <tr>
+                    <th>Student</th>
+                    <th>Mode</th>
+                    <th className="num">Test Fee</th>
+                    <th className="num">Your Share</th>
+                    <th className="num">Earning</th>
+                    <th>Status</th>
+                    <th>Completed</th>
+                    <th>Paid On / Ref</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {payouts.loading && <tr><td colSpan={8} style={{ padding: 0 }}><TableLoader columns={8} /></td></tr>}
+                  {!payouts.loading && testEarnings.items.length === 0 && (
+                    <tr><td colSpan={8} className="wf-state">No completed assessment tests yet. Complete a test to earn your share.</td></tr>
+                  )}
+                  {!payouts.loading && testEarnings.items.map((item) => (
+                    <tr key={item.id}>
+                      <td>
+                        <div className="wf-cell-title">{item.studentName || `Test #${item.id}`}</div>
+                        <div className="wf-cell-sub">{item.studentClass || ''}</div>
+                      </td>
+                      <td>
+                        <Badge size="sm" variant={item.mode === 'physical' ? 'neutral' : 'info'}>
+                          {item.mode === 'physical' ? 'Offline' : 'Online'}
+                        </Badge>
+                      </td>
+                      <td className="num">₹{item.fee}</td>
+                      <td className="num">{item.sharePercent}%</td>
+                      <td className="num"><b>₹{item.earning}</b></td>
+                      <td>
+                        <Badge size="sm" variant={item.payoutStatus === 'paid' ? 'success' : 'warning'}>
+                          {item.payoutStatus === 'paid' ? 'Paid' : 'Pending Payout'}
+                        </Badge>
+                      </td>
+                      <td style={{ whiteSpace: 'nowrap' }}>{item.completedAt ? formatDate(item.completedAt) : '—'}</td>
+                      <td>
+                        {item.payoutStatus === 'paid'
+                          ? `${item.paidAt ? formatDate(item.paidAt) : 'Paid'}${item.reference ? ` · ${item.reference}` : ''}`
+                          : '—'}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

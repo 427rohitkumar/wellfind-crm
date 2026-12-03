@@ -30,6 +30,16 @@ export const saveMyTestResult = async (testId, body) => {
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('wf:teacher-tests'))
   return res
 }
+export const generateOnlineTestLink = async (testId) => {
+  const res = unwrap(await apiRequest(`/api/teachers/me/tests/${testId}/online-link`, json('POST')))
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('wf:teacher-tests'))
+  return res
+}
+export const evaluateOnlineTest = async (testId, body) => {
+  const res = unwrap(await apiRequest(`/api/teachers/me/tests/${testId}/evaluate`, json('POST', body)))
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('wf:teacher-tests'))
+  return res
+}
 
 export const TEST_PERIODS = [['weekly', 'Weekly'], ['monthly', 'Monthly'], ['other', 'Other']]
 

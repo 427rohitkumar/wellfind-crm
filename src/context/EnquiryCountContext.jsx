@@ -67,6 +67,7 @@ export function EnquiryCountProvider({ children }) {
           setTeacherUnreadCount((prev) => (prev !== null ? Math.max(0, prev - 1) : 0));
         }
       }
+      window.dispatchEvent(new CustomEvent('wf:enquiry-read', { detail: { type, id } }));
       return res;
     } catch (err) {
       console.error(`Failed to mark ${type} enquiry #${id} as read:`, err);

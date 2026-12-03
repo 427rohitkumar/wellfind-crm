@@ -1,4 +1,5 @@
 import { Alert } from '@/components/ui/Alert'
+import TestRecordToggle from '@/components/ui/TestRecordToggle'
 import { PageLoader, Spinner } from '@/components/ui/Loaders'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
@@ -6,7 +7,7 @@ import {
   Card, CardHeader, CardBody,
   Button, Badge
 } from '@/components/ui'
-import { ArrowLeft, ChevronLeft, User, Phone, Mail, MapPin, Clock, GraduationCap, Briefcase, Shield, AlertCircle, FileText, History, Save, Download, ArrowRight, Check, X, IndianRupee, Eye, EyeOff, RefreshCw, Copy, KeyRound } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, User, Phone, Mail, MapPin, Clock, GraduationCap, Briefcase, Shield, AlertCircle, FileText, History, Save, Download, ArrowRight, Check, X, IndianRupee, Eye, EyeOff, RefreshCw, Copy, KeyRound, BookOpen, Pencil } from 'lucide-react'
 import {
   getTeacherEnquiryById,
   updateTeacherEnquiry,
@@ -19,8 +20,129 @@ import { getAuthUser } from '@/services/apiClient'
 import { createTeacherAccount, generatePassword } from '@/services/adminApi'
 import { useEnquiryCounts } from '@/context/EnquiryCountContext'
 import TeacherEvaluationPanel from '@/pages/admin/TeacherEvaluationPanel'
+import TestModeFeeModal from '@/pages/teachers/TestModeFeeModal'
 import { DocumentPreviewModal } from '@/components/uploads/DocumentPreview'
 import { resolveDocRef } from '@/components/uploads/docRef'
+
+const TEACHER_NOTE_KEY_ORDER = [
+  'new',
+  'under_review',
+  'shortlisted',
+  'evaluation_completed',
+  'approved',
+  'rejected',
+]
+
+const TEACHER_NOTE_KEY_LABELS = {
+  new: 'New',
+  under_review: 'Under Review',
+  shortlisted: 'Shortlisted',
+  evaluation_completed: 'Evaluation Completed',
+  approved: 'Approved',
+  rejected: 'Rejected',
+}
+
+const TEACHER_QUICK_NOTE_PRESETS_BY_STATUS = {
+  new: [
+    'Initial call done — profile looks good',
+    'Busy right now — call later',
+    'Did not pick up',
+    'Not reachable / Switched off',
+    'Asked to share degree details',
+  ],
+  under_review: [
+    'Qualification & subject match verified',
+    'Spoken on call — ready for shortlist',
+    'Requested Aadhaar & degree upload',
+    'Checking locality availability',
+    'Needs more teaching experience',
+  ],
+  shortlisted: [
+    'Login credentials shared with teacher',
+    'Asked to upload KYC documents',
+    'Demo / interview scheduled',
+    'Registration fee link discussed',
+    'Waiting for document upload',
+  ],
+  evaluation_completed: [
+    'Evaluation score & demo passed',
+    'KYC documents verified',
+    'Registration fee confirmed',
+    'Ready for final approval',
+  ],
+  approved: [
+    'Teacher approved & profile active',
+    'Ready for student allocation',
+    'Payout details verified',
+  ],
+  rejected: [
+    'Qualifications / subject mismatch',
+    'Failed demo / evaluation',
+    'Not reachable after multiple attempts',
+    'Duplicate / Test application',
+  ],
+}
+
+function getTeacherQuickPresets(status) {
+  return TEACHER_QUICK_NOTE_PRESETS_BY_STATUS[status] || TEACHER_QUICK_NOTE_PRESETS_BY_STATUS.under_review
+}
+
+function parseTeacherStatusNotes(raw, fallbackStatus = 'new') {
+  const text = typeof raw === 'string' ? raw.trim() : ''
+  if (!text) return {}
+
+  const labelToKey = Object.fromEntries(
+    Object.entries(TEACHER_NOTE_KEY_LABELS).map(([k, label]) => [label.toLowerCase(), k]),
+  )
+  const lines = text.split(/\r?\n/)
+  const map = {}
+  let currentKey = null
+  let hasHeaders = false
+
+  for (const line of lines) {
+    const match = line.match(/^\s*\[([^\]]+)\]\s*$/)
+    if (match) {
+      const token = match[1].trim().toLowerCase()
+      const matchedKey = labelToKey[token] || (TEACHER_NOTE_KEY_LABELS[token] ? token : null)
+      if (matchedKey) {
+        hasHeaders = true
+        currentKey = matchedKey
+        if (!map[currentKey]) map[currentKey] = []
+        continue
+      }
+    }
+    if (currentKey) {
+      map[currentKey].push(line)
+    }
+  }
+
+  if (!hasHeaders) {
+    return { [TEACHER_NOTE_KEY_LABELS[fallbackStatus] ? fallbackStatus : 'new']: text }
+  }
+
+  const out = {}
+  for (const [k, arr] of Object.entries(map)) {
+    const joined = arr.join('\n').trim()
+    if (joined) out[k] = joined
+  }
+  return out
+}
+
+function serializeTeacherStatusNotes(map) {
+  const blocks = []
+  const seen = new Set()
+  for (const key of TEACHER_NOTE_KEY_ORDER) {
+    seen.add(key)
+    const val = (map[key] || '').trim()
+    if (val) blocks.push(`[${TEACHER_NOTE_KEY_LABELS[key]}]\n${val}`)
+  }
+  for (const [key, rawVal] of Object.entries(map)) {
+    if (seen.has(key)) continue
+    const val = (rawVal || '').trim()
+    if (val) blocks.push(`[${TEACHER_NOTE_KEY_LABELS[key] || key}]\n${val}`)
+  }
+  return blocks.join('\n\n')
+}
 
 export default function TeacherEnquiryDetail() {
   const { id } = useParams()
@@ -35,7 +157,11 @@ export default function TeacherEnquiryDetail() {
 
   // Management controls
   const [selectedStatus, setSelectedStatus] = useState('new')
+  const [statusNotesMap, setStatusNotesMap] = useState({})
   const [adminNotes, setAdminNotes] = useState('')
+  const [editingHistoryKey, setEditingHistoryKey] = useState(null)
+  const [editingHistoryText, setEditingHistoryText] = useState('')
+  const [savingHistoryNote, setSavingHistoryNote] = useState(false)
   const [rejectionReason, setRejectionReason] = useState('')
   const [reviewedBy, setReviewedBy] = useState('')
 
@@ -65,9 +191,12 @@ export default function TeacherEnquiryDetail() {
     try {
       const res = await getTeacherEnquiryById(id)
       const doc = res?.doc || res
+      const st = doc.applicationStatus || 'new'
+      const parsed = parseTeacherStatusNotes(doc.adminNotes || '', st)
       setData(doc)
-      setSelectedStatus(doc.applicationStatus || 'new')
-      setAdminNotes(doc.adminNotes || '')
+      setSelectedStatus(st)
+      setStatusNotesMap(parsed)
+      setAdminNotes(parsed[st] || '')
 
       const currentUser = getAuthUser()
       setReviewedBy(
@@ -121,9 +250,12 @@ export default function TeacherEnquiryDetail() {
           }
         }
         if (ignore) return
+        const st = doc.applicationStatus || 'new'
+        const parsed = parseTeacherStatusNotes(doc.adminNotes || '', st)
         setData(doc)
-        setSelectedStatus(doc.applicationStatus || 'new')
-        setAdminNotes(doc.adminNotes || '')
+        setSelectedStatus(st)
+        setStatusNotesMap(parsed)
+        setAdminNotes(parsed[st] || '')
 
         const currentUser = getAuthUser()
         setReviewedBy(
@@ -211,18 +343,22 @@ export default function TeacherEnquiryDetail() {
         const created = await createTeacherAccount(id, { email: loginEmail, password: accountPassword })
         setCreatedCreds({ email: created?.user?.email || loginEmail, password: created?.password || accountPassword, mailSent: Boolean(created?.email?.sent), mailError: created?.email?.error || '' })
       }
+      const currentNote = adminNotes.trim()
+      const finalStatusNote = rejectionReason.trim()
+        ? (currentNote ? `${currentNote}\n[Rejection Note]: ${rejectionReason.trim()}` : `[Rejection Note]: ${rejectionReason.trim()}`)
+        : currentNote
+      const nextNotesMap = {
+        ...statusNotesMap,
+        [selectedStatus]: finalStatusNote,
+      }
       const payload = {
         applicationStatus: selectedStatus,
-        adminNotes: adminNotes.trim(),
+        adminNotes: serializeTeacherStatusNotes(nextNotesMap),
         reviewedAt: new Date().toISOString(),
       }
 
       if (rejectionReason.trim()) {
         payload.changeReason = rejectionReason.trim()
-        const reasonNote = `[Rejection Note]: ${rejectionReason.trim()}`
-        payload.adminNotes = payload.adminNotes
-          ? `${payload.adminNotes}\n${reasonNote}`
-          : reasonNote
       }
 
       if (reviewedBy.trim()) {
@@ -232,7 +368,11 @@ export default function TeacherEnquiryDetail() {
 
       const res = await updateTeacherEnquiry(id, payload)
       const updated = res?.doc || res
+      const updatedStatus = updated.applicationStatus || selectedStatus
+      const updatedMap = parseTeacherStatusNotes(updated.adminNotes ?? payload.adminNotes, updatedStatus)
       setData(updated)
+      setStatusNotesMap(updatedMap)
+      setAdminNotes(updatedMap[updatedStatus] || '')
       if (selectedStatus === 'approved') {
         setSaveSuccess('Teacher application approved! Corresponding teacher profile has been created in the Teachers module.')
       } else {
@@ -247,6 +387,37 @@ export default function TeacherEnquiryDetail() {
       setSaveError(err.message || 'Failed to update teacher application.')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleSaveHistoryNote = async (targetKey) => {
+    const trimmed = editingHistoryText.trim()
+    if (!trimmed) {
+      setSaveError('Note cannot be empty — previous notes can only be edited, not deleted.')
+      return
+    }
+    setSavingHistoryNote(true)
+    setSaveError('')
+    setSaveSuccess('')
+    try {
+      const nextMap = {
+        ...statusNotesMap,
+        ...(adminNotes.trim() ? { [selectedStatus]: adminNotes.trim() } : {}),
+        [targetKey]: trimmed,
+      }
+      const res = await updateTeacherEnquiry(id, { adminNotes: serializeTeacherStatusNotes(nextMap) })
+      const updated = res?.doc || res
+      const st = updated.applicationStatus || selectedStatus
+      const parsed = parseTeacherStatusNotes(updated.adminNotes ?? serializeTeacherStatusNotes(nextMap), st)
+      setData(updated)
+      setStatusNotesMap(parsed)
+      setEditingHistoryKey(null)
+      setEditingHistoryText('')
+      setSaveSuccess(`Updated ${TEACHER_NOTE_KEY_LABELS[targetKey] || targetKey} note.`)
+    } catch (err) {
+      setSaveError(err.message || 'Failed to update note.')
+    } finally {
+      setSavingHistoryNote(false)
     }
   }
 
@@ -401,12 +572,10 @@ export default function TeacherEnquiryDetail() {
         </div>
 
         <div className="page__action flex items-center gap-2">
-          <Button
-            variant={data.isTestRecord ? 'warning' : 'outline'}
-            size="sm"
-            onClick={async () => {
+          <TestRecordToggle
+            isTest={Boolean(data.isTestRecord)}
+            onToggle={async (next) => {
               try {
-                const next = !data.isTestRecord
                 const res = await updateTeacherEnquiry(data.id, { isTestRecord: next })
                 setData(res?.doc || res || { ...data, isTestRecord: next })
                 setSaveSuccess(next ? 'Tagged as Test Record (excluded from finance analytics).' : 'Removed Test Record tag.')
@@ -414,9 +583,7 @@ export default function TeacherEnquiryDetail() {
                 setSaveError(err.message || 'Could not update test tag.')
               }
             }}
-          >
-            {data.isTestRecord ? 'Test Record ✓' : 'Mark as Test Record'}
-          </Button>
+          />
           {data.applicationStatus === 'approved' && (
             <Button
               variant="primary"
@@ -574,6 +741,111 @@ export default function TeacherEnquiryDetail() {
               </ol>
             )}
           </Card>
+
+          {/* Card: Notes History (per-status notes) */}
+          {(() => {
+            const otherEntries = TEACHER_NOTE_KEY_ORDER
+              .filter((k) => k !== selectedStatus && (statusNotesMap[k] || '').trim())
+              .map((k) => ({ key: k, label: TEACHER_NOTE_KEY_LABELS[k] || k, text: statusNotesMap[k] }))
+            return (
+              <Card variant="hover">
+                <div className="wf-cardhead">
+                  <h3><BookOpen size={18} />Notes History</h3>
+                </div>
+                {otherEntries.length === 0 ? (
+                  <div className="wf-empty">No previous status notes recorded yet.</div>
+                ) : (
+                  <div style={{ padding: '14px 20px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {otherEntries.map((entry) => {
+                      const isEditing = editingHistoryKey === entry.key
+                      return (
+                        <div
+                          key={entry.key}
+                          style={{
+                            padding: '12px 14px',
+                            borderRadius: 10,
+                            background: '#f8fafc',
+                            border: '1px solid #e2e8f0',
+                            fontSize: 13,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 6,
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                            <span style={{ fontWeight: 700, color: '#0f172a' }}>{entry.label}</span>
+                            {!isEditing && (
+                              <button
+                                type="button"
+                                disabled={saving || savingHistoryNote}
+                                onClick={() => {
+                                  setEditingHistoryKey(entry.key)
+                                  setEditingHistoryText(entry.text)
+                                }}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 4,
+                                  fontSize: 12,
+                                  fontWeight: 600,
+                                  color: 'var(--color-primary, #1f6feb)',
+                                  background: 'transparent',
+                                  border: 0,
+                                  padding: '2px 4px',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                <Pencil size={12} />
+                                Edit
+                              </button>
+                            )}
+                          </div>
+                          {isEditing ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                              <textarea
+                                rows={2}
+                                value={editingHistoryText}
+                                onChange={(e) => setEditingHistoryText(e.target.value)}
+                                disabled={savingHistoryNote}
+                                className="field__control-textarea text-xs"
+                              />
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="primary"
+                                  disabled={savingHistoryNote || !editingHistoryText.trim()}
+                                  onClick={() => handleSaveHistoryNote(entry.key)}
+                                >
+                                  {savingHistoryNote ? 'Updating...' : 'Update'}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={savingHistoryNote}
+                                  onClick={() => {
+                                    setEditingHistoryKey(null)
+                                    setEditingHistoryText('')
+                                  }}
+                                >
+                                  Cancel
+                                </Button>
+                              </div>
+                            </div>
+                          ) : (
+                            <p style={{ margin: 0, color: '#475569', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>
+                              {entry.text}
+                            </p>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </Card>
+            )
+          })()}
         </div>
 
         {/* Right Column: Status Management & Administration */}
@@ -611,21 +883,94 @@ export default function TeacherEnquiryDetail() {
                 </label>
                 <select
                   value={selectedStatus}
-                  onChange={(e) => setSelectedStatus(e.target.value)}
+                  onChange={(e) => {
+                    const value = e.target.value
+                    const updatedMap = { ...statusNotesMap, [selectedStatus]: adminNotes }
+                    setStatusNotesMap(updatedMap)
+                    setAdminNotes(updatedMap[value] || '')
+                    setSelectedStatus(value)
+                  }}
                   disabled={saving}
                   className="field__control-select w-full"
                 >
                   {getTeacherStatusOptions(data.applicationStatus || 'new')
                     .filter((st) => st.value !== 'approved' || feeResolved || data.applicationStatus === 'approved')
-                    .map((st) => (
-                    <option key={st.value} value={st.value}>
-                      {st.label}
-                    </option>
-                  ))}
+                    .map((st) => {
+                      const isCurrent = st.value === (data.applicationStatus || 'new')
+                      return (
+                        <option key={st.value} value={st.value} disabled={isCurrent} hidden={isCurrent}>
+                          {isCurrent ? `${st.label} (Current Status)` : st.label}
+                        </option>
+                      )
+                    })}
                 </select>
                 <span className="text-[11px] text-muted-foreground block mt-1">
                   Teacher availability (free / allocated) is tracked separately after approval.
                 </span>
+              </div>
+
+              {/* Internal Admin Review Notes (moved directly below status dropdown) */}
+              <div className="field">
+                <label className="field__label text-xs font-semibold block mb-1">
+                  Reviewer Notes ({TEACHER_NOTE_KEY_LABELS[selectedStatus] || teacherStatusLabel(selectedStatus)})
+                </label>
+                <style>{`.wf-noscroll::-webkit-scrollbar{display:none;}`}</style>
+                <div
+                  className="wf-noscroll"
+                  onWheel={(e) => {
+                    if (e.deltaY !== 0) {
+                      e.currentTarget.scrollLeft += e.deltaY
+                    }
+                  }}
+                  style={{
+                    display: 'flex',
+                    gap: 6,
+                    overflowX: 'auto',
+                    paddingBottom: 6,
+                    marginBottom: 4,
+                    scrollbarWidth: 'none',
+                    msOverflowStyle: 'none',
+                  }}
+                  aria-label="Quick reviewer notes"
+                >
+                  {getTeacherQuickPresets(selectedStatus).map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      disabled={saving}
+                      onClick={() =>
+                        setAdminNotes((prev) => {
+                          const p = prev.trim()
+                          if (!p) return preset
+                          if (p.includes(preset)) return prev
+                          return `${p}\n${preset}`
+                        })
+                      }
+                      style={{
+                        flexShrink: 0,
+                        whiteSpace: 'nowrap',
+                        padding: '4px 10px',
+                        borderRadius: 999,
+                        border: '1px solid #cbd5e1',
+                        background: '#f8fafc',
+                        color: '#1e293b',
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      + {preset}
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  rows={4}
+                  value={adminNotes}
+                  onChange={(e) => setAdminNotes(e.target.value)}
+                  disabled={saving}
+                  placeholder={`Add notes for ${TEACHER_NOTE_KEY_LABELS[selectedStatus] || 'this status'}...`}
+                  className="field__control-textarea text-xs"
+                />
               </div>
 
               {selectedStatus === 'shortlisted' && data.applicationStatus !== 'shortlisted' && !data.teacherUser && (
@@ -674,21 +1019,6 @@ export default function TeacherEnquiryDetail() {
                   </div>
                 </div>
               )}
-
-              {/* Internal Admin Review Notes */}
-              <div className="field">
-                <label className="field__label text-xs font-semibold block mb-1">
-                  Reviewer Notes
-                </label>
-                <textarea
-                  rows={4}
-                  value={adminNotes}
-                  onChange={(e) => setAdminNotes(e.target.value)}
-                  disabled={saving}
-                  placeholder="Record verification notes, interview impressions, or qualifications check..."
-                  className="field__control-textarea text-xs"
-                />
-              </div>
 
               {/* Reviewer Account Informational Row without rectangular border */}
               <div className="field">
@@ -818,6 +1148,7 @@ function RegistrationFeeCard({ enquiry, locked, onSaved, onError }) {
   const [ref, setRef] = useState(fee.transactionRef || '')
   const [notes, setNotes] = useState(fee.notes || '')
   const [saving, setSaving] = useState(false)
+  const [testModalOpen, setTestModalOpen] = useState(false)
 
   const save = async () => {
     setSaving(true)
@@ -881,32 +1212,45 @@ function RegistrationFeeCard({ enquiry, locked, onSaved, onError }) {
             </div>
           )}
           {!fee.deductedAmount && (
-            <Button
-              variant={fee.isTestModePayment ? 'outline' : 'warning'}
-              size="sm"
-              className="w-full"
-              disabled={saving}
-              onClick={async () => {
-                setSaving(true)
-                try {
-                  const next = !fee.isTestModePayment
-                  const res = await updateTeacherEnquiry(enquiry.id, {
-                    registrationFee: {
-                      ...fee,
-                      isTestModePayment: next,
-                      recoveryMode: next ? 'deduct_from_first_payout' : 'none',
-                    },
-                  })
-                  onSaved(res?.doc || res)
-                } catch (err) {
-                  onError(err.message || 'Could not update payment mode.')
-                } finally {
-                  setSaving(false)
-                }
-              }}
-            >
-              {fee.isTestModePayment ? 'Revert to Real Paid Fee' : 'Mark as Test-Mode Pay (Deduct 1st Payout)'}
-            </Button>
+            <>
+              <Button
+                variant={fee.isTestModePayment ? 'outline' : 'warning'}
+                size="sm"
+                className="w-full"
+                disabled={saving}
+                onClick={() => setTestModalOpen(true)}
+              >
+                {fee.isTestModePayment ? 'Test-Mode Active · Manage / Revert' : 'Mark as Test-Mode Pay (Deduct 1st Payout)'}
+              </Button>
+              {testModalOpen && (
+                <TestModeFeeModal
+                  teacherName={enquiry.fullName || enquiry.name}
+                  teacherEmail={enquiry.email}
+                  fee={fee}
+                  saving={saving}
+                  onClose={() => setTestModalOpen(false)}
+                  onConfirm={async () => {
+                    setSaving(true)
+                    try {
+                      const next = !fee.isTestModePayment
+                      const res = await updateTeacherEnquiry(enquiry.id, {
+                        registrationFee: {
+                          ...fee,
+                          isTestModePayment: next,
+                          recoveryMode: next ? 'deduct_from_first_payout' : 'none',
+                        },
+                      })
+                      onSaved(res?.doc || res)
+                      setTestModalOpen(false)
+                    } catch (err) {
+                      onError(err.message || 'Could not update payment mode.')
+                    } finally {
+                      setSaving(false)
+                    }
+                  }}
+                />
+              )}
+            </>
           )}
           {!locked && <p className="wf-muted" style={{ margin: 0 }}>Nothing to verify. You can now approve this application.</p>}
         </div>

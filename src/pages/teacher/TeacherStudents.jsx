@@ -8,7 +8,7 @@ import { Notice, Pager, StatusBadge } from '@/pages/admin/adminUi'
 import { useLoad } from '@/pages/admin/useLoad'
 import { Stat } from '@/pages/payouts/payoutShared'
 import { listMyAllocations } from '@/services/teacherPortalService'
-import { formatDate } from './teacherPortalUtils'
+import { formatDate, getStudentBillingCycle } from './teacherPortalUtils'
 
 const CONFIRMED_STATUSES = ['accepted', 'active', 'completed']
 const FILTERS = [['all', 'All'], ['accepted', 'Assign Confirmed'], ['active', 'Active'], ['completed', 'Completed']]
@@ -54,15 +54,17 @@ export default function TeacherStudents() {
         <div className="wf-table-wrap">
           <table className="wf-table wf-table--click">
             <thead>
-              <tr><th>Student</th><th>Subject</th><th>Preferred timing</th><th>Status</th><th>Since</th><th className="num">Actions</th></tr>
+              <tr><th>Student</th><th>Subject</th><th>Current Month Cycle</th><th>Payout Release Date</th><th>Status</th><th>Since</th><th className="num">Actions</th></tr>
             </thead>
             <tbody>
-              {loading && <tr><td colSpan={6} style={{ padding: 0 }}><TableLoader columns={6} /></td></tr>}
-              {!loading && error && <tr><td colSpan={6} className="wf-state is-error">{error}</td></tr>}
+              {loading && <tr><td colSpan={7} style={{ padding: 0 }}><TableLoader columns={7} /></td></tr>}
+              {!loading && error && <tr><td colSpan={7} className="wf-state is-error">{error}</td></tr>}
               {!loading && !error && rows.length === 0 && (
-                <tr><td colSpan={6} className="wf-state">{status === 'all' ? 'No students have been allocated to you yet. They will appear here as soon as Wellfind allocates one.' : 'No students in this list.'}</td></tr>
+                <tr><td colSpan={7} className="wf-state">{status === 'all' ? 'No students have been allocated to you yet. They will appear here as soon as Wellfind allocates one.' : 'No students in this list.'}</td></tr>
               )}
-              {!loading && rows.map((a) => (
+              {!loading && rows.map((a) => {
+                const cycle = getStudentBillingCycle(a)
+                return (
                 <tr key={a.id} tabIndex={0} onClick={() => navigate(`/teacher/students/${a.id}`)} onKeyDown={(e) => e.key === 'Enter' && navigate(`/teacher/students/${a.id}`)}>
                   <td>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -71,16 +73,27 @@ export default function TeacherStudents() {
                     </div>
                   </td>
                   <td>{a.subject}</td>
-                  <td>{a.student?.preferredTiming || '—'}</td>
+                  <td style={{ whiteSpace: 'nowrap', fontSize: 12.5 }}>
+                    {cycle ? `${formatDate(cycle.cycleStart)} – ${formatDate(cycle.cycleEnd)}` : '—'}
+                  </td>
+                  <td style={{ whiteSpace: 'nowrap', fontSize: 12.5 }}>
+                    {cycle ? (
+                      <div>
+                        <b>{formatDate(cycle.payoutReleaseDate)}</b>
+                        <div className="wf-cell-sub">{cycle.daysRemaining === 0 ? 'Cycle complete' : `In ${cycle.daysRemaining}d`}</div>
+                      </div>
+                    ) : '—'}
+                  </td>
                   <td><StatusBadge status={a.status} /></td>
-                  <td style={{ whiteSpace: 'nowrap' }}>{formatDate(a.allocatedAt)}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{formatDate(a.effectiveStartDate || a.allocatedAt)}</td>
                   <td>
                     <div className="wf-actions" style={{ justifyContent: 'flex-end' }} onClick={(e) => e.stopPropagation()}>
                       <Button size="sm" variant="outline" onClick={() => navigate(`/teacher/students/${a.id}`)}>Open</Button>
                     </div>
                   </td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         </div>

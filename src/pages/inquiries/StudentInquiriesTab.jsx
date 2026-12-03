@@ -1,6 +1,7 @@
-import { TableLoader, Spinner } from '@/components/ui/Loaders'
+import { TableLoader } from '@/components/ui/Loaders'
 import { Link, useNavigate } from 'react-router-dom'
 import {
+  Badge,
   Table, TableHead, TableBody, TableRow, TableCell, TableHeaderCell,
   TableSelectAll, TableSelectRow
 } from '@/components/ui'
@@ -8,8 +9,17 @@ import {
   Eye, Trash2, Clock, MapPin, Phone,
   AlertCircle
 } from 'lucide-react'
-import { getStudentStatusOptions } from '@/services/studentEnquiryService'
+import { getStudentStatusLabel, isKidsClass } from '@/services/studentEnquiryService'
 import { useEnquiryCounts } from '@/context/EnquiryCountContext'
+
+function statusBadgeVariant(status) {
+  if (status === 'new') return 'info'
+  if (status === 'contacted') return 'primary'
+  if (status === 'in_progress' || status === 'test') return 'warning'
+  if (status === 'converted' || status === 'allocated') return 'success'
+  if (status === 'closed') return 'danger'
+  return 'neutral'
+}
 
 const formatInquiryDateTime = (v) => {
   if (!v) return '—'
@@ -54,8 +64,6 @@ export function StudentInquiriesTab({
   sortConfig,
   onSort,
   onDelete,
-  onQuickStatusChange,
-  updatingStatusId = null,
   selection,
 }) {
   const navigate = useNavigate()
@@ -106,6 +114,15 @@ export function StudentInquiriesTab({
           <TableHeaderCell
             scope="col"
             sortable
+            sortDirection={sortConfig.key === 'enquiryStatus' ? sortConfig.direction : null}
+            onSort={() => onSort('enquiryStatus')}
+            className="smart-table-col-status"
+          >
+            Status
+          </TableHeaderCell>
+          <TableHeaderCell
+            scope="col"
+            sortable
             sortDirection={sortConfig.key === 'studentClass' ? sortConfig.direction : null}
             onSort={() => onSort('studentClass')}
           >
@@ -123,15 +140,6 @@ export function StudentInquiriesTab({
           <TableHeaderCell scope="col">Preferred Timing</TableHeaderCell>
           <TableHeaderCell scope="col" align="end">
             Budget
-          </TableHeaderCell>
-          <TableHeaderCell
-            scope="col"
-            sortable
-            sortDirection={sortConfig.key === 'enquiryStatus' ? sortConfig.direction : null}
-            onSort={() => onSort('enquiryStatus')}
-            className="smart-table-col-status"
-          >
-            Status
           </TableHeaderCell>
           <TableHeaderCell
             scope="col"
@@ -174,7 +182,6 @@ export function StudentInquiriesTab({
             const rowSelected = isSelected(enquiry.id)
             const isUnread = isEnquiryUnread('student', enquiry)
             const subjectList = formatSubjects(enquiry.subjects, enquiry.customSubject)
-            const isUpdating = updatingStatusId === enquiry.id
 
             return (
               <TableRow
@@ -249,11 +256,21 @@ export function StudentInquiriesTab({
                   </a>
                 </TableCell>
 
+                {/* Status Badge (edit inside detail page) */}
+                <TableCell className="smart-table-col-status whitespace-nowrap">
+                  <Badge size="sm" variant={statusBadgeVariant(enquiry.enquiryStatus || 'new')} dot>
+                    {getStudentStatusLabel(enquiry.enquiryStatus || 'new')}
+                  </Badge>
+                </TableCell>
+
                 {/* Class */}
                 <TableCell>
                   <span className="text-xs font-medium text-foreground">
                     {enquiry.studentClass}
                   </span>
+                  {isKidsClass(enquiry.studentClass) && (
+                    <Badge size="sm" variant="warning" className="ml-1.5">Kids</Badge>
+                  )}
                 </TableCell>
 
                 {/* Subjects */}
@@ -307,33 +324,6 @@ export function StudentInquiriesTab({
                 {/* Budget Range */}
                 <TableCell align="end" className="text-xs font-medium whitespace-nowrap">
                   {enquiry.budgetRange}
-                </TableCell>
-
-                {/* Quick Status Dropdown */}
-                <TableCell className="smart-table-col-status" onClick={(e) => e.stopPropagation()}>
-                  <div className="flex items-start gap-1.5">
-                    <select
-                      value={enquiry.enquiryStatus || 'new'}
-                      data-status={enquiry.enquiryStatus || 'new'}
-                      disabled={isUpdating}
-                      onChange={(e) => {
-                        const newStatus = e.target.value
-                        if (newStatus !== enquiry.enquiryStatus) {
-                          onQuickStatusChange?.(enquiry, newStatus)
-                        }
-                      }}
-                      className="table-status-select"
-                      title={`Current status: ${enquiry.enquiryStatus || 'new'}. Change status.`}
-                      aria-label={`Change status for enquiry ${enquiry.id}`}
-                    >
-                      {getStudentStatusOptions(enquiry.enquiryStatus || 'new').map((statusItem) => (
-                        <option key={statusItem.value} value={statusItem.value}>
-                          {statusItem.label}
-                        </option>
-                      ))}
-                    </select>
-                    {isUpdating && <Spinner size={14} />}
-                  </div>
                 </TableCell>
 
                 {/* Submitted Date & Time (createdAt - inquiry arrival time) */}

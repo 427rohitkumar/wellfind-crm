@@ -28,7 +28,7 @@ function projectLocally(raw, forecastMonths = 1) {
   const onlineVol = Math.max(0, Number(raw.onlineAssessmentVolume || 0))
   const physPrice = Math.max(0, Number(raw.physicalAssessmentPrice || 0))
   const onlinePrice = Math.max(0, Number(raw.onlineAssessmentPrice || 0))
-  const physTesterPct = Math.max(0, Math.min(100, Number(raw.physicalTesterSharePercent ?? 50)))
+  const physTesterPct = Math.max(0, Math.min(100, Number(raw.physicalTesterSharePercent ?? 80)))
   const onlineTesterPct = Math.max(0, Math.min(100, Number(raw.onlineTesterSharePercent ?? 20)))
   const opEx = Math.max(0, Number(raw.operatingExpenses || 0))
   const churnPct = Math.max(0, Math.min(100, Number(raw.monthlyChurnPercent || 0)))
@@ -107,7 +107,7 @@ export default function ForecastCalculatorTab({ refreshTick }) {
       onlineAssessmentVolume: b.onlineAssessmentVolume ?? 0,
       physicalAssessmentPrice: b.physicalAssessmentPrice ?? 99,
       onlineAssessmentPrice: b.onlineAssessmentPrice ?? 49,
-      physicalTesterSharePercent: b.physicalTesterSharePercent ?? 50,
+      physicalTesterSharePercent: b.physicalTesterSharePercent ?? 80,
       onlineTesterSharePercent: b.onlineTesterSharePercent ?? 20,
       operatingExpenses: b.operatingExpenses ?? 0,
       monthlyChurnPercent: 0,

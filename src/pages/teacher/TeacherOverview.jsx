@@ -5,7 +5,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { Notice, StatusBadge } from '@/pages/admin/adminUi'
 import { useLoad } from '@/pages/admin/useLoad'
 import HorizontalBars from './HorizontalBars'
-import { LIVE_STATUSES, countBy, formatDate, loadTeacherPortal } from './teacherPortalUtils'
+import { LIVE_STATUSES, countBy, formatDate, getStudentBillingCycle, loadTeacherPortal } from './teacherPortalUtils'
 
 function Metric({ icon: Icon, label, value, note, tone = 'primary' }) {
   return (
@@ -87,6 +87,65 @@ export default function TeacherOverview({ hideHeader = false }) {
             {pending.slice(0, 3).map((a) => (
               <div key={a.id}><b>{a.student?.name} · {a.subject}</b><span>{a.student?.studentClass} · {a.student?.locality}</span></div>
             ))}
+          </div>
+        </Card>
+      )}
+
+      {allocations.filter((a) => ['accepted', 'active'].includes(a.status)).length > 0 && (
+        <Card>
+          <div className="wf-cardhead">
+            <h3><IndianRupee size={18} />Student-Wise Payout Schedule (Cycle-Based)</h3>
+            <Link to="/teacher/fees" className="button button--outline button--sm">View Fees &amp; Payouts</Link>
+          </div>
+          <div style={{ padding: '0 20px 12px' }}>
+            <div style={{ padding: '10px 14px', borderRadius: 8, background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e3a8a', fontSize: 12.5 }}>
+              <b>Fixed Cycle-Wise Payout Rule:</b> Each student&apos;s monthly cycle runs from their joining date to the same date next month (e.g., 10th → 10th or 15th → 15th, not fixed 30th). Your payout for a student is released only after that student&apos;s 1-month cycle completes — no advance payouts.
+            </div>
+          </div>
+          <div className="wf-table-wrap">
+            <table className="wf-table">
+              <thead>
+                <tr>
+                  <th>Student</th>
+                  <th>Subject</th>
+                  <th>Current Month Cycle</th>
+                  <th>Payout Release Date</th>
+                  <th className="num">Monthly Payout</th>
+                </tr>
+              </thead>
+              <tbody>
+                {allocations
+                  .filter((a) => ['accepted', 'active'].includes(a.status))
+                  .map((a) => {
+                    const cycle = getStudentBillingCycle(a)
+                    return (
+                      <tr key={a.id}>
+                        <td className="wf-cell-title">
+                          {a.student?.name || 'Student'}
+                          <div className="wf-cell-sub">{a.student?.studentClass}</div>
+                        </td>
+                        <td>{a.subject}</td>
+                        <td style={{ whiteSpace: 'nowrap', fontSize: 12.5 }}>
+                          {cycle ? `${formatDate(cycle.cycleStart)} – ${formatDate(cycle.cycleEnd)}` : '—'}
+                        </td>
+                        <td style={{ whiteSpace: 'nowrap', fontSize: 12.5 }}>
+                          {cycle ? (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <b>{formatDate(cycle.payoutReleaseDate)}</b>
+                              <Badge size="xs" variant={cycle.isCycleComplete ? 'success' : 'warning'}>
+                                {cycle.isCycleComplete ? 'Cycle Complete' : `In ${cycle.daysRemaining}d`}
+                              </Badge>
+                            </div>
+                          ) : '—'}
+                        </td>
+                        <td className="num">
+                          <b>{typeof a.teacherPayout === 'number' ? `₹${a.teacherPayout.toLocaleString('en-IN')}` : '—'}</b>
+                        </td>
+                      </tr>
+                    )
+                  })}
+              </tbody>
+            </table>
           </div>
         </Card>
       )}

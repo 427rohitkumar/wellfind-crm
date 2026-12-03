@@ -68,10 +68,16 @@ export function NotificationBell({ enabled = true }) {
         can('payments') ? listPayments({ limit: 5, status: 'paid' }) : Promise.resolve(null),
       ])
       if (s.status === 'fulfilled') {
-        for (const e of s.value?.docs || []) out.push({ id: `s${e.id}`, type: 'student', at: e.createdAt, title: 'New student enquiry', text: `${e.name} · ${e.studentClass}${e.locality ? ` · ${e.locality}` : ''}`, to: `/admin/student-enquiries/${e.id}` })
+        for (const e of s.value?.docs || []) {
+          if (e.markAsRead === true) continue
+          out.push({ id: `s${e.id}`, type: 'student', at: e.createdAt, title: 'New student enquiry', text: `${e.name} · ${e.studentClass}${e.locality ? ` · ${e.locality}` : ''}`, to: `/admin/student-enquiries/${e.id}` })
+        }
       }
       if (t.status === 'fulfilled') {
-        for (const e of t.value?.docs || []) out.push({ id: `t${e.id}`, type: 'teacher', at: e.createdAt, title: 'New teacher application', text: `${e.fullName} · ${e.primarySubject || 'Teacher'}`, to: `/admin/teacher-enquiries/${e.id}` })
+        for (const e of t.value?.docs || []) {
+          if (e.markAsRead === true) continue
+          out.push({ id: `t${e.id}`, type: 'teacher', at: e.createdAt, title: 'New teacher application', text: `${e.fullName} · ${e.primarySubject || 'Teacher'}`, to: `/admin/teacher-enquiries/${e.id}` })
+        }
       }
       if (p.status === 'fulfilled') {
         for (const x of p.value?.docs || []) out.push({ id: `p${x.id}`, type: 'payment', at: x.paidAt || x.createdAt, title: 'Payment received', text: `${inr(x.amount)}${x.payerName ? ` from ${x.payerName}` : ''}`, to: '/admin/payouts/reports' })
@@ -100,8 +106,18 @@ export function NotificationBell({ enabled = true }) {
       }
     }
 
+    const onEnquiryRead = (event) => {
+      const { type, id } = event.detail || {}
+      if (type && id) {
+        const key = `${type === 'student' ? 's' : 't'}${id}`
+        setItems((prev) => prev.filter((item) => item.id !== key))
+      }
+      void load()
+    }
+
     navigator.serviceWorker?.addEventListener('message', onSwMessage)
     document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('wf:enquiry-read', onEnquiryRead)
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') {
         void load()
@@ -111,6 +127,7 @@ export function NotificationBell({ enabled = true }) {
     return () => {
       navigator.serviceWorker?.removeEventListener('message', onSwMessage)
       document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('wf:enquiry-read', onEnquiryRead)
       clearInterval(timer)
     }
   }, [load])

@@ -506,6 +506,11 @@ function PayoutLedger({ month, search = '', onChanged }) {
                   <td>{r.subject}</td>
                   <td className="num">
                     <b>{inr(r.status === 'paid' ? r.amount : r.due)}</b>
+                    {r.status !== 'paid' && Number(r.pendingTestEarnings || 0) > 0 && (
+                      <div style={{ marginTop: 2 }}>
+                        <Badge size="xs" variant="info">+ ₹{r.pendingTestEarnings} ({r.pendingTestCount} test{r.pendingTestCount === 1 ? '' : 's'})</Badge>
+                      </div>
+                    )}
                     {r.status !== 'paid' && Number(r.registrationFeeRecovery?.remainingToDeduct || 0) > 0 && r.registrationFeeRecovery?.recoveryMode === 'deduct_from_first_payout' && (
                       <div style={{ marginTop: 2 }}>
                         <Badge size="xs" variant="warning">Reg Fee Due: {inr(r.registrationFeeRecovery.remainingToDeduct)}</Badge>

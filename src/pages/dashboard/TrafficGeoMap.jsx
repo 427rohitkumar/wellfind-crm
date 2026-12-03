@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 import { Globe2, MapPin, Users } from 'lucide-react'
 import { Badge, Card, CardBody, CardHeader } from '../../components/ui'
 
@@ -67,34 +69,13 @@ function resolveCoords(item) {
   return null
 }
 
-// Equirectangular projection helpers
-const projectWorld = (lat, lon) => [((lon + 180) / 360) * 1000, ((90 - lat) / 180) * 500]
-const projectIndia = (lat, lon) => [((lon - 67) / 31) * 460, ((38 - lat) / 32) * 500]
-
-// Simplified continent silhouettes (equirectangular 1000x500)
-const WORLD_CONTINENTS = [
-  // North America
-  'M 95,70 L 220,55 L 305,75 L 325,115 L 270,155 L 245,205 L 210,225 L 185,195 L 155,155 L 105,120 Z',
-  // South America
-  'M 255,235 L 320,245 L 355,295 L 325,375 L 285,435 L 265,425 L 270,355 L 245,290 Z',
-  // Europe
-  'M 465,70 L 560,65 L 590,105 L 555,145 L 495,148 L 460,125 Z',
-  // Africa
-  'M 455,160 L 545,158 L 595,215 L 575,310 L 535,380 L 495,370 L 470,295 L 445,220 Z',
-  // Asia
-  'M 565,65 L 810,60 L 875,110 L 840,175 L 780,215 L 725,245 L 680,225 L 620,185 L 570,145 Z',
-  // Australia
-  'M 775,305 L 865,295 L 890,355 L 845,395 L 780,375 Z',
-]
-
-// Simplified India silhouette in lon [67..98], lat [6..38] -> 460x500
-const INDIA_OUTLINE =
-  'M 135,28 L 185,18 L 225,52 L 195,95 L 215,135 L 270,162 L 335,168 L 385,145 L 420,170 L 395,215 L 350,215 L 330,240 L 285,295 L 235,365 L 195,435 L 172,480 L 145,445 L 118,370 L 95,295 L 55,248 L 30,210 L 75,175 L 95,120 L 125,75 Z'
-
 export default function TrafficGeoMap({ geography = [], cities = [], totalUsers = 0, loading = false }) {
   const [mapView, setMapView] = useState('india')
   const [listMode, setListMode] = useState('cities')
   const [activeKey, setActiveKey] = useState(null)
+  const mapContainerRef = useRef(null)
+  const mapInstanceRef = useRef(null)
+  const markersLayerRef = useRef(null)
 
   const validCountries = useMemo(
     () => geography.filter((g) => g.label && g.label !== 'No data' && g.value > 0),
@@ -124,13 +105,12 @@ export default function TrafficGeoMap({ geography = [], cities = [], totalUsers 
         if (!coords) return null
         const [lat, lon] = coords
         if (mapView === 'india' && (lat < 6 || lat > 38 || lon < 67 || lon > 98)) return null
-        const [x, y] = mapView === 'india' ? projectIndia(lat, lon) : projectWorld(lat, lon)
         const ratio = item.users / maxUsers
-        const r = Math.max(5, Math.min(20, 5 + Math.sqrt(ratio) * 15))
+        const r = Math.max(6, Math.min(20, 6 + Math.sqrt(ratio) * 14))
         const key = `${item.city || item.country}-${item.region}-${idx}`
         const name = item.city && item.city !== '(not set)' ? item.city : (item.region && item.region !== '(not set)' ? item.region : item.country)
         const subtitle = [item.region, item.country].filter((v) => v && v !== '(not set)' && v !== name).join(', ')
-        return { ...item, key, name, subtitle, x, y, r }
+        return { ...item, key, name, subtitle, lat, lon, r }
       })
       .filter(Boolean)
   }, [mapView, validCities, validCountries])
@@ -138,6 +118,69 @@ export default function TrafficGeoMap({ geography = [], cities = [], totalUsers 
   const selectedPoint = mapPoints.find((p) => p.key === activeKey) || mapPoints[0] || null
   const tableRows = listMode === 'cities' ? validCities : validCountries
   const maxRowUsers = Math.max(1, ...tableRows.map((r) => r.users ?? r.value ?? 0))
+
+  // Initialize Leaflet map once
+  useEffect(() => {
+    if (!mapContainerRef.current || mapInstanceRef.current) return undefined
+    const map = L.map(mapContainerRef.current, {
+      center: [22.5, 80.5],
+      zoom: 5,
+      minZoom: 2,
+      maxZoom: 14,
+      worldCopyJump: true,
+    })
+
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19,
+    }).addTo(map)
+
+    const layer = L.layerGroup().addTo(map)
+    mapInstanceRef.current = map
+    markersLayerRef.current = layer
+
+    return () => {
+      map.remove()
+      mapInstanceRef.current = null
+      markersLayerRef.current = null
+    }
+  }, [])
+
+  // Update map viewport when switching India Focus / World Map
+  useEffect(() => {
+    const map = mapInstanceRef.current
+    if (!map) return
+    if (mapView === 'india') {
+      map.setView([22.5, 80.5], 4.6, { animate: true })
+    } else {
+      map.setView([20, 15], 2, { animate: true })
+    }
+  }, [mapView])
+
+  // Render interactive circle markers on the Leaflet map
+  useEffect(() => {
+    const layer = markersLayerRef.current
+    if (!layer) return
+    layer.clearLayers()
+
+    for (const pt of mapPoints) {
+      const isSelected = selectedPoint?.key === pt.key
+      const marker = L.circleMarker([pt.lat, pt.lon], {
+        radius: pt.r,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: isSelected ? '#1f6feb' : '#10b981',
+        fillOpacity: isSelected ? 0.92 : 0.78,
+      })
+
+      marker.bindTooltip(
+        `<div style="font-size:12px;"><strong>${pt.name}</strong><br/>${fmt(pt.users)} users · ${fmt(pt.sessions)} sessions</div>`,
+        { direction: 'top', offset: [0, -pt.r] },
+      )
+      marker.on('click', () => setActiveKey(pt.key))
+      marker.addTo(layer)
+    }
+  }, [mapPoints, selectedPoint?.key])
 
   return (
     <Card className="website-analytics-card website-analytics__wide">
@@ -179,64 +222,13 @@ export default function TrafficGeoMap({ geography = [], cities = [], totalUsers 
 
       <CardBody>
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.45fr) minmax(260px, 1fr)', gap: '16px', alignItems: 'stretch' }}>
-          {/* Interactive SVG Map */}
-          <div style={{ position: 'relative', background: '#f8fafc', border: '1px solid var(--color-border)', borderRadius: '10px', padding: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: '340px' }}>
-            <svg
-              viewBox={mapView === 'india' ? '0 0 460 500' : '0 0 1000 500'}
-              style={{ width: '100%', height: mapView === 'india' ? '310px' : '290px', display: 'block' }}
-              role="img"
+          {/* Real Interactive Leaflet Map */}
+          <div style={{ position: 'relative', background: '#f8fafc', border: '1px solid var(--color-border)', borderRadius: '10px', padding: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: '360px', gap: '10px' }}>
+            <div
+              ref={mapContainerRef}
+              style={{ width: '100%', height: '310px', borderRadius: '8px', overflow: 'hidden', zIndex: 1 }}
               aria-label={mapView === 'india' ? 'India traffic map' : 'World traffic map'}
-            >
-              {/* Subtle grid */}
-              {[0.25, 0.5, 0.75].map((f) => (
-                <g key={f} stroke="#e2e8f0" strokeWidth="1" strokeDasharray="3 4">
-                  <line x1="0" y1={(mapView === 'india' ? 500 : 500) * f} x2={mapView === 'india' ? 460 : 1000} y2={(mapView === 'india' ? 500 : 500) * f} />
-                  <line x1={(mapView === 'india' ? 460 : 1000) * f} y1="0" x2={(mapView === 'india' ? 460 : 1000) * f} y2="500" />
-                </g>
-              ))}
-
-              {/* Landmass */}
-              {mapView === 'india' ? (
-                <path d={INDIA_OUTLINE} fill="#e2e8f0" stroke="#94a3b8" strokeWidth="1.8" strokeLinejoin="round" />
-              ) : (
-                WORLD_CONTINENTS.map((d, i) => (
-                  <path key={i} d={d} fill="#e2e8f0" stroke="#cbd5e1" strokeWidth="1.2" strokeLinejoin="round" />
-                ))
-              )}
-
-              {/* Traffic pins */}
-              {mapPoints.map((pt) => {
-                const isSelected = selectedPoint?.key === pt.key
-                return (
-                  <g
-                    key={pt.key}
-                    transform={`translate(${pt.x}, ${pt.y})`}
-                    style={{ cursor: 'pointer' }}
-                    onMouseEnter={() => setActiveKey(pt.key)}
-                    onClick={() => setActiveKey(pt.key)}
-                  >
-                    <circle r={pt.r * 1.55} fill={isSelected ? 'rgba(31, 111, 235, 0.24)' : 'rgba(16, 185, 129, 0.18)'} />
-                    <circle
-                      r={pt.r}
-                      fill={isSelected ? '#1f6feb' : '#10b981'}
-                      stroke="#ffffff"
-                      strokeWidth="2"
-                    />
-                    {(isSelected || pt.r >= 10) && (
-                      <text
-                        y={-pt.r - 5}
-                        textAnchor="middle"
-                        fontSize={mapView === 'india' ? '11' : '12'}
-                        fontWeight="600"
-                        fill="#0f172a"
-                      >
-                        {pt.name} ({fmt(pt.users)})
-                      </text>
-                    )}
-                  </g>
-                )
-              })}
-            </svg>
+            />
 
             {/* Bottom info bar */}
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', paddingTop: '10px', borderTop: '1px solid #e2e8f0', fontSize: '12px' }}>
@@ -320,7 +312,12 @@ export default function TrafficGeoMap({ geography = [], cities = [], totalUsers 
                   <button
                     key={`${label}-${idx}`}
                     type="button"
-                    onClick={() => { if (matchingPin) setActiveKey(matchingPin.key) }}
+                    onClick={() => {
+                      if (matchingPin) {
+                        setActiveKey(matchingPin.key)
+                        mapInstanceRef.current?.setView([matchingPin.lat, matchingPin.lon], mapView === 'india' ? 6 : 4, { animate: true })
+                      }
+                    }}
                     style={{
                       textAlign: 'left',
                       background: matchingPin && selectedPoint?.key === matchingPin.key ? 'rgba(31, 111, 235, 0.06)' : 'transparent',

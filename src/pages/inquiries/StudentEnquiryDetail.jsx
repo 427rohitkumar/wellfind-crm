@@ -1,4 +1,5 @@
 import { Alert } from '@/components/ui/Alert'
+import TestRecordToggle from '@/components/ui/TestRecordToggle'
 import { PageLoader, Spinner } from '@/components/ui/Loaders'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
@@ -6,12 +7,13 @@ import {
   Card, CardHeader, CardBody,
   Button, Badge
 } from '@/components/ui'
-import { ArrowLeft, ChevronLeft, User, Phone, Mail, MapPin, Clock, DollarSign, BookOpen, Calendar, Shield, AlertCircle, History, Save, ArrowRight, GraduationCap, ClipboardCheck, Globe, Check } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, User, Phone, Mail, MapPin, Clock, DollarSign, BookOpen, Calendar, Shield, AlertCircle, History, Save, ArrowRight, GraduationCap, ClipboardCheck, Globe, Check, Pencil } from 'lucide-react'
 import {
   getStudentEnquiryById,
   updateStudentEnquiry,
   getStudentStatusOptions,
   getStudentStatusLabel,
+  isKidsClass,
   STUDENT_ENQUIRY_STATUSES
 } from '@/services/studentEnquiryService'
 import { StudentStatusModal } from './StudentStatusModal'
@@ -19,6 +21,131 @@ import { listEnquiryTests } from '@/services/adminApi'
 import { fetchEnquiryAuditLog } from '@/services/enquiryAuditService'
 import { getAuthUser } from '@/services/apiClient'
 import { useEnquiryCounts } from '@/context/EnquiryCountContext'
+
+const NOTE_KEY_ORDER = ['new', 'contacted', 'verified', 'test', 'in_progress', 'converted', 'closed']
+const NOTE_KEY_LABELS = {
+  new: 'New',
+  contacted: 'Contacted',
+  verified: 'Verified',
+  test: 'Test',
+  in_progress: 'Verified',
+  converted: 'Allocated',
+  closed: 'Closed',
+}
+
+const QUICK_NOTE_PRESETS_BY_STATUS = {
+  new: [
+    'Parents are interested',
+    'Busy right now — call later',
+    'Did not pick up',
+    'Not reachable / Switched off',
+    'Wrong number / Invalid lead',
+  ],
+  contacted: [
+    'Fee & timing discussed — will confirm',
+    'Parents are interested',
+    'Requested demo / assessment test',
+    'Busy right now — call later',
+    'Asked to call back tomorrow',
+    'Not interested / Joined elsewhere',
+  ],
+  in_progress: [
+    'Student & parent details verified',
+    'Locality & fee budget confirmed',
+    'Ready for tutor allocation',
+    'Needs female tutor only',
+    'Needs male tutor only',
+    'Waiting for parent confirmation',
+  ],
+  test: [
+    'Assessment test link shared',
+    'Offline test scheduled',
+    'Test completed — reviewing report',
+    'Parent requested test reschedule',
+    'Test skipped — direct allocation',
+  ],
+  converted: [
+    'Tutor allocated & intro shared',
+    'Demo class scheduled',
+    'Parent confirmed tutor',
+    'First class started',
+  ],
+  closed: [
+    'Parent joined elsewhere',
+    'Budget mismatch',
+    'No tutor available in locality',
+    'Duplicate / Test enquiry',
+    'Not reachable after multiple attempts',
+  ],
+}
+
+function getQuickNotePresets(status) {
+  const key = noteKeyForStatus(status)
+  return QUICK_NOTE_PRESETS_BY_STATUS[key] || QUICK_NOTE_PRESETS_BY_STATUS.contacted
+}
+
+function noteKeyForStatus(status) {
+  if (status === 'test' || status === 'test_scheduled' || status === 'test_completed') return 'test'
+  return NOTE_KEY_LABELS[status] ? status : (status || 'new')
+}
+
+function parseStatusNotes(raw, fallbackStatus = 'new') {
+  const text = typeof raw === 'string' ? raw.trim() : ''
+  if (!text) return {}
+
+  const labelToKey = {
+    ...Object.fromEntries(Object.entries(NOTE_KEY_LABELS).map(([k, label]) => [label.toLowerCase(), k])),
+    allocation: 'in_progress',
+  }
+  const lines = text.split(/\r?\n/)
+  const map = {}
+  let currentKey = null
+  let hasHeaders = false
+
+  for (const line of lines) {
+    const match = line.match(/^\s*\[([^\]]+)\]\s*$/)
+    if (match) {
+      const token = match[1].trim().toLowerCase()
+      const matchedKey = labelToKey[token] || (NOTE_KEY_LABELS[token] ? token : null)
+      if (matchedKey) {
+        hasHeaders = true
+        currentKey = matchedKey
+        if (!map[currentKey]) map[currentKey] = []
+        continue
+      }
+    }
+    if (currentKey) {
+      map[currentKey].push(line)
+    }
+  }
+
+  if (!hasHeaders) {
+    return { [noteKeyForStatus(fallbackStatus)]: text }
+  }
+
+  const out = {}
+  for (const [k, arr] of Object.entries(map)) {
+    const joined = arr.join('\n').trim()
+    if (joined) out[k] = joined
+  }
+  return out
+}
+
+function serializeStatusNotes(map) {
+  const blocks = []
+  const seen = new Set()
+  for (const key of NOTE_KEY_ORDER) {
+    seen.add(key)
+    const val = (map[key] || '').trim()
+    if (val) blocks.push(`[${NOTE_KEY_LABELS[key]}]\n${val}`)
+  }
+  for (const [key, rawVal] of Object.entries(map)) {
+    if (seen.has(key)) continue
+    const val = (rawVal || '').trim()
+    if (val) blocks.push(`[${NOTE_KEY_LABELS[key] || key}]\n${val}`)
+  }
+  return blocks.join('\n\n')
+}
 
 export default function StudentEnquiryDetail() {
   const { id } = useParams()
@@ -33,7 +160,11 @@ export default function StudentEnquiryDetail() {
   // Management controls
   const [statusAction, setStatusAction] = useState(null) // { target } for the status modal
   const [selectedStatus, setSelectedStatus] = useState('new')
+  const [statusNotesMap, setStatusNotesMap] = useState({})
   const [adminNotes, setAdminNotes] = useState('')
+  const [editingHistoryKey, setEditingHistoryKey] = useState(null)
+  const [editingHistoryText, setEditingHistoryText] = useState('')
+  const [savingHistoryNote, setSavingHistoryNote] = useState(false)
   const [reason, setReason] = useState('')
   const [assignedTo, setAssignedTo] = useState('')
 
@@ -62,9 +193,12 @@ export default function StudentEnquiryDetail() {
       return
     }
     if (result.doc?.id) {
+      const st = result.doc.enquiryStatus || 'new'
+      const parsed = parseStatusNotes(result.doc.adminNotes || '', st)
       setData(result.doc)
-      setSelectedStatus(result.doc.enquiryStatus || 'new')
-      setAdminNotes(result.doc.adminNotes || '')
+      setSelectedStatus(st)
+      setStatusNotesMap(parsed)
+      setAdminNotes(parsed[noteKeyForStatus(st)] || '')
     }
     setSaveSuccess('Enquiry updated.')
     loadAuditHistory()
@@ -76,9 +210,12 @@ export default function StudentEnquiryDetail() {
     try {
       const res = await getStudentEnquiryById(id)
       const doc = res?.doc || res
+      const st = doc.enquiryStatus || 'new'
+      const parsed = parseStatusNotes(doc.adminNotes || '', st)
       setData(doc)
-      setSelectedStatus(doc.enquiryStatus || 'new')
-      setAdminNotes(doc.adminNotes || '')
+      setSelectedStatus(st)
+      setStatusNotesMap(parsed)
+      setAdminNotes(parsed[noteKeyForStatus(st)] || '')
       setAssignedTo(
         typeof doc.assignedTo === 'object' && doc.assignedTo?.id
           ? String(doc.assignedTo.id)
@@ -111,9 +248,12 @@ export default function StudentEnquiryDetail() {
         const res = await getStudentEnquiryById(id)
         if (ignore) return
         const doc = res?.doc || res
+        const st = doc.enquiryStatus || 'new'
+        const parsed = parseStatusNotes(doc.adminNotes || '', st)
         setData(doc)
-        setSelectedStatus(doc.enquiryStatus || 'new')
-        setAdminNotes(doc.adminNotes || '')
+        setSelectedStatus(st)
+        setStatusNotesMap(parsed)
+        setAdminNotes(parsed[noteKeyForStatus(st)] || '')
         setAssignedTo(
           typeof doc.assignedTo === 'object' && doc.assignedTo?.id
             ? String(doc.assignedTo.id)
@@ -174,9 +314,10 @@ export default function StudentEnquiryDetail() {
   const handleStatusUpdate = async (e) => {
     if (e) e.preventDefault()
 
-    // Validation: closing an enquiry requires a reason if desired
-    if (selectedStatus === 'closed' && !showConfirmClose && data?.enquiryStatus !== 'closed') {
+    // Validation: closing an enquiry requires a mandatory reason
+    if (selectedStatus === 'closed' && !reason.trim()) {
       setShowConfirmClose(true)
+      setSaveError('Reason for Closing is mandatory when closing a student enquiry.')
       return
     }
 
@@ -185,9 +326,14 @@ export default function StudentEnquiryDetail() {
     setSaveSuccess('')
 
     try {
+      const activeKey = noteKeyForStatus(selectedStatus)
+      const nextNotesMap = {
+        ...statusNotesMap,
+        [activeKey]: adminNotes.trim(),
+      }
       const payload = {
         enquiryStatus: selectedStatus,
-        adminNotes: adminNotes.trim(),
+        adminNotes: serializeStatusNotes(nextNotesMap),
       }
 
       if (reason.trim()) {
@@ -201,7 +347,11 @@ export default function StudentEnquiryDetail() {
 
       const res = await updateStudentEnquiry(id, payload)
       const updated = res?.doc || res
+      const updatedStatus = updated.enquiryStatus || selectedStatus
+      const updatedMap = parseStatusNotes(updated.adminNotes ?? payload.adminNotes, updatedStatus)
       setData(updated)
+      setStatusNotesMap(updatedMap)
+      setAdminNotes(updatedMap[noteKeyForStatus(updatedStatus)] || '')
       setSaveSuccess(`Saved. Status is now ${getStudentStatusLabel(selectedStatus)}.`)
       setShowConfirmClose(false)
       setReason('')
@@ -212,6 +362,38 @@ export default function StudentEnquiryDetail() {
       setSaveError(err.message || 'Failed to update student enquiry status.')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleSaveHistoryNote = async (targetKey) => {
+    const trimmed = editingHistoryText.trim()
+    if (!trimmed) {
+      setSaveError('Note cannot be empty — previous notes can only be edited, not deleted.')
+      return
+    }
+    setSavingHistoryNote(true)
+    setSaveError('')
+    setSaveSuccess('')
+    try {
+      const activeKey = noteKeyForStatus(selectedStatus)
+      const nextMap = {
+        ...statusNotesMap,
+        ...(adminNotes.trim() ? { [activeKey]: adminNotes.trim() } : {}),
+        [targetKey]: trimmed,
+      }
+      const res = await updateStudentEnquiry(id, { adminNotes: serializeStatusNotes(nextMap) })
+      const updated = res?.doc || res
+      const st = updated.enquiryStatus || selectedStatus
+      const parsed = parseStatusNotes(updated.adminNotes ?? serializeStatusNotes(nextMap), st)
+      setData(updated)
+      setStatusNotesMap(parsed)
+      setEditingHistoryKey(null)
+      setEditingHistoryText('')
+      setSaveSuccess(`Updated ${NOTE_KEY_LABELS[targetKey] || targetKey} note.`)
+    } catch (err) {
+      setSaveError(err.message || 'Failed to update note.')
+    } finally {
+      setSavingHistoryNote(false)
     }
   }
 
@@ -302,12 +484,10 @@ export default function StudentEnquiryDetail() {
         </div>
 
         <div className="page__action flex items-center gap-2">
-          <Button
-            variant={data.isTestRecord ? 'warning' : 'outline'}
-            size="sm"
-            onClick={async () => {
+          <TestRecordToggle
+            isTest={Boolean(data.isTestRecord)}
+            onToggle={async (next) => {
               try {
-                const next = !data.isTestRecord
                 const res = await updateStudentEnquiry(id, { isTestRecord: next })
                 setData(res?.doc || res || { ...data, isTestRecord: next })
                 setSaveSuccess(next ? 'Tagged as Test Record (excluded from finance analytics).' : 'Removed Test Record tag.')
@@ -315,9 +495,7 @@ export default function StudentEnquiryDetail() {
                 setSaveError(err.message || 'Could not update test tag.')
               }
             }}
-          >
-            {data.isTestRecord ? 'Test Record ✓' : 'Mark as Test Record'}
-          </Button>
+          />
           {data.enquiryStatus === 'in_progress' && (
             <Button variant="outline" size="sm" onClick={() => setStatusAction({ target: 'test' })}>
               <ClipboardCheck size={16} className="mr-1" /> Request Test
@@ -366,7 +544,7 @@ export default function StudentEnquiryDetail() {
               <div className="wf-cardhead"><h3><BookOpen size={18} />Academic Requirements</h3></div>
               <dl className="wf-info">
                 <div><dt>Student / Parent</dt><dd>{data.name}</dd></div>
-                <div><dt>Grade / Class</dt><dd>{data.studentClass || '—'}</dd></div>
+                <div><dt>Grade / Class</dt><dd>{data.studentClass || '—'}{isKidsClass(data.studentClass) ? ' · Wellfind Kids' : ''}</dd></div>
                 <div><dt>Student gender</dt><dd>{{ male: 'Boy', female: 'Girl', other: 'Other' }[data.studentGender] || <span className="is-empty">Not given</span>}</dd></div>
                 <div><dt>Teacher wanted</dt><dd>{{ male: 'Male teacher', female: 'Female teacher', any: 'Anyone' }[data.preferredTeacherGender] || 'Anyone'}</dd></div>
                 <div>
@@ -503,6 +681,112 @@ export default function StudentEnquiryDetail() {
               </ol>
             )}
           </Card>
+
+          {/* Card: Notes History (per-status notes) */}
+          {(() => {
+            const activeKey = noteKeyForStatus(selectedStatus)
+            const otherEntries = NOTE_KEY_ORDER
+              .filter((k) => k !== activeKey && (statusNotesMap[k] || '').trim())
+              .map((k) => ({ key: k, label: NOTE_KEY_LABELS[k] || k, text: statusNotesMap[k] }))
+            return (
+              <Card variant="hover">
+                <div className="wf-cardhead">
+                  <h3><BookOpen size={18} />Notes History</h3>
+                </div>
+                {otherEntries.length === 0 ? (
+                  <div className="wf-empty">No previous status notes recorded yet.</div>
+                ) : (
+                  <div style={{ padding: '14px 20px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {otherEntries.map((entry) => {
+                      const isEditing = editingHistoryKey === entry.key
+                      return (
+                        <div
+                          key={entry.key}
+                          style={{
+                            padding: '12px 14px',
+                            borderRadius: 10,
+                            background: '#f8fafc',
+                            border: '1px solid #e2e8f0',
+                            fontSize: 13,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 6,
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                            <span style={{ fontWeight: 700, color: '#0f172a' }}>{entry.label}</span>
+                            {!isEditing && (
+                              <button
+                                type="button"
+                                disabled={saving || savingHistoryNote}
+                                onClick={() => {
+                                  setEditingHistoryKey(entry.key)
+                                  setEditingHistoryText(entry.text)
+                                }}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 4,
+                                  fontSize: 12,
+                                  fontWeight: 600,
+                                  color: 'var(--color-primary, #1f6feb)',
+                                  background: 'transparent',
+                                  border: 0,
+                                  padding: '2px 4px',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                <Pencil size={12} />
+                                Edit
+                              </button>
+                            )}
+                          </div>
+                          {isEditing ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                              <textarea
+                                rows={2}
+                                value={editingHistoryText}
+                                onChange={(e) => setEditingHistoryText(e.target.value)}
+                                disabled={savingHistoryNote}
+                                className="field__control-textarea text-xs"
+                              />
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="primary"
+                                  disabled={savingHistoryNote || !editingHistoryText.trim()}
+                                  onClick={() => handleSaveHistoryNote(entry.key)}
+                                >
+                                  {savingHistoryNote ? 'Updating...' : 'Update'}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={savingHistoryNote}
+                                  onClick={() => {
+                                    setEditingHistoryKey(null)
+                                    setEditingHistoryText('')
+                                  }}
+                                >
+                                  Cancel
+                                </Button>
+                              </div>
+                            </div>
+                          ) : (
+                            <p style={{ margin: 0, color: '#475569', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>
+                              {entry.text}
+                            </p>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </Card>
+            )
+          })()}
         </div>
 
         {/* Right Column: Status Management & Administration */}
@@ -529,16 +813,24 @@ export default function StudentEnquiryDetail() {
                       setStatusAction({ target: value })
                       return
                     }
+                    const prevKey = noteKeyForStatus(selectedStatus)
+                    const nextKey = noteKeyForStatus(value)
+                    const updatedMap = { ...statusNotesMap, [prevKey]: adminNotes }
+                    setStatusNotesMap(updatedMap)
+                    setAdminNotes(updatedMap[nextKey] || '')
                     setSelectedStatus(value)
                   }}
                   disabled={saving}
                   className="field__control-select w-full"
                 >
-                  {getStudentStatusOptions(data.enquiryStatus || 'new').map((st) => (
-                    <option key={st.value} value={st.value}>
-                      {st.label}
-                    </option>
-                  ))}
+                  {getStudentStatusOptions(data.enquiryStatus || 'new').map((st) => {
+                    const isCurrent = st.value === (data.enquiryStatus || 'new')
+                    return (
+                      <option key={st.value} value={st.value} disabled={isCurrent} hidden={isCurrent}>
+                        {isCurrent ? `${st.label} (Current Status)` : st.label}
+                      </option>
+                    )
+                  })}
                 </select>
                 <span className="text-[11px] text-muted-foreground block mt-1">
                   Talk to the parent, verify details, optional test, then send to allocation.
@@ -550,14 +842,15 @@ export default function StudentEnquiryDetail() {
                 <div className="p-3.5 rounded-lg bg-warning/10 border border-warning/30 text-xs space-y-2">
                   <div className="font-semibold text-warning-emphasis flex items-center gap-1.5">
                     <AlertCircle size={15} className="shrink-0" />
-                    <span>Reason for Closing</span>
+                    <span>Reason for Closing <span style={{ color: '#dc2626' }}>*</span></span>
                   </div>
                   <p className="text-muted-foreground leading-relaxed">
-                    Provide context for closing this student enquiry (e.g. matched, cancelled, duplicate).
+                    Mandatory: provide context for closing this student enquiry (e.g. matched, cancelled, duplicate).
                   </p>
                   <div>
                     <input
                       type="text"
+                      required
                       value={reason}
                       onChange={(e) => setReason(e.target.value)}
                       placeholder="e.g. Student enrolled with assigned tutor"
@@ -570,14 +863,63 @@ export default function StudentEnquiryDetail() {
               {/* Internal Staff Notes */}
               <div className="field">
                 <label className="field__label text-xs font-semibold block mb-1">
-                  Admin Internal Notes
+                  Admin Internal Notes ({NOTE_KEY_LABELS[noteKeyForStatus(selectedStatus)] || getStudentStatusLabel(selectedStatus)})
                 </label>
+                <style>{`.wf-noscroll::-webkit-scrollbar{display:none;}`}</style>
+                <div
+                  className="wf-noscroll"
+                  onWheel={(e) => {
+                    if (e.deltaY !== 0) {
+                      e.currentTarget.scrollLeft += e.deltaY
+                    }
+                  }}
+                  style={{
+                    display: 'flex',
+                    gap: 6,
+                    overflowX: 'auto',
+                    paddingBottom: 6,
+                    marginBottom: 4,
+                    scrollbarWidth: 'none',
+                    msOverflowStyle: 'none',
+                  }}
+                  aria-label="Quick call notes"
+                >
+                  {getQuickNotePresets(selectedStatus).map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      disabled={saving}
+                      onClick={() =>
+                        setAdminNotes((prev) => {
+                          const p = prev.trim()
+                          if (!p) return preset
+                          if (p.includes(preset)) return prev
+                          return `${p}\n${preset}`
+                        })
+                      }
+                      style={{
+                        flexShrink: 0,
+                        whiteSpace: 'nowrap',
+                        padding: '4px 10px',
+                        borderRadius: 999,
+                        border: '1px solid #cbd5e1',
+                        background: '#f8fafc',
+                        color: '#1e293b',
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      + {preset}
+                    </button>
+                  ))}
+                </div>
                 <textarea
                   rows={4}
                   value={adminNotes}
                   onChange={(e) => setAdminNotes(e.target.value)}
                   disabled={saving}
-                  placeholder="Add coordination notes, preferred tutors, or parent follow-up notes..."
+                  placeholder={`Add notes for ${NOTE_KEY_LABELS[noteKeyForStatus(selectedStatus)] || 'this status'}...`}
                   className="field__control-textarea text-xs"
                 />
               </div>
@@ -605,7 +947,7 @@ export default function StudentEnquiryDetail() {
 
               {/* Save Button */}
               <Button
-                variant={selectedStatus === 'closed' ? 'warning' : 'primary'}
+                variant={selectedStatus === 'closed' ? 'danger' : 'primary'}
                 className="w-full mt-2"
                 onClick={handleStatusUpdate}
                 disabled={saving}

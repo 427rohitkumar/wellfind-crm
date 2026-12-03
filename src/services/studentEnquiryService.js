@@ -33,6 +33,9 @@ export const STUDENT_ENQUIRY_TRANSITIONS = {
   closed: ['contacted', 'in_progress'],
 };
 
+/** Nursery, LKG and UKG enquiries belong to Wellfind Kids. */
+export const isKidsClass = (studentClass) => /^(nursery|lkg|ukg)$/i.test((studentClass || '').trim());
+
 export const getStudentStatusLabel = (value) =>
   STUDENT_ENQUIRY_STATUSES.find((s) => s.value === value)?.label || value || 'New';
 

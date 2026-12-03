@@ -1,4 +1,5 @@
 import { Alert } from '@/components/ui/Alert'
+import TestRecordToggle from '@/components/ui/TestRecordToggle'
 import { PageLoader, Spinner } from '@/components/ui/Loaders'
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
@@ -10,6 +11,7 @@ import { ArrowLeft, ChevronLeft, User, Users, Phone, Mail, MapPin, Clock, Dollar
 import { getTeacherById, updateTeacher, downloadTeacherDocument } from '@/services/teacherService'
 import { getTeacherPayoutSettings } from '@/services/adminApi'
 import TeacherFeedbackCard from './TeacherFeedbackCard'
+import TestModeFeeModal from './TestModeFeeModal'
 import { DocumentPreviewModal } from '@/components/uploads/DocumentPreview'
 import { resolveDocRef } from '@/components/uploads/docRef'
 import TeacherAdminControls from '@/pages/admin/TeacherAdminControls'
@@ -120,6 +122,8 @@ export default function TeacherDetail() {
   const [saveSuccess, setSaveSuccess] = useState('')
   const [saveError, setSaveError] = useState('')
   const [downloadingDoc, setDownloadingDoc] = useState(null)
+  const [testFeeModalOpen, setTestFeeModalOpen] = useState(false)
+  const [savingTestFee, setSavingTestFee] = useState(false)
 
   const loadTeacher = useCallback(async () => {
     const cacheKey = ['teacher-detail', id]
@@ -756,12 +760,10 @@ export default function TeacherDetail() {
         <div className="page__action flex items-center gap-2">
           {!isEditing ? (
             <>
-              <Button
-                variant={teacher.isTestRecord ? 'warning' : 'outline'}
-                size="sm"
-                onClick={async () => {
+              <TestRecordToggle
+                isTest={Boolean(teacher.isTestRecord)}
+                onToggle={async (next) => {
                   try {
-                    const next = !teacher.isTestRecord
                     const res = await updateTeacher(teacher.id, { isTestRecord: next })
                     setTeacher(res?.doc || res || { ...teacher, isTestRecord: next })
                     setSaveSuccess(next ? 'Tagged as Test Record (excluded from finance analytics).' : 'Removed Test Record tag.')
@@ -769,9 +771,7 @@ export default function TeacherDetail() {
                     setSaveError(err.message || 'Could not update test record tag.')
                   }
                 }}
-              >
-                {teacher.isTestRecord ? 'Test Record ✓' : 'Mark as Test Record'}
-              </Button>
+              />
               <Button variant="outline" size="sm" onClick={() => navigate('/admin/teachers')}>
                 <ChevronLeft size={16} className="mr-1" /> Back to Teachers
               </Button>
@@ -1192,12 +1192,20 @@ export default function TeacherDetail() {
           {/* Card: Registration Fee */}
           <Card variant="hover">
             <CardHeader className="border-b border-border py-4 px-6">
-              <div className="flex items-center justify-between w-full">
+              <div className="flex items-center justify-between w-full gap-2">
                 <div className="flex items-center gap-2">
                   <DollarSign size={18} className="text-success shrink-0" />
                   <h3 className="card__title">Registration Fee</h3>
                 </div>
-                <TeacherStatusBadge type="fee" value={teacher.registrationFee?.status} />
+                <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                  {teacher.registrationFee?.isTestModePayment && !teacher.registrationFee?.deductedAmount && (
+                    <Badge variant="warning" size="xs">Test Mode · 1st Payout</Badge>
+                  )}
+                  {!teacher.registrationFee?.isTestModePayment && teacher.registrationPaymentMeta?.mode === 'test' && (
+                    <Badge variant="warning" size="xs">Test Gateway</Badge>
+                  )}
+                  <TeacherStatusBadge type="fee" value={teacher.registrationFee?.status} />
+                </div>
               </div>
             </CardHeader>
             <CardBody className="p-6 text-xs space-y-3">
@@ -1221,9 +1229,22 @@ export default function TeacherDetail() {
                   {teacher.registrationFee?.transactionRef || 'None'}
                 </span>
               </div>
+              {teacher.registrationPaymentMeta && (
+                <div className="flex justify-between items-center">
+                  <span className="text-muted-foreground font-medium">Gateway Mode</span>
+                  <span className={`font-semibold ${teacher.registrationPaymentMeta.mode === 'test' ? 'text-amber-700' : 'text-foreground'}`}>
+                    {teacher.registrationPaymentMeta.mode === 'test' ? 'Razorpay Test Mode' : 'Razorpay Live'}
+                  </span>
+                </div>
+              )}
               {teacher.registrationFee?.isTestModePayment && !teacher.registrationFee?.deductedAmount && (
                 <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] leading-snug">
-                  <b>Test-Mode Payment:</b> Marked temporary for system checking. ₹{(teacher.registrationFee?.amount ?? 1000).toLocaleString('en-IN')} will be deducted once on 1st tuition payout.
+                  <b>Test-Mode Payment Active:</b> Marked temporary for system checking. ₹{(teacher.registrationFee?.amount ?? 1000).toLocaleString('en-IN')} will be deducted once on 1st tuition payout.
+                </div>
+              )}
+              {!teacher.registrationFee?.isTestModePayment && teacher.registrationPaymentMeta?.mode === 'test' && !teacher.registrationFee?.deductedAmount && (
+                <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-[11px] leading-snug">
+                  <b>Test Gateway Detected:</b> This payment used Razorpay Test Mode (no real money). Click below to mark for 1st payout deduction.
                 </div>
               )}
               {teacher.registrationFee?.status === 'paid' && !teacher.registrationFee?.deductedAmount && (
@@ -1231,36 +1252,10 @@ export default function TeacherDetail() {
                   size="sm"
                   variant={teacher.registrationFee?.isTestModePayment ? 'outline' : 'warning'}
                   className="w-full"
-                  onClick={async () => {
-                    try {
-                      const next = !teacher.registrationFee?.isTestModePayment
-                      const res = await updateTeacher(teacher.id, {
-                        registrationFee: {
-                          ...teacher.registrationFee,
-                          isTestModePayment: next,
-                          recoveryMode: next ? 'deduct_from_first_payout' : 'none',
-                        },
-                      })
-                      setTeacher(res?.doc || res || {
-                        ...teacher,
-                        registrationFee: {
-                          ...teacher.registrationFee,
-                          isTestModePayment: next,
-                          recoveryMode: next ? 'deduct_from_first_payout' : 'none',
-                        },
-                      })
-                      setSaveSuccess(
-                        next
-                          ? 'Marked as Test-Mode Payment. ₹1,000 will be deducted from 1st tuition payout.'
-                          : 'Reverted to normal paid registration fee.',
-                      )
-                    } catch (err) {
-                      setSaveError(err.message || 'Could not update registration fee mode.')
-                    }
-                  }}
+                  onClick={() => setTestFeeModalOpen(true)}
                 >
                   {teacher.registrationFee?.isTestModePayment
-                    ? 'Revert to Real Paid Fee'
+                    ? 'Test-Mode Active · Manage / Revert'
                     : 'Mark as Test-Mode Pay (Deduct 1st Payout)'}
                 </Button>
               )}
@@ -1433,6 +1428,45 @@ export default function TeacherDetail() {
   </Tabs>
   <div style={{ marginTop: 20 }}><TeacherFeedbackCard teacherId={id} /></div>
   {previewDoc && <DocumentPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />}
+  {testFeeModalOpen && (
+    <TestModeFeeModal
+      teacherName={teacher.name}
+      teacherEmail={teacher.email}
+      fee={teacher.registrationFee}
+      paymentMeta={teacher.registrationPaymentMeta}
+      saving={savingTestFee}
+      onClose={() => setTestFeeModalOpen(false)}
+      onConfirm={async () => {
+        setSavingTestFee(true)
+        try {
+          const next = !teacher.registrationFee?.isTestModePayment
+          const res = await updateTeacher(teacher.id, {
+            registrationFee: {
+              ...teacher.registrationFee,
+              isTestModePayment: next,
+              recoveryMode: next ? 'deduct_from_first_payout' : 'none',
+            },
+          })
+          const nextTeacher = res?.doc || res || teacher
+          setTeacher((prev) => ({
+            ...prev,
+            ...nextTeacher,
+            registrationPaymentMeta: prev?.registrationPaymentMeta || null,
+          }))
+          setSaveSuccess(
+            next
+              ? 'Marked as Test-Mode Payment. ₹1,000 will be deducted from 1st tuition payout.'
+              : 'Reverted to normal paid registration fee.',
+          )
+          setTestFeeModalOpen(false)
+        } catch (err) {
+          setSaveError(err.message || 'Could not update registration fee mode.')
+        } finally {
+          setSavingTestFee(false)
+        }
+      }}
+    />
+  )}
 </div>
   )
 }

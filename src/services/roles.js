@@ -1,5 +1,6 @@
 /** Staff roles of the CRM (admin side) and what each one is for. Mirrors the API's lib/permissions.ts. */
 export const STAFF_ROLES = [
+  'assessment_manager',
   'course_manager',
   'operations_manager',
   'student_counselor',
@@ -12,6 +13,7 @@ export const ADMIN_ROLES = ['super_admin', ...STAFF_ROLES]
 
 export const ROLE_LABELS = {
   super_admin: 'Super Admin',
+  assessment_manager: 'Assessment Manager',
   course_manager: 'Course Manager',
   operations_manager: 'Operations Manager',
   student_counselor: 'Student Counselor',
@@ -25,6 +27,7 @@ export const ROLE_LABELS = {
 
 export const ROLE_SUMMARY = {
   super_admin: 'Full access to everything, including user management, payments, and system operations.',
+  assessment_manager: 'Dedicated assessment studio: create & manage class-wise, code-wise question papers (Psychology, Interest, Creativity, Academic).',
   course_manager: 'Dedicated course studio: create & curate skill courses, categories, roadmaps, and sales analytics.',
   operations_manager: 'Runs day-to-day operations: enquiries, students, teachers, tests, allocation and mail. Can view analytics. No payments or user management.',
   student_counselor: 'Handles parents and students: enquiries, students, tests and teacher allocation. Can see teachers. No payments, analytics or teacher onboarding.',
@@ -49,14 +52,16 @@ export const MODULE_LABELS = {
   analytics: 'Google Analytics',
   users: 'User management',
   courses: 'Course Management',
+  question_papers: 'Question Papers',
 }
 
 /** Single source of truth for role -> home route. */
 export const ROLE_HOME = {
   teacher: '/teacher',
   student: '/student',
+  assessment_manager: '/admin/assessment-dashboard',
   course_manager: '/admin/course-dashboard',
-  ...Object.fromEntries(ADMIN_ROLES.map((r) => [r, r === 'course_manager' ? '/admin/course-dashboard' : '/admin'])),
+  ...Object.fromEntries(ADMIN_ROLES.map((r) => [r, r === 'course_manager' ? '/admin/course-dashboard' : r === 'assessment_manager' ? '/admin/assessment-dashboard' : '/admin'])),
 }
 
 export const homeForRole = (role) => ROLE_HOME[role] || null

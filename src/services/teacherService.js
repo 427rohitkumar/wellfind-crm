@@ -34,13 +34,20 @@ function normalizeTeacherDoc(doc) {
         ? doc.teacherEnquiry?.id
         : doc.teacherEnquiry,
     approvalStatus: doc.approvalStatus || 'approved',
+    isTestRecord: Boolean(doc.isTestRecord),
+    registrationPaymentMeta: doc.registrationPaymentMeta || null,
     registrationFee: {
       status: fee.status || 'pending',
       amount: fee.amount ?? 1000,
       currency: fee.currency || 'INR',
       year: fee.year || '2026–2027',
       paymentDate: fee.paymentDate || 'Pending',
+      expiresAt: fee.expiresAt || null,
       transactionRef: fee.transactionRef || 'None',
+      recoveryMode: fee.recoveryMode || 'none',
+      deductedAmount: typeof fee.deductedAmount === 'number' ? fee.deductedAmount : 0,
+      deductedAt: fee.deductedAt || null,
+      isTestModePayment: Boolean(fee.isTestModePayment),
     },
     kyc: {
       status: kyc.status || 'verified',

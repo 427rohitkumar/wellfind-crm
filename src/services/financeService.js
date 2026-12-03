@@ -24,6 +24,7 @@ export const getFinanceRevenue = (params) => call(`/api/business-finance/revenue
 export const listFinanceExpenses = (params) => call(`/api/business-finance/expenses${qs(params)}`)
 export const createFinanceExpense = (body) => call('/api/business-finance/expenses', json('POST', body))
 export const updateFinanceExpense = (id, body) => call(`/api/business-finance/expenses/${id}`, json('PATCH', body))
+export const deleteFinanceExpense = (id) => call(`/api/business-finance/expenses/${id}`, { method: 'DELETE' })
 export const runRecurringExpenses = () => call('/api/business-finance/expenses/recurring', json('POST', {}))
 
 export const getTeacherCommissions = (params) => call(`/api/business-finance/teacher-commissions${qs(params)}`)

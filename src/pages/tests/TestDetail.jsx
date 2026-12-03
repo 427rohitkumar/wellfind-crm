@@ -12,6 +12,7 @@ import {
   LEVEL_LABEL, TEST_MODES, TEST_STATUS_LABEL,
   convertStudentEnquiry, createTestPaymentLink, getEnquiryTest, listTesters, updateEnquiryTest,
 } from '@/services/adminApi'
+import { listQuestionPapers } from '@/services/questionPaperService'
 import { ModeBadge } from './Tests'
 import { PAY_VARIANT, STATUS_VARIANT, fmtWhen } from './testShared'
 
@@ -62,10 +63,11 @@ export default function TestDetail() {
   const navigate = useNavigate()
   const { data: t, setData, error, loading } = useLoad(() => getEnquiryTest(id), [id])
   const testers = useLoad(() => listTesters(), [])
+  const papers = useLoad(() => listQuestionPapers({ status: 'published' }), [])
 
   const [msg, setMsg] = useState({ ok: '', err: '' })
   const [busy, setBusy] = useState('')
-  const [form, setForm] = useState({ tester: '', scheduledAt: '', venue: '', schedulingNote: '' })
+  const [form, setForm] = useState({ tester: '', questionPaper: '', testerSharePercent: '', scheduledAt: '', venue: '', schedulingNote: '' })
   const [rep, setRep] = useState({ iqScore: '', creativityScore: '', academicScore: '', strengths: '', improvementAreas: '', recommendation: '', hoursPerWeek: '', testerNotes: '' })
   const [payRef, setPayRef] = useState('')
   const [payLink, setPayLink] = useState(null)
@@ -76,7 +78,14 @@ export default function TestDetail() {
   useEffect(() => {
     if (!t) return
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setForm({ tester: t.tester?.id ? String(t.tester.id) : '', scheduledAt: toLocalInput(t.scheduledAt), venue: t.venue || '', schedulingNote: t.schedulingNote || '' })
+    setForm({
+      tester: t.tester?.id ? String(t.tester.id) : '',
+      questionPaper: t.questionPaperId ? String(t.questionPaperId) : '',
+      testerSharePercent: String(t.testerSharePercent ?? (t.mode === 'physical' ? 80 : 20)),
+      scheduledAt: toLocalInput(t.scheduledAt),
+      venue: t.venue || '',
+      schedulingNote: t.schedulingNote || '',
+    })
     const r = t.report || {}
     setRep({
       iqScore: r.iqScore ?? '', creativityScore: r.creativityScore ?? '', academicScore: r.academicScore ?? '',
@@ -150,18 +159,32 @@ export default function TestDetail() {
 
   const saveSchedule = () => {
     if (!form.scheduledAt) return setMsg({ ok: '', err: 'Choose a date and time.' })
-    const body = { scheduledAt: new Date(form.scheduledAt).toISOString(), schedulingNote: form.schedulingNote }
-    if (physical) {
-      body.tester = form.tester ? Number(form.tester) : null
-      body.venue = form.venue
+    const pct = Number(form.testerSharePercent)
+    if (!Number.isFinite(pct) || pct < 0 || pct > 100) return setMsg({ ok: '', err: 'Enter a valid teacher commission % (0–100).' })
+    const body = {
+      scheduledAt: new Date(form.scheduledAt).toISOString(),
+      schedulingNote: form.schedulingNote,
+      tester: form.tester ? Number(form.tester) : null,
+      questionPaper: form.questionPaper ? Number(form.questionPaper) : null,
+      testerSharePercent: pct,
     }
-    return act('schedule', body, 'Schedule saved.')
+    if (physical) body.venue = form.venue
+    return act('schedule', body, 'Schedule & commission saved.')
   }
   const confirmSchedule = async () => {
     if (!form.scheduledAt) return setMsg({ ok: '', err: 'Choose a date and time.' })
-    const body = { scheduledAt: new Date(form.scheduledAt).toISOString(), schedulingNote: form.schedulingNote, status: 'scheduled' }
-    if (physical) { body.tester = form.tester ? Number(form.tester) : null; body.venue = form.venue }
-    return act('schedule', body, physical ? 'Teacher allocated and test scheduled.' : 'Online test scheduled.')
+    const pct = Number(form.testerSharePercent)
+    if (!Number.isFinite(pct) || pct < 0 || pct > 100) return setMsg({ ok: '', err: 'Enter a valid teacher commission % (0–100).' })
+    const body = {
+      scheduledAt: new Date(form.scheduledAt).toISOString(),
+      schedulingNote: form.schedulingNote,
+      tester: form.tester ? Number(form.tester) : null,
+      questionPaper: form.questionPaper ? Number(form.questionPaper) : null,
+      testerSharePercent: pct,
+      status: 'scheduled',
+    }
+    if (physical) body.venue = form.venue
+    return act('schedule', body, form.tester ? 'Teacher allocated and test scheduled.' : 'Online test scheduled.')
   }
 
   const moveToStudents = async () => {
@@ -347,8 +370,8 @@ export default function TestDetail() {
               {!locked && (
                 <>
                   {t.payment.status === 'pending' && (
-                    <div className="mb-3 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                      <div className="flex flex-wrap gap-2">
+                    <div style={{ marginTop: 12, marginBottom: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                         <Button size="sm" loading={busy === 'wa-link'} onClick={() => handlePaymentLink(true)}>
                           <MessageCircle size={14} /> Send Payment Link on WhatsApp
                         </Button>
@@ -377,17 +400,58 @@ export default function TestDetail() {
           {/* Schedule */}
           {!locked && ['requested', 'scheduled'].includes(t.status) && (
             <Card>
-              <div className="wf-cardhead"><h3><Clock size={18} />{physical ? 'Teacher & schedule' : 'Schedule'}</h3></div>
+              <div className="wf-cardhead"><h3><Clock size={18} />Teacher &amp; schedule</h3></div>
               <div className="wf-testpad">
                 {!payOk && <div className="wf-lock"><Lock size={16} />Collect or waive the payment first. Scheduling opens after that.</div>}
-                {physical && (
-                  <FormRow label="Teacher" hint="Only teacher accounts can take a physical test.">
-                    <select className={inputCls} disabled={!payOk} value={form.tester} onChange={(e) => setForm({ ...form, tester: e.target.value })}>
-                      <option value="">Select a teacher…</option>
-                      {(testers.data?.docs || []).map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
-                    </select>
-                  </FormRow>
-                )}
+                <FormRow
+                  label="Teacher"
+                  hint="Select a teacher account to assign this test (online or offline)."
+                >
+                  <select className={inputCls} disabled={!payOk} value={form.tester} onChange={(e) => setForm({ ...form, tester: e.target.value })}>
+                    <option value="">{physical ? 'Select a teacher…' : 'Select a teacher (optional for online)…'}</option>
+                    {(testers.data?.docs || []).map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
+                  </select>
+                </FormRow>
+                <FormRow
+                  label="Question Paper"
+                  hint={`For ${t.student?.name || 'Student'} (${t.student?.studentClass || 'Class'}) — teacher prints (offline) or generates test link (online) after confirming.`}
+                >
+                  <select className={inputCls} disabled={!payOk} value={form.questionPaper} onChange={(e) => setForm({ ...form, questionPaper: e.target.value })}>
+                    <option value="">Select published question paper…</option>
+                    {(papers.data?.docs || []).map((p) => {
+                      const matchesStudent = t.student?.studentClass && p.studentClass === t.student.studentClass
+                      return (
+                        <option key={p.id} value={p.id}>
+                          {matchesStudent ? '★ ' : ''}{p.code} — {p.title} ({p.studentClass}){matchesStudent ? ` · Matches ${t.student.studentClass}` : ''}
+                        </option>
+                      )
+                    })}
+                  </select>
+                </FormRow>
+                {(() => {
+                  const pct = Math.max(0, Math.min(100, Number(form.testerSharePercent || 0)))
+                  const fee = Number(t.fee || 0)
+                  const teacherAmt = ((fee * pct) / 100).toFixed(2)
+                  const wellfindAmt = (fee - (fee * pct) / 100).toFixed(2)
+                  return (
+                    <FormRow
+                      label="Teacher Commission (%)"
+                      hint={`Teacher earns ₹${teacherAmt} · Wellfind keeps ₹${wellfindAmt} (of ₹${fee}) on completion.`}
+                    >
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="1"
+                        className={inputCls}
+                        disabled={!payOk}
+                        value={form.testerSharePercent}
+                        onChange={(e) => setForm({ ...form, testerSharePercent: e.target.value })}
+                        placeholder={physical ? '80' : '20'}
+                      />
+                    </FormRow>
+                  )
+                })()}
                 <FormRow label={physical ? 'Date & time' : 'Quiz date & time'}>
                   <input type="datetime-local" className={inputCls} disabled={!payOk} value={form.scheduledAt} onChange={(e) => setForm({ ...form, scheduledAt: e.target.value })} />
                 </FormRow>
@@ -411,7 +475,7 @@ export default function TestDetail() {
               <div className="wf-cardhead"><h3><Clock size={18} />Schedule</h3></div>
               <dl className="wf-info">
                 <div><dt>When</dt><dd>{fmtWhen(t.scheduledAt)}</dd></div>
-                {physical && <div><dt>Teacher</dt><dd>{t.tester?.email || '—'}</dd></div>}
+                {t.tester?.email && <div><dt>Teacher</dt><dd>{t.tester.email}</dd></div>}
                 {physical && <div><dt>Address</dt><dd><MapPin size={14} />{t.venue || '—'}</dd></div>}
               </dl>
             </Card>

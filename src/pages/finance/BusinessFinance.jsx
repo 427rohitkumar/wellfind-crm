@@ -16,6 +16,7 @@ import {
   Users,
 } from 'lucide-react'
 import { Button } from '@/components/ui'
+import ConfirmModal from '@/components/ui/ConfirmModal'
 import { inputCls } from '@/pages/admin/useLoad'
 import { apiRequest } from '@/services/apiClient'
 import OverviewTab from './OverviewTab'
@@ -64,6 +65,8 @@ export default function BusinessFinance() {
   const [refreshTick, setRefreshTick] = useState(0)
   const [testSummary, setTestSummary] = useState(null)
   const [clearingTests, setClearingTests] = useState(false)
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false)
+  const [clearAlert, setClearAlert] = useState(null)
 
   useEffect(() => {
     let active = true
@@ -78,15 +81,15 @@ export default function BusinessFinance() {
   const handleClearTestRecords = async () => {
     const count = testSummary?.totalTagged || 0
     if (!count) return
-    if (!window.confirm(`Clear ${count} tagged Test Record(s) and their linked test allocations, payments, and ledger entries? Real data will not be touched.`)) {
-      return
-    }
     setClearingTests(true)
     try {
       await apiRequest('/api/admin/test-records', { method: 'DELETE' })
+      setClearConfirmOpen(false)
+      setClearAlert({ title: 'Test Records Cleared', message: `${count} tagged test record(s) and their linked data were removed.`, variant: 'success' })
       setRefreshTick((n) => n + 1)
     } catch (err) {
-      window.alert(err?.message || 'Failed to clear test records.')
+      setClearConfirmOpen(false)
+      setClearAlert({ title: 'Cleanup Failed', message: err?.message || 'Failed to clear test records.', variant: 'danger' })
     } finally {
       setClearingTests(false)
     }
@@ -150,7 +153,7 @@ export default function BusinessFinance() {
             </Button>
           )}
           {testSummary?.totalTagged > 0 && (
-            <Button size="sm" variant="warning" onClick={handleClearTestRecords} disabled={clearingTests}>
+            <Button size="sm" variant="warning" onClick={() => setClearConfirmOpen(true)} disabled={clearingTests}>
               <Trash2 size={14} style={{ marginRight: 5 }} />
               {clearingTests ? 'Clearing…' : `Clear Test Records (${testSummary.totalTagged})`}
             </Button>
@@ -187,6 +190,26 @@ export default function BusinessFinance() {
       {activeTab === 'forecast' && <ForecastCalculatorTab refreshTick={refreshTick} />}
       {activeTab === 'reports' && <FinancialReportsTab {...filterProps} />}
       {activeTab === 'settings' && <FinancialSettingsTab refreshTick={refreshTick} />}
+
+      <ConfirmModal
+        open={clearConfirmOpen}
+        title="Clear All Tagged Test Records?"
+        message={`Clear ${testSummary?.totalTagged || 0} tagged Test Record(s) and their linked test allocations, payments, and ledger entries? Real data will not be touched.`}
+        confirmLabel="Yes, Clear Test Data"
+        variant="warning"
+        loading={clearingTests}
+        onConfirm={handleClearTestRecords}
+        onClose={() => !clearingTests && setClearConfirmOpen(false)}
+      />
+
+      <ConfirmModal
+        open={Boolean(clearAlert)}
+        title={clearAlert?.title || 'Notice'}
+        message={clearAlert?.message || ''}
+        variant={clearAlert?.variant || 'success'}
+        alertOnly
+        onClose={() => setClearAlert(null)}
+      />
     </div>
   )
 }

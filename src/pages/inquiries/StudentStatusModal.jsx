@@ -100,8 +100,9 @@ export function StudentStatusModal({ enquiry, targetStatus, onClose, onDone }) {
             testSkippedAt: new Date().toISOString(),
             ...(mergedNotes ? { adminNotes: mergedNotes } : {}),
           }
-          const res = await updateStudentEnquiry(enquiry.id, payload)
-          onDone({ kind: 'updated', doc: res?.doc || res, enquiryId: enquiry.id })
+          await updateStudentEnquiry(enquiry.id, payload)
+          const convRes = await convertStudentEnquiry(enquiry.id, {})
+          onDone({ kind: 'converted', studentId: convRes?.student?.id, enquiryId: enquiry.id })
           return
         }
         if (mergedNotes || enquiry.testSkipped) {
@@ -207,7 +208,7 @@ export function StudentStatusModal({ enquiry, targetStatus, onClose, onDone }) {
             {isTest && current === 'test'
               ? 'Open in Tests'
               : isTest && testMode === 'skipped'
-              ? 'Mark Test Skipped'
+              ? 'Skip Test & Move to Students'
               : copy.cta}
           </Button>
         </div>

@@ -34,6 +34,7 @@ const StudentPayments = lazy(() => import('./pages/payouts/StudentPayments'))
 const TeacherPayments = lazy(() => import('./pages/payouts/TeacherPayments'))
 const PayoutReports = lazy(() => import('./pages/payouts/PayoutReports'))
 const BusinessFinance = lazy(() => import('./pages/finance/BusinessFinance'))
+const LogsAndAudits = lazy(() => import('./pages/admin/LogsAndAudits'))
 const Profile = lazy(() => import('./pages/profile/Profile'))
 
 // Teacher pages
@@ -57,6 +58,9 @@ const StudentProfile = lazy(() => import('./pages/student/StudentProfile'))
 // Auth pages
 import Login from './pages/auth/Login'
 const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword'))
+const AssessmentManagerDashboard = lazy(() => import('./pages/admin/AssessmentManagerDashboard'))
+const QuestionPapers = lazy(() => import('./pages/admin/QuestionPapers'))
+const QuestionPaperEditor = lazy(() => import('./pages/admin/QuestionPaperEditor'))
 
 // Error pages
 const Error403 = lazy(() => import('./pages/errors/Error403'))
@@ -74,6 +78,9 @@ function AdminHome() {
   const currentRole = activeRole || user?.activeRole || user?.role
   if (currentRole === 'course_manager') {
     return <Navigate to="/admin/course-dashboard" replace />
+  }
+  if (currentRole === 'assessment_manager') {
+    return <Navigate to="/admin/assessment-dashboard" replace />
   }
   return <Dashboard />
 }
@@ -93,6 +100,10 @@ function App() {
       <Route element={<ProtectedRoute allowedRoles={ADMIN_ROLES} />}>
         <Route element={<Layout />}>
           <Route path="admin" element={<AdminHome />} />
+          <Route path="admin/assessment-dashboard" element={G('question_papers', <AssessmentManagerDashboard />)} />
+          <Route path="admin/question-papers" element={G('question_papers', <QuestionPapers />)} />
+          <Route path="admin/question-papers/create" element={G('question_papers', <QuestionPaperEditor />)} />
+          <Route path="admin/question-papers/:id/edit" element={G('question_papers', <QuestionPaperEditor />)} />
           <Route path="admin/course-dashboard" element={G('courses', <CourseManagerDashboard />)} />
           <Route path="admin/google-analytics" element={G('analytics', <WebsiteAnalytics />)} />
 
@@ -126,6 +137,8 @@ function App() {
           {/* Business Finance Control Room */}
           <Route path="admin/business-finance" element={G('business_finance', <BusinessFinance />)} />
           <Route path="admin/business-finance/:tab" element={G('business_finance', <BusinessFinance />)} />
+          <Route path="admin/logs-audits" element={<LogsAndAudits />} />
+          <Route path="admin/logs-audits/:tab" element={<LogsAndAudits />} />
 
           <Route path="admin/profile" element={<Profile />} />
 
