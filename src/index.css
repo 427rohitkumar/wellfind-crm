@@ -4337,6 +4337,8 @@ tr.table__row--selected > .smart-table-sticky-actions {
 .wf-pageloader__label { font-size: 13px; font-weight: 500; color: var(--color-muted-foreground); letter-spacing: -0.01em; }
 .wf-tableloader { display: block; width: 100%; }
 .wf-spinner { flex: none; vertical-align: middle; }
+@keyframes wf-spin { to { transform: rotate(360deg); } }
+.wf-spin { animation: wf-spin 0.65s linear infinite; }
 [data-theme='dark'] .wf-tableloader linearGradient stop:nth-child(1), .dark .wf-tableloader linearGradient stop:nth-child(1) { stop-color: #243046; }
 
 /* ===== Alert banner (alertBanner.html) ===== */

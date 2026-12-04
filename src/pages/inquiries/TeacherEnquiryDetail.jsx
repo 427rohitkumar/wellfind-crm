@@ -1144,7 +1144,6 @@ function ApplicationFlow({ status, feeStatus }) {
 function RegistrationFeeCard({ enquiry, locked, onSaved, onError }) {
   const fee = enquiry.registrationFee || {}
   const [status, setStatus] = useState(fee.status === 'submitted' ? 'paid' : fee.status || 'pending')
-  const [recoveryMode, setRecoveryMode] = useState(fee.recoveryMode || 'deduct_from_first_payout')
   const [ref, setRef] = useState(fee.transactionRef || '')
   const [notes, setNotes] = useState(fee.notes || '')
   const [saving, setSaving] = useState(false)
@@ -1152,6 +1151,10 @@ function RegistrationFeeCard({ enquiry, locked, onSaved, onError }) {
   const [editingSkipped, setEditingSkipped] = useState(false)
 
   const save = async () => {
+    if (status === 'paid' && !/^pay_[A-Za-z0-9]+$/.test(ref.trim())) {
+      onError('Enter a valid Razorpay Payment ID (e.g. pay_xxx) to verify and mark Paid.')
+      return
+    }
     setSaving(true)
     try {
       const res = await updateTeacherEnquiry(enquiry.id, {
@@ -1161,7 +1164,7 @@ function RegistrationFeeCard({ enquiry, locked, onSaved, onError }) {
           transactionRef: ref.trim(),
           notes: notes.trim(),
           paymentDate: status === 'paid' ? (fee.paymentDate || new Date().toISOString()) : null,
-          recoveryMode: status === 'waived' ? recoveryMode : 'none',
+          recoveryMode: status === 'waived' ? 'deduct_from_first_payout' : 'none',
         },
       })
       onSaved(res?.doc || res)
@@ -1349,39 +1352,33 @@ function RegistrationFeeCard({ enquiry, locked, onSaved, onError }) {
           ))}
         </div>
         {status === 'paid' && (
-          <input className="input field__input w-full" placeholder="Transaction / receipt reference (optional)" maxLength={200} value={ref} onChange={(e) => setRef(e.target.value)} disabled={locked || saving} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <input
+              className="input field__input w-full"
+              placeholder="Razorpay Payment ID (required, e.g. pay_...)"
+              maxLength={200}
+              value={ref}
+              onChange={(e) => setRef(e.target.value)}
+              disabled={locked || saving}
+              style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 13 }}
+            />
+            <span className="wf-muted" style={{ fontSize: 11.5 }}>
+              Verified live against your Razorpay account (no extra fee). Unverified payments cannot be marked Paid.
+            </span>
+          </div>
         )}
         {status === 'waived' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 10px', borderRadius: 8, background: 'var(--color-muted, #f8fafc)', border: '1px solid var(--color-border, #e2e8f0)', fontSize: 12 }}>
-            <span style={{ fontWeight: 600 }}>How should this ₹{Number(fee.amount ?? 1000).toLocaleString('en-IN')} annual fee be handled?</span>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-              <input
-                type="radio"
-                name="reg-recovery-mode"
-                value="deduct_from_first_payout"
-                checked={recoveryMode === 'deduct_from_first_payout'}
-                onChange={() => setRecoveryMode('deduct_from_first_payout')}
-                disabled={locked || saving}
-              />
-              <span>Deduct ₹{Number(fee.amount ?? 1000).toLocaleString('en-IN')} from 1st Tuition Payout (1-year fee)</span>
-            </label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-              <input
-                type="radio"
-                name="reg-recovery-mode"
-                value="none"
-                checked={recoveryMode === 'none'}
-                onChange={() => setRecoveryMode('none')}
-                disabled={locked || saving}
-              />
-              <span>Waive completely (no deduction)</span>
-            </label>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '10px 12px', borderRadius: 8, background: 'var(--color-muted, #f8fafc)', border: '1px solid var(--color-border, #e2e8f0)', fontSize: 12 }}>
+            <span style={{ fontWeight: 700, color: '#0f172a' }}>Deduct ₹{Number(fee.amount ?? 1000).toLocaleString('en-IN')} from 1st Tuition Payout</span>
+            <span style={{ color: '#475569' }}>
+              Upfront payment will be skipped. The ₹{Number(fee.amount ?? 1000).toLocaleString('en-IN')} annual registration fee will be automatically deducted once from the teacher&apos;s first tuition payout.
+            </span>
           </div>
         )}
         <textarea className="input field__input w-full" rows={2} placeholder={status === 'waived' ? 'Why is the fee skipped? (optional)' : 'Notes (optional)'} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} disabled={locked || saving} />
         {!locked && (
-          <Button variant="primary" className="w-full" onClick={save} disabled={saving || (status === (fee.status || 'pending') && recoveryMode === (fee.recoveryMode || 'deduct_from_first_payout') && ref === (fee.transactionRef || '') && notes === (fee.notes || ''))}>
-            {saving ? <Spinner size={15} /> : 'Save fee status'}
+          <Button variant="primary" className="w-full" onClick={save} disabled={saving || (status === (fee.status || 'pending') && ref === (fee.transactionRef || '') && notes === (fee.notes || ''))}>
+            {saving ? <Spinner size={15} /> : status === 'paid' ? 'Verify & Mark Paid' : status === 'waived' ? 'Skip & Deduct from 1st Payout' : 'Save fee status'}
           </Button>
         )}
         {fee.status !== 'paid' && fee.status !== 'waived' && !locked && (
@@ -1436,22 +1433,135 @@ function CredentialsNotice({ creds, onClose }) {
     }
   }
   return (
-    <div className={`wf-acct ${creds.mailSent ? 'wf-acct--done' : 'wf-acct--warn'}`}>
-      <div className="wf-acct__head">
-        <Check size={16} />
-        <div>
-          <b>{creds.mailSent ? 'Account created and credentials emailed' : 'Account created. Email not sent'}</b>
-          <span>{creds.mailSent ? `Congratulations email sent to ${creds.email} with credentials and forgot-password instructions.` : 'SMTP is not set up yet, so share these credentials with the teacher yourself. They are shown only now.'}</span>
+    <div
+      style={{
+        padding: 14,
+        borderRadius: 12,
+        border: `1px solid ${creds.mailSent ? '#86efac' : '#fcd34d'}`,
+        background: creds.mailSent ? '#f0fdf4' : '#fffbeb',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 10,
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0 }}>
+          <span
+            style={{
+              width: 22,
+              height: 22,
+              borderRadius: '50%',
+              background: creds.mailSent ? '#16a34a' : '#d97706',
+              color: '#fff',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+              marginTop: 1,
+            }}
+          >
+            <Check size={13} />
+          </span>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: '#0f172a', lineHeight: 1.3 }}>
+              {creds.mailSent ? 'Account created & credentials emailed' : 'Account created (email not sent)'}
+            </div>
+            <div style={{ fontSize: 11.5, color: '#475569', marginTop: 2, lineHeight: 1.4, wordBreak: 'break-word' }}>
+              {creds.mailSent
+                ? `Sent to ${creds.email} with login & forgot-password steps.`
+                : 'SMTP not configured — share these credentials with the teacher.'}
+            </div>
+          </div>
         </div>
-        <button type="button" className="wf-acct__x" onClick={onClose} aria-label="Dismiss"><X size={14} /></button>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Dismiss"
+          style={{
+            background: 'transparent',
+            border: 0,
+            padding: 4,
+            borderRadius: 6,
+            color: '#64748b',
+            cursor: 'pointer',
+            flexShrink: 0,
+            display: 'inline-flex',
+          }}
+        >
+          <X size={15} />
+        </button>
       </div>
-      <div className="wf-acct__creds">
-        <div><small>Email</small><code>{creds.email}</code></div>
-        <div><small>Temporary Password</small><code>{creds.password}</code></div>
-        <button type="button" onClick={copy}><Copy size={14} />{copied ? 'Copied' : 'Copy'}</button>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div
+          style={{
+            padding: '8px 10px',
+            borderRadius: 8,
+            background: '#ffffff',
+            border: '1px solid #e2e8f0',
+          }}
+        >
+          <div style={{ fontSize: 10.5, fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            Email
+          </div>
+          <code style={{ display: 'block', marginTop: 2, fontSize: 12.5, fontWeight: 600, color: '#0f172a', wordBreak: 'break-all' }}>
+            {creds.email}
+          </code>
+        </div>
+
+        <div
+          style={{
+            padding: '8px 10px',
+            borderRadius: 8,
+            background: '#ffffff',
+            border: '1px solid #e2e8f0',
+          }}
+        >
+          <div style={{ fontSize: 10.5, fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            Temporary Password
+          </div>
+          <code style={{ display: 'block', marginTop: 2, fontSize: 12.5, fontWeight: 600, color: '#0f172a', wordBreak: 'break-all' }}>
+            {creds.password}
+          </code>
+        </div>
+
+        <button
+          type="button"
+          onClick={copy}
+          style={{
+            width: '100%',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+            padding: '7px 12px',
+            borderRadius: 8,
+            border: `1px solid ${copied ? '#22c55e' : '#cbd5e1'}`,
+            background: copied ? '#dcfce7' : '#ffffff',
+            color: copied ? '#15803d' : '#0f172a',
+            fontSize: 12,
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
+        >
+          {copied ? <Check size={14} /> : <Copy size={14} />}
+          {copied ? 'Copied Credentials' : 'Copy Credentials'}
+        </button>
       </div>
-      <div style={{ marginTop: 8, padding: '6px 10px', background: '#FFFBEB', borderRadius: 6, border: '1px solid #FCD34D', fontSize: 11.5, color: '#92400E' }}>
-        ⚠️ <b>Temporary Password:</b> Instruct the teacher to use &ldquo;Forgot Password&rdquo; on the login page to set their own permanent password before first login.
+
+      <div
+        style={{
+          padding: '8px 10px',
+          background: '#fffbeb',
+          borderRadius: 8,
+          border: '1px solid #fde68a',
+          borderLeft: '3px solid #f59e0b',
+          fontSize: 11.5,
+          color: '#92400e',
+          lineHeight: 1.45,
+        }}
+      >
+        <b>Note:</b> Instruct the teacher to use &ldquo;Forgot Password&rdquo; on the login page to set their permanent password before first login.
       </div>
     </div>
   )

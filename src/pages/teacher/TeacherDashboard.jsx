@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { PageLoader } from '@/components/ui/Loaders'
 import { Link } from 'react-router-dom'
 import {
@@ -43,6 +44,13 @@ function Stat({ icon: Icon, label, value, note, tone = 'primary' }) {
 export default function TeacherDashboard() {
   const { user } = useAuth()
   const { data: app, loading, error, reload } = useLoad(getMyApplication, [])
+  const [spinning, setSpinning] = useState(false)
+
+  const handleRefresh = () => {
+    setSpinning(true)
+    reload()
+    setTimeout(() => setSpinning(false), 650)
+  }
 
   useAutoRefreshPendingApproval(app, reload)
 
@@ -86,7 +94,9 @@ export default function TeacherDashboard() {
           <p className="page__description">{app ? `${app.primarySubject} · ${app.teachingLocality}` : 'Wellfind Academic Teacher Portal'}</p>
         </div>
         <div className="page__action">
-          <Button variant="outline" onClick={reload}><RefreshCw size={16} style={{ marginRight: 8 }} />Refresh</Button>
+          <Button variant="outline" onClick={handleRefresh} disabled={loading || spinning}>
+            <RefreshCw size={16} className={loading || spinning ? 'wf-spin' : ''} style={{ marginRight: 8 }} />Refresh
+          </Button>
         </div>
       </header>
 

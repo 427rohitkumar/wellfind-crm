@@ -19,6 +19,13 @@ const inputCls = 'input field__input w-full'
 export default function TeacherApplication() {
   const { data: app, loading, error, reload } = useLoad(getMyApplication, [])
   const [msg, setMsg] = useState({ error: '', success: '' })
+  const [spinning, setSpinning] = useState(false)
+
+  const handleRefresh = () => {
+    setSpinning(true)
+    reload()
+    setTimeout(() => setSpinning(false), 650)
+  }
 
   useAutoRefreshPendingApproval(app, reload)
 
@@ -49,8 +56,8 @@ export default function TeacherApplication() {
           <p className="page__description">Follow your application, upload your documents and complete the registration payment.</p>
         </div>
         <div className="page__actions">
-          <Button variant="outline" size="sm" onClick={reload} disabled={loading}>
-            <RefreshCw size={15} className={`mr-1 ${loading ? 'animate-spin' : ''}`} /> Refresh
+          <Button variant="outline" size="sm" onClick={handleRefresh} disabled={loading || spinning}>
+            <RefreshCw size={15} className={loading || spinning ? 'wf-spin' : ''} style={{ marginRight: 6 }} /> Refresh
           </Button>
         </div>
       </header>
