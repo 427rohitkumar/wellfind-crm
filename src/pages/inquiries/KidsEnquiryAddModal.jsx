@@ -470,7 +470,15 @@ export function KidsEnquiryAddModal({ isOpen, onClose, onSuccess }) {
           ) : (
             <>
               {/* Step Progress Bar */}
-              <div className="student-enquiry-modal-progress">
+              <div
+                style={{
+                  flexShrink: 0,
+                  width: '100%',
+                  padding: '14px 28px',
+                  backgroundColor: '#ffffff',
+                  borderBottom: '1px solid rgba(215, 226, 238, 0.6)',
+                }}
+              >
                 <div style={{ maxWidth: 660, margin: '0 auto' }}>
                   <div
                     style={{

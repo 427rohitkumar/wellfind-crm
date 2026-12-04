@@ -122,6 +122,16 @@ export async function updateTeacherEnquiry(id, data) {
 }
 
 /**
+ * Verify (approve or reject) an uploaded KYC document for a teacher enquiry.
+ */
+export async function verifyTeacherDocument(enquiryId, { documentType, status, rejectionReason }) {
+  return apiRequest(`/api/teacher-enquiries/${enquiryId}/documents/verify`, {
+    method: 'POST',
+    body: JSON.stringify({ documentType, status, rejectionReason }),
+  });
+}
+
+/**
  * Delete a teacher enquiry by ID.
  */
 export async function deleteTeacherEnquiry(id) {

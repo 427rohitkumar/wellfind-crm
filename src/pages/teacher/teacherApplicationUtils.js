@@ -24,6 +24,10 @@ export function buildSteps(app) {
   const shortlisted = ['shortlisted', 'evaluation_completed', 'approved'].includes(s)
   const approved = s === 'approved'
   const rejected = s === 'rejected'
+  const aadhaar = app.documents?.aadhaar
+  const qual = app.documents?.qualification
+  const docsUploaded = Boolean(aadhaar?.uploaded && qual?.uploaded)
+  const docsRejected = aadhaar?.verificationStatus === 'rejected' || qual?.verificationStatus === 'rejected'
 
   return [
     {
@@ -58,8 +62,14 @@ export function buildSteps(app) {
     {
       key: 'approved',
       label: 'Approved',
-      note: approved ? 'Welcome aboard! Your teacher profile is active.' : 'Final approval by the Wellfind team.',
-      state: approved ? 'done' : shortlisted && feeDone && !rejected ? 'active' : 'idle',
+      note: approved
+        ? 'Welcome aboard! Your teacher profile is active.'
+        : docsRejected
+          ? 'Approval pending — uploaded document was rejected. Please re-upload a valid document.'
+          : shortlisted && feeDone && !docsUploaded
+            ? 'Upload both Aadhaar Card & Qualification Certificate for verification.'
+            : 'Final approval by the Wellfind team.',
+      state: approved ? 'done' : docsRejected ? 'blocked' : shortlisted && feeDone && !rejected ? 'active' : 'idle',
       at: reachedAt(app, 'approved'),
     },
   ]

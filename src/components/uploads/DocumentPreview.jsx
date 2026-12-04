@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Download, ExternalLink, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
+import { Check, Download, ExternalLink, RotateCw, XCircle, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '@/components/ui'
 import { Spinner } from '@/components/ui/Loaders'
 import { Modal } from '@/pages/admin/adminUi'
@@ -31,11 +31,14 @@ function setCachedEntry(url, entry) {
  * Preview of a private document, inside a dialog. Images are shown with zoom/rotate and PDFs in a viewer.
  * Caches fetched blobs in memory so reopening a document is instant.
  */
-export function DocumentPreviewModal({ doc, onClose }) {
+export function DocumentPreviewModal({ doc, onClose, verification }) {
   const cached = getCachedEntry(doc.url)
   const [fetched, setFetched] = useState({ url: '', loading: true, error: '', objectUrl: '', kind: '' })
   const [zoom, setZoom] = useState(1)
   const [rotation, setRotation] = useState(0)
+  const [rejectMode, setRejectMode] = useState(false)
+  const [rejectReason, setRejectReason] = useState(verification?.rejectionReason || '')
+  const [verifyError, setVerifyError] = useState('')
 
   useEffect(() => {
     if (getCachedEntry(doc.url)) return undefined
@@ -166,6 +169,148 @@ export function DocumentPreviewModal({ doc, onClose }) {
               <div className="wf-docview__state">This file type cannot be previewed. Use Download.</div>
             )}
           </div>
+
+          {verification && (
+            <div
+              style={{
+                marginTop: 12,
+                padding: '12px 14px',
+                borderRadius: 10,
+                border: `1px solid ${
+                  verification.status === 'approved'
+                    ? '#86efac'
+                    : verification.status === 'rejected'
+                      ? '#fca5a5'
+                      : '#e2e8f0'
+                }`,
+                background:
+                  verification.status === 'approved'
+                    ? '#f0fdf4'
+                    : verification.status === 'rejected'
+                      ? '#fef2f2'
+                      : '#f8fafc',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                <div style={{ fontSize: 12.5, fontWeight: 700, color: '#0f172a' }}>
+                  Document Verification:{' '}
+                  <span
+                    style={{
+                      color:
+                        verification.status === 'approved'
+                          ? '#15803d'
+                          : verification.status === 'rejected'
+                            ? '#b91c1c'
+                            : '#b45309',
+                    }}
+                  >
+                    {verification.status === 'approved'
+                      ? 'Verified / Approved'
+                      : verification.status === 'rejected'
+                        ? 'Rejected'
+                        : 'Pending Verification'}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Button
+                    size="sm"
+                    variant={verification.status === 'approved' ? 'success' : 'outline'}
+                    disabled={verification.busy}
+                    onClick={async () => {
+                      setVerifyError('')
+                      setRejectMode(false)
+                      try {
+                        await verification.onApprove?.()
+                      } catch (err) {
+                        setVerifyError(err.message || 'Could not verify document.')
+                      }
+                    }}
+                  >
+                    <Check size={14} style={{ marginRight: 5 }} />
+                    {verification.status === 'approved' ? 'Verified' : 'Approve Document'}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={verification.status === 'rejected' ? 'danger' : 'outline'}
+                    disabled={verification.busy}
+                    onClick={() => {
+                      setVerifyError('')
+                      setRejectMode((v) => !v)
+                    }}
+                  >
+                    <XCircle size={14} style={{ marginRight: 5 }} />
+                    Reject Document
+                  </Button>
+                </div>
+              </div>
+
+              {verification.status === 'rejected' && verification.rejectionReason && !rejectMode && (
+                <div style={{ fontSize: 12, color: '#991b1b' }}>
+                  <b>Rejection reason:</b> {verification.rejectionReason}
+                </div>
+              )}
+
+              {verifyError && (
+                <div style={{ fontSize: 12, color: '#b91c1c', fontWeight: 600 }}>{verifyError}</div>
+              )}
+
+              {rejectMode && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {['Blurry / unreadable', 'Wrong document uploaded', 'Name / details mismatch', 'Cropped / incomplete'].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setRejectReason(preset)}
+                        style={{
+                          padding: '3px 9px',
+                          borderRadius: 999,
+                          border: '1px solid #fca5a5',
+                          background: '#ffffff',
+                          color: '#991b1b',
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        + {preset}
+                      </button>
+                    ))}
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <input
+                      type="text"
+                      value={rejectReason}
+                      onChange={(e) => setRejectReason(e.target.value)}
+                      placeholder="Enter reason for rejecting this document..."
+                      maxLength={500}
+                      className="input field__input"
+                      style={{ flex: 1, height: 36, fontSize: 12.5 }}
+                    />
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      disabled={verification.busy || !rejectReason.trim()}
+                      onClick={async () => {
+                        setVerifyError('')
+                        try {
+                          await verification.onReject?.(rejectReason.trim())
+                          setRejectMode(false)
+                        } catch (err) {
+                          setVerifyError(err.message || 'Could not reject document.')
+                        }
+                      }}
+                    >
+                      Confirm Reject
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="wf-formfoot" style={{ marginTop: 14, gap: 8 }}>
             <a

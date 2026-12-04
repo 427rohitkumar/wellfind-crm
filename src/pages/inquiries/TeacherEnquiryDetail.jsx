@@ -11,6 +11,7 @@ import { ArrowLeft, ChevronLeft, User, Phone, Mail, MapPin, Clock, GraduationCap
 import {
   getTeacherEnquiryById,
   updateTeacherEnquiry,
+  verifyTeacherDocument,
   downloadTeacherDocument,
   TEACHER_APPLICATION_STATUSES,
   getTeacherStatusOptions
@@ -176,6 +177,7 @@ export default function TeacherEnquiryDetail() {
   const [saveError, setSaveError] = useState('')
   const [downloadingDoc, setDownloadingDoc] = useState('')
   const [previewDoc, setPreviewDoc] = useState(null)
+  const [verifyingDoc, setVerifyingDoc] = useState(false)
 
   // Confirmation modal/state for rejection
   const [showConfirmReject, setShowConfirmReject] = useState(false)
@@ -545,6 +547,47 @@ export default function TeacherEnquiryDetail() {
   const currentUser = getAuthUser()
   const feeStatus = data.registrationFee?.status || 'pending'
   const feeResolved = feeStatus === 'paid' || feeStatus === 'waived'
+  const aadhaarUploaded = Boolean(data.aadhaarDocument && typeof data.aadhaarDocument === 'object' ? data.aadhaarDocument.id : data.aadhaarDocument)
+  const qualUploaded = Boolean(data.qualificationDocument && typeof data.qualificationDocument === 'object' ? data.qualificationDocument.id : data.qualificationDocument)
+  const aadhaarVerifyStatus = (typeof data.aadhaarDocument === 'object' && data.aadhaarDocument?.verificationStatus) || 'pending'
+  const qualVerifyStatus = (typeof data.qualificationDocument === 'object' && data.qualificationDocument?.verificationStatus) || 'pending'
+  const bothDocsUploaded = aadhaarUploaded && qualUploaded
+  const bothDocsVerified = bothDocsUploaded && aadhaarVerifyStatus === 'approved' && qualVerifyStatus === 'approved'
+  const canApprove = feeResolved && bothDocsVerified
+
+  const handleVerifyDoc = async (documentType, status, rejectionReason = '') => {
+    setVerifyingDoc(true)
+    try {
+      const res = await verifyTeacherDocument(id, { documentType, status, rejectionReason })
+      const updatedDoc = res?.data?.document || res?.document || {}
+      const fieldKey = documentType === 'aadhaar' ? 'aadhaarDocument' : 'qualificationDocument'
+      setData((prev) => {
+        if (!prev) return prev
+        const existing = typeof prev[fieldKey] === 'object' && prev[fieldKey] ? prev[fieldKey] : { id: prev[fieldKey] }
+        return {
+          ...prev,
+          [fieldKey]: {
+            ...existing,
+            verificationStatus: updatedDoc.verificationStatus || status,
+            rejectionReason: updatedDoc.rejectionReason ?? (status === 'rejected' ? rejectionReason : null),
+            verifiedAt: updatedDoc.verifiedAt || new Date().toISOString(),
+          },
+        }
+      })
+      setPreviewDoc((prev) =>
+        prev && prev.documentType === documentType
+          ? {
+              ...prev,
+              verificationStatus: updatedDoc.verificationStatus || status,
+              rejectionReason: updatedDoc.rejectionReason ?? (status === 'rejected' ? rejectionReason : null),
+            }
+          : prev,
+      )
+      setSaveSuccess(status === 'approved' ? 'Document verified successfully.' : 'Document marked as rejected.')
+    } finally {
+      setVerifyingDoc(false)
+    }
+  }
 
   return (
     <div className="page__section">
@@ -683,14 +726,50 @@ export default function TeacherEnquiryDetail() {
                     <div className="wf-doc__text">
                       <strong>{doc.label}</strong>
                       <span>{hasFile ? doc.hint : 'Not uploaded yet'}</span>
+                      {hasFile && doc.file?.verificationStatus === 'rejected' && doc.file?.rejectionReason && (
+                        <span style={{ color: '#b91c1c', fontWeight: 600 }}>
+                          Rejected: {doc.file.rejectionReason}
+                        </span>
+                      )}
                     </div>
                     {hasFile ? (
-                      <div className="wf-actions">
-                      <Button variant="outline" size="sm" onClick={() => setPreviewDoc({ url: ref.url, name: doc.label, mimeType: ref.mimeType })}>Preview</Button>
-                      <Button variant="outline" size="sm" disabled={downloadingDoc === doc.key} onClick={() => handleDownloadDoc(doc.file, doc.name)}>
-                        {downloadingDoc === doc.key ? <Spinner size={14} style={{ marginRight: 6 }} /> : <Download size={14} style={{ marginRight: 6 }} />}
-                        Download
-                      </Button>
+                      <div className="wf-actions" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                        <Badge
+                          variant={
+                            doc.file?.verificationStatus === 'approved'
+                              ? 'success'
+                              : doc.file?.verificationStatus === 'rejected'
+                                ? 'danger'
+                                : 'warning'
+                          }
+                          size="sm"
+                        >
+                          {doc.file?.verificationStatus === 'approved'
+                            ? 'Verified'
+                            : doc.file?.verificationStatus === 'rejected'
+                              ? 'Rejected'
+                              : 'Pending Verification'}
+                        </Badge>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            setPreviewDoc({
+                              url: ref.url,
+                              name: doc.label,
+                              mimeType: ref.mimeType,
+                              documentType: doc.key,
+                              verificationStatus: doc.file?.verificationStatus || 'pending',
+                              rejectionReason: doc.file?.rejectionReason || '',
+                            })
+                          }
+                        >
+                          Preview
+                        </Button>
+                        <Button variant="outline" size="sm" disabled={downloadingDoc === doc.key} onClick={() => handleDownloadDoc(doc.file, doc.name)}>
+                          {downloadingDoc === doc.key ? <Spinner size={14} style={{ marginRight: 6 }} /> : <Download size={14} style={{ marginRight: 6 }} />}
+                          Download
+                        </Button>
                       </div>
                     ) : (
                       <Badge variant={cfg.pillVariant} size="sm">{cfg.pillText}</Badge>
@@ -854,6 +933,7 @@ export default function TeacherEnquiryDetail() {
             enquiryId={data.id}
             applicationStatus={data.applicationStatus}
             feeResolved={feeResolved}
+            docsVerified={bothDocsVerified}
             onChanged={loadData}
           />
           {['shortlisted', 'evaluation_completed', 'approved'].includes(data.applicationStatus) && (
@@ -894,7 +974,7 @@ export default function TeacherEnquiryDetail() {
                   className="field__control-select w-full"
                 >
                   {getTeacherStatusOptions(data.applicationStatus || 'new')
-                    .filter((st) => st.value !== 'approved' || feeResolved || data.applicationStatus === 'approved')
+                    .filter((st) => st.value !== 'approved' || canApprove || data.applicationStatus === 'approved')
                     .map((st) => {
                       const isCurrent = st.value === (data.applicationStatus || 'new')
                       return (
@@ -904,6 +984,14 @@ export default function TeacherEnquiryDetail() {
                       )
                     })}
                 </select>
+                {!canApprove && data.applicationStatus !== 'approved' && (
+                  <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: 11.5, color: '#475569', display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    <strong style={{ color: '#0f172a' }}>Required before Approval unlocks:</strong>
+                    <span>{feeResolved ? '✓' : '○'} Registration fee (Paid or Skipped)</span>
+                    <span>{aadhaarUploaded && aadhaarVerifyStatus === 'approved' ? '✓' : '○'} Aadhaar Card ({!aadhaarUploaded ? 'Not uploaded' : aadhaarVerifyStatus === 'rejected' ? 'Rejected' : aadhaarVerifyStatus === 'approved' ? 'Verified' : 'Preview & Verify'})</span>
+                    <span>{qualUploaded && qualVerifyStatus === 'approved' ? '✓' : '○'} Qualification Certificate ({!qualUploaded ? 'Not uploaded' : qualVerifyStatus === 'rejected' ? 'Rejected' : qualVerifyStatus === 'approved' ? 'Verified' : 'Preview & Verify'})</span>
+                  </div>
+                )}
                 <span className="text-[11px] text-muted-foreground block mt-1">
                   Teacher availability (free / allocated) is tracked separately after approval.
                 </span>
@@ -1084,7 +1172,23 @@ export default function TeacherEnquiryDetail() {
           </Card>
         </div>
       </div>
-      {previewDoc && <DocumentPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />}
+      {previewDoc && (
+        <DocumentPreviewModal
+          doc={previewDoc}
+          onClose={() => setPreviewDoc(null)}
+          verification={
+            previewDoc.documentType
+              ? {
+                  status: previewDoc.verificationStatus || 'pending',
+                  rejectionReason: previewDoc.rejectionReason || '',
+                  busy: verifyingDoc,
+                  onApprove: () => handleVerifyDoc(previewDoc.documentType, 'approved'),
+                  onReject: (reasonText) => handleVerifyDoc(previewDoc.documentType, 'rejected', reasonText),
+                }
+              : undefined
+          }
+        />
+      )}
     </div>
   )
 }

@@ -102,6 +102,33 @@ export default function TeacherDashboard() {
 
       <Notice error={error} />
 
+      {app && !app.approved && !app.rejected && (app.documents?.aadhaar?.verificationStatus === 'rejected' || app.documents?.qualification?.verificationStatus === 'rejected') && (
+        <div
+          role="alert"
+          style={{
+            padding: '12px 16px',
+            borderRadius: 12,
+            border: '1px solid #fca5a5',
+            background: '#fef2f2',
+            color: '#991b1b',
+            fontSize: 13,
+            lineHeight: 1.5,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap',
+          }}
+        >
+          <span>
+            <strong>Approval Pending — Document Rejected:</strong> Your uploaded KYC document is not valid. Please re-upload it so our team can approve your profile.
+          </span>
+          <Link to="/teacher/application#documents" className="button button--sm button--danger">
+            Re-upload Documents
+          </Link>
+        </div>
+      )}
+
       {app && (
         <>
           <div className="wf-stat-grid">

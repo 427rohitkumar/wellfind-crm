@@ -68,6 +68,43 @@ export default function TeacherApplication() {
         <Alert variant="error" title="Something needs your attention." />
       )}
 
+      {!app.approved && !app.rejected && (app.documents?.aadhaar?.verificationStatus === 'rejected' || app.documents?.qualification?.verificationStatus === 'rejected') && (
+        <div
+          role="alert"
+          style={{
+            padding: '12px 16px',
+            borderRadius: 12,
+            border: '1px solid #fca5a5',
+            background: '#fef2f2',
+            color: '#991b1b',
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: 10,
+            fontSize: 13,
+            lineHeight: 1.5,
+          }}
+        >
+          <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 2, color: '#dc2626' }} />
+          <div>
+            <strong>Approval Pending — Document Verification Failed</strong>
+            <p style={{ margin: '4px 0 0' }}>
+              Your approval is on hold because{' '}
+              {[
+                app.documents?.aadhaar?.verificationStatus === 'rejected'
+                  ? `Aadhaar card (${app.documents.aadhaar.rejectionReason || 'invalid document'})`
+                  : null,
+                app.documents?.qualification?.verificationStatus === 'rejected'
+                  ? `Highest degree certificate (${app.documents.qualification.rejectionReason || 'invalid document'})`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' and ')}{' '}
+              was rejected. Please upload a clear, valid document below to continue.
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="wf-portal-grid">
         <div className="wf-portal-main">
           <Card variant="hover">
@@ -168,25 +205,41 @@ function DocumentsCard({ app, onDone, onSuccess, onError }) {
         <span className="wf-muted">{[docs.aadhaar, docs.qualification].filter((d) => d.uploaded).length} of 2 uploaded</span>
       </div>
       <div className="wf-docs">
-        {rows.map(({ field, ref, label, hint, doc }) => (
+        {rows.map(({ field, ref, label, hint, doc }) => {
+          const isDocApproved = doc.uploaded && doc.verificationStatus === 'approved'
+          const isDocRejected = doc.uploaded && doc.verificationStatus === 'rejected'
+          return (
           <div key={field} className="wf-doc wf-doc--upload">
-            <span className={`wf-doc__icon ${doc.uploaded ? 'is-ok' : ''}`}>{doc.uploaded ? <CheckCircle2 size={20} /> : <FileText size={20} />}</span>
+            <span className={`wf-doc__icon ${isDocApproved ? 'is-ok' : ''}`}>{isDocApproved ? <CheckCircle2 size={20} /> : isDocRejected ? <AlertCircle size={20} style={{ color: '#dc2626' }} /> : <FileText size={20} />}</span>
             <div className="wf-doc__text">
-              {doc.uploaded && doc.url ? <button type="button" className="wf-doclink" onClick={() => setPreview({ url: doc.url, name: label, mimeType: doc.mimeType })}><strong>{label}</strong></button> : <strong>{label}</strong>}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                {doc.uploaded && doc.url ? <button type="button" className="wf-doclink" onClick={() => setPreview({ url: doc.url, name: label, mimeType: doc.mimeType })}><strong>{label}</strong></button> : <strong>{label}</strong>}
+                {doc.uploaded && (
+                  <span className={`wf-feebadge wf-feebadge--${isDocApproved ? 'paid' : isDocRejected ? 'pending' : 'waived'}`} style={isDocRejected ? { background: '#fee2e2', color: '#b91c1c', borderColor: '#fca5a5' } : undefined}>
+                    {isDocApproved ? 'Verified' : isDocRejected ? 'Rejected' : 'Pending Verification'}
+                  </span>
+                )}
+              </div>
               <span>
                 {doc.uploaded ? `${doc.fileName} · uploaded ${formatDateTime(doc.uploadedAt)}` : hint}
               </span>
+              {isDocRejected && (
+                <span style={{ color: '#b91c1c', fontWeight: 600 }}>
+                  Rejected: {doc.rejectionReason || 'Document is not valid. Please upload again.'}
+                </span>
+              )}
               {files[field] && <span style={{ color: 'var(--color-primary)' }}>Selected: {files[field].name}</span>}
             </div>
             {doc.uploaded && doc.url && <Button size="sm" variant="outline" onClick={() => setPreview({ url: doc.url, name: label, mimeType: doc.mimeType })}>Preview</Button>}
             {docs.canUpload && (
               <label className="wf-filebtn">
                 <input ref={ref} type="file" accept=".pdf,image/jpeg,image/png" onChange={pick(field)} disabled={saving} />
-                {doc.uploaded ? 'Replace' : 'Choose file'}
+                {isDocRejected ? 'Re-upload' : doc.uploaded ? 'Replace' : 'Choose file'}
               </label>
             )}
           </div>
-        ))}
+          )
+        })}
         {!docs.canUpload && <p className="wf-muted" style={{ margin: 0 }}>Uploads are closed for this application.</p>}
         {docs.canUpload && saving && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 4 }}>
