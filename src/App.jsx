@@ -207,10 +207,19 @@ function RequireApprovedTeacher() {
   const [state, setState] = useState({ loading: true, approved: false })
   useEffect(() => {
     let alive = true
+    const onApprovalEvent = (e) => {
+      if (alive) setState({ loading: false, approved: Boolean(e?.detail?.approved) })
+    }
+    window.addEventListener('wf:teacher-approval', onApprovalEvent)
     getMyApplication()
-      .then((app) => { if (alive) setState({ loading: false, approved: Boolean(app?.approved) }) })
+      .then((app) => {
+        if (alive) setState({ loading: false, approved: Boolean(app?.approved && app?.status === 'approved') })
+      })
       .catch(() => { if (alive) setState({ loading: false, approved: false }) })
-    return () => { alive = false }
+    return () => {
+      alive = false
+      window.removeEventListener('wf:teacher-approval', onApprovalEvent)
+    }
   }, [])
   if (state.loading) return <PageLoader label="Checking application status" />
   if (!state.approved) return <Navigate to="/teacher/application" replace />

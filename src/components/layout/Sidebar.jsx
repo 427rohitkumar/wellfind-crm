@@ -37,6 +37,7 @@ function StudentMenu() {
 }
 
 function TeacherMenu() {
+  const location = useLocation();
   const [approved, setApproved] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [testCount, setTestCount] = useState(0);
@@ -45,7 +46,9 @@ function TeacherMenu() {
     let alive = true;
     const sync = () => {
       getMyApplication()
-        .then((app) => { if (alive) setApproved(Boolean(app?.approved)); })
+        .then((app) => {
+          if (alive) setApproved(Boolean(app?.approved && app?.status === 'approved'));
+        })
         .catch(() => {});
     };
     const onApprovalEvent = (e) => {
@@ -57,10 +60,8 @@ function TeacherMenu() {
 
     sync();
     window.addEventListener('wf:teacher-approval', onApprovalEvent);
-    if (!approved) {
-      window.addEventListener('focus', sync);
-      document.addEventListener('visibilitychange', onVisible);
-    }
+    window.addEventListener('focus', sync);
+    document.addEventListener('visibilitychange', onVisible);
     const timer = !approved
       ? setInterval(() => {
           if (document.visibilityState === 'visible') sync();
@@ -74,7 +75,7 @@ function TeacherMenu() {
       document.removeEventListener('visibilitychange', onVisible);
       if (timer) clearInterval(timer);
     };
-  }, [approved]);
+  }, [approved, location.pathname]);
 
   useEffect(() => {
     if (!approved) return undefined;

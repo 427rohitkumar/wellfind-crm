@@ -175,6 +175,14 @@ export default function TeacherEnquiryDetail() {
   const [saving, setSaving] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState('')
   const [saveError, setSaveError] = useState('')
+  const alertRef = useRef(null)
+
+  useEffect(() => {
+    if ((saveError || saveSuccess) && alertRef.current) {
+      alertRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      alertRef.current.focus({ preventScroll: true })
+    }
+  }, [saveError, saveSuccess])
   const [downloadingDoc, setDownloadingDoc] = useState('')
   const [previewDoc, setPreviewDoc] = useState(null)
   const [verifyingDoc, setVerifyingDoc] = useState(false)
@@ -658,13 +666,15 @@ export default function TeacherEnquiryDetail() {
       </header>
 
       {/* Success / Error Alerts */}
-      {saveSuccess && (
-        <Alert variant="success" title={saveSuccess} onClose={() => setSaveSuccess('')} />
-      )}
+      <div ref={alertRef} tabIndex={-1} style={{ outline: 'none' }}>
+        {saveSuccess && (
+          <Alert variant="success" title={saveSuccess} onClose={() => setSaveSuccess('')} />
+        )}
 
-      {saveError && (
-        <Alert variant="error" title={saveError} onClose={() => setSaveError('')} />
-      )}
+        {saveError && (
+          <Alert variant="error" title={saveError} onClose={() => setSaveError('')} />
+        )}
+      </div>
       <ApplicationFlow status={data.applicationStatus || 'new'} feeStatus={feeStatus} />
 
       {/* Grid Layout: Main 2/3 + 1/3 columns */}

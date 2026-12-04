@@ -13,7 +13,7 @@ function useDialogContext() {
   return context
 }
 
-export function Dialog({ children, className = '', defaultOpen = false, open: controlledOpen, onOpenChange, ...props }) {
+export function Dialog({ children, className = '', defaultOpen = false, open: controlledOpen, onOpenChange }) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen)
   const isControlled = controlledOpen !== undefined
   const isOpen = isControlled ? controlledOpen : uncontrolledOpen
@@ -50,15 +50,8 @@ export function Dialog({ children, className = '', defaultOpen = false, open: co
   }, [isOpen, close])
 
   return (
-    <DialogContext.Provider value={{ isOpen, open, close, triggerRef, contentRef }}>
-      <div className={clsx('dialog', className)} {...props}>
-        {children}
-        {isOpen && (
-          <Portal>
-            <div className="dialog__overlay" onClick={close} aria-hidden="true" />
-          </Portal>
-        )}
-      </div>
+    <DialogContext.Provider value={{ isOpen, open, close, triggerRef, contentRef, dialogClassName: className }}>
+      {children}
     </DialogContext.Provider>
   )
 }
@@ -83,7 +76,7 @@ export function DialogTrigger({ children, className = '', 'aria-label': ariaLabe
 }
 
 export function DialogContent({ children, className = '', size = 'md', ...props }) {
-  const { isOpen, contentRef } = useDialogContext()
+  const { isOpen, close, contentRef, dialogClassName } = useDialogContext()
 
   if (!isOpen) return null
 
@@ -97,15 +90,18 @@ export function DialogContent({ children, className = '', size = 'md', ...props 
 
   return (
     <Portal>
-      <div
-        ref={contentRef}
-        className={clsx('dialog__panel', sizes[size], className)}
-        role="dialog"
-        aria-modal="true"
-        {...props}
-      >
-        <div className="dialog__content">
-          {children}
+      <div className={clsx('dialog', dialogClassName)} data-state="open">
+        <div className="dialog__backdrop" onClick={close} aria-hidden="true" />
+        <div
+          ref={contentRef}
+          className={clsx('dialog__panel', sizes[size], className)}
+          role="dialog"
+          aria-modal="true"
+          {...props}
+        >
+          <div className="dialog__content">
+            {children}
+          </div>
         </div>
       </div>
     </Portal>

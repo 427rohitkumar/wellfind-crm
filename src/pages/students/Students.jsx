@@ -2,7 +2,7 @@ import { Alert } from '@/components/ui/Alert'
 import { usePermissions } from '@/hooks/usePermissions'
 import { TableLoader } from '@/components/ui/Loaders'
 import { useState, useMemo, useCallback, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Card, CardHeader, CardBody, CardFooter,
   Button,
@@ -15,7 +15,7 @@ import {
   Search, Plus, Download, Mail, Phone,
   Eye, Edit, Trash2, X, CheckCircle,
   MapPin, Clock,
-  RefreshCw
+  RefreshCw, BookOpen, Baby
 } from 'lucide-react'
 import {
   initialStudentsData,
@@ -41,9 +41,14 @@ import {
   deleteStudent,
   createStudent
 } from '@/services/studentService'
+import { isKidsClass } from '@/services/studentEnquiryService'
 
 export default function Students() {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [activeTab, setActiveTab] = useState(() =>
+    searchParams.get('tab') === 'kids' ? 'kids' : 'regular'
+  )
   const [studentsList, setStudentsList] = useState([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
@@ -146,9 +151,24 @@ export default function Students() {
     setCurrentPage(1)
   }
 
+  // Category counts for tabs
+  const regularCount = useMemo(
+    () => studentsList.filter((s) => !isKidsClass(s.studentClass)).length,
+    [studentsList]
+  )
+  const kidsCount = useMemo(
+    () => studentsList.filter((s) => isKidsClass(s.studentClass)).length,
+    [studentsList]
+  )
+
   // Filtering
   const filteredStudents = useMemo(() => {
     return studentsList.filter((student) => {
+      // Category tab filter: Regular (Class 1–10) vs Wellfind Kids (Nursery, LKG, UKG)
+      const isKids = isKidsClass(student.studentClass)
+      if (activeTab === 'kids' && !isKids) return false
+      if (activeTab === 'regular' && isKids) return false
+
       // Search query filter
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim()
@@ -182,7 +202,7 @@ export default function Students() {
 
       return true
     })
-  }, [studentsList, searchQuery, statusFilter, classFilter, localityFilter])
+  }, [studentsList, activeTab, searchQuery, statusFilter, classFilter, localityFilter])
 
   // Sorting
   const sortedStudents = useMemo(() => {
@@ -367,6 +387,26 @@ export default function Students() {
 
   const hasActiveFilters = searchQuery || statusFilter || classFilter || localityFilter
 
+  const handleTabChange = (tab) => {
+    if (tab === activeTab) return
+    setActiveTab(tab)
+    setClassFilter('')
+    setCurrentPage(1)
+    clearSelection()
+    const next = new URLSearchParams(searchParams)
+    if (tab === 'kids') {
+      next.set('tab', 'kids')
+    } else {
+      next.delete('tab')
+    }
+    setSearchParams(next, { replace: true })
+  }
+
+  const availableClassOptions = useMemo(() => {
+    if (activeTab === 'kids') return ['Nursery', 'LKG', 'UKG']
+    return CLASS_OPTIONS.filter((cls) => !isKidsClass(cls))
+  }, [activeTab])
+
   // Initials generator
   const getInitials = (name) => {
     if (!name) return 'S'
@@ -423,9 +463,47 @@ export default function Students() {
         />
       )}
 
-      <div className="page__body">
+      <div className="page__body space-y-6">
+        {/* Category Tab Switcher: Class 1–10 vs Wellfind Kids */}
+        <div className="flex items-center">
+          <div
+            className="toggle-group"
+            role="tablist"
+            aria-label="Student Categories"
+          >
+            <button
+              type="button"
+              className="toggle"
+              role="tab"
+              aria-selected={activeTab === 'regular'}
+              data-state={activeTab === 'regular' ? 'active' : undefined}
+              onClick={() => handleTabChange('regular')}
+            >
+              <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Students (Class 1–10)</span>
+              <span className={`badge ms-2 ${activeTab === 'regular' ? 'badge--primary' : 'badge--soft'}`}>
+                {regularCount}
+              </span>
+            </button>
+            <button
+              type="button"
+              className="toggle"
+              role="tab"
+              aria-selected={activeTab === 'kids'}
+              data-state={activeTab === 'kids' ? 'active' : undefined}
+              onClick={() => handleTabChange('kids')}
+            >
+              <Baby className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Wellfind Kids</span>
+              <span className={`badge ms-2 ${activeTab === 'kids' ? 'badge--primary' : 'badge--soft'}`}>
+                {kidsCount}
+              </span>
+            </button>
+          </div>
+        </div>
+
         {/* Search & Filters Toolbar */}
-        <Card variant="bordered" className="mb-6">
+        <Card variant="bordered">
           <CardBody className="p-4">
             <div className="flex flex-wrap items-center gap-3">
               {/* Search input */}
@@ -481,7 +559,7 @@ export default function Students() {
                 aria-label="Filter by class"
               >
                 <option value="">All Classes</option>
-                {CLASS_OPTIONS.map((cls) => (
+                {availableClassOptions.map((cls) => (
                   <option key={cls} value={cls}>
                     Class: {cls}
                   </option>
@@ -540,9 +618,13 @@ export default function Students() {
         <Card variant="hover" data-table-select>
           <CardHeader variant="flex">
             <div>
-              <h3 className="card__title">All Students</h3>
+              <h3 className="card__title">
+                {activeTab === 'kids' ? 'Wellfind Kids Students' : 'Students (Class 1–10)'}
+              </h3>
               <p className="card__description">
-                {sortedStudents.length} {sortedStudents.length === 1 ? 'student' : 'students'} found
+                {sortedStudents.length}{' '}
+                {activeTab === 'kids' ? 'kids ' : ''}
+                {sortedStudents.length === 1 ? 'student' : 'students'} found
                 {hasActiveFilters ? ' (filtered)' : ''}
               </p>
             </div>
@@ -759,9 +841,14 @@ export default function Students() {
 
                     {/* 3. Class */}
                     <TableCell className="whitespace-nowrap">
-                      <span className="badge badge--neutral text-xs font-medium">
-                        {student.studentClass}
-                      </span>
+                      <div className="inline-flex items-center gap-2 whitespace-nowrap">
+                        <span className="badge badge--neutral text-xs font-medium">
+                          {student.studentClass}
+                        </span>
+                        {isKidsClass(student.studentClass) && (
+                          <span className="badge badge--warning text-xs font-medium">Kids</span>
+                        )}
+                      </div>
                     </TableCell>
 
                     <TableCell className="whitespace-nowrap">

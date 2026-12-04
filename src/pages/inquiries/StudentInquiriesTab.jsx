@@ -266,12 +266,14 @@ export function StudentInquiriesTab({
 
                 {/* Class */}
                 <TableCell>
-                  <span className="text-xs font-medium text-foreground">
-                    {enquiry.studentClass}
-                  </span>
-                  {isKidsClass(enquiry.studentClass) && (
-                    <Badge size="sm" variant="warning" className="ml-1.5">Kids</Badge>
-                  )}
+                  <div className="inline-flex items-center gap-2 whitespace-nowrap">
+                    <span className="text-xs font-medium text-foreground">
+                      {enquiry.studentClass}
+                    </span>
+                    {isKidsClass(enquiry.studentClass) && (
+                      <Badge size="sm" variant="warning">Kids</Badge>
+                    )}
+                  </div>
                 </TableCell>
 
                 {/* Subjects */}

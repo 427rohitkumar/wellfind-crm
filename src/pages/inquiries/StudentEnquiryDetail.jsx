@@ -176,6 +176,14 @@ export default function StudentEnquiryDetail() {
   const [saving, setSaving] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState('')
   const [saveError, setSaveError] = useState('')
+  const alertRef = useRef(null)
+
+  useEffect(() => {
+    if ((saveError || saveSuccess) && alertRef.current) {
+      alertRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      alertRef.current.focus({ preventScroll: true })
+    }
+  }, [saveError, saveSuccess])
 
   // Confirmation modal/state for closing
   const [showConfirmClose, setShowConfirmClose] = useState(false)
@@ -529,13 +537,15 @@ export default function StudentEnquiryDetail() {
       <EnquiryFlow status={data.enquiryStatus || 'new'} hadTest={Boolean(data.testMode)} isKids={isKidsClass(data.studentClass)} />
 
       {/* Success / Error Alerts */}
-      {saveSuccess && (
-        <Alert variant="success" title={saveSuccess} onClose={() => setSaveSuccess('')} />
-      )}
+      <div ref={alertRef} tabIndex={-1} style={{ outline: 'none' }}>
+        {saveSuccess && (
+          <Alert variant="success" title={saveSuccess} onClose={() => setSaveSuccess('')} />
+        )}
 
-      {saveError && (
-        <Alert variant="error" title={saveError} onClose={() => setSaveError('')} />
-      )}
+        {saveError && (
+          <Alert variant="error" title={saveError} onClose={() => setSaveError('')} />
+        )}
+      </div>
 
       {/* Grid Layout: Main 2/3 + 1/3 columns */}
       <div className="enquiry-detail-layout">

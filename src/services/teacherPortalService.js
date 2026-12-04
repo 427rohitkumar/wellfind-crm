@@ -51,8 +51,9 @@ export async function confirmAllocationJoining(id, body = {}) {
 /** The logged-in teacher's own application: stages, documents, registration fee and payment details. */
 export async function getMyApplication() {
   const app = unwrap(await apiRequest('/api/teacher-applications/me'))
+  const isApproved = Boolean(app?.approved && app?.status === 'approved')
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('wf:teacher-approval', { detail: { approved: Boolean(app?.approved) } }))
+    window.dispatchEvent(new CustomEvent('wf:teacher-approval', { detail: { approved: isApproved } }))
   }
   return app
 }

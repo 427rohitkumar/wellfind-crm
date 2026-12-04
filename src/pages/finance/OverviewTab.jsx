@@ -3,7 +3,7 @@ import { PageLoader } from '@/components/ui/Loaders'
 import { useLoad } from '@/pages/admin/useLoad'
 import { Notice } from '@/pages/admin/adminUi'
 import { fmtDateIst, fmtInr, getFinanceOverview } from '@/services/financeService'
-import { ArrowDownRight, ArrowUpRight, Banknote, Download, ShieldAlert, Wallet } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, Banknote, Clock, Download, ShieldAlert, Wallet } from 'lucide-react'
 import { downloadCSV } from '@/utils/exportData'
 
 function KpiCard({ item }) {
@@ -40,7 +40,17 @@ export default function OverviewTab({ period, from, to, includeTest, refreshTick
   if (error) return <Notice error={error} />
   if (!data) return null
 
-  const { kpis, cashFlow, revenueSources, expenseBreakdown, monthlyTrend, registrationEscrow, businessPosition, recentTransactions } = data
+  const {
+    kpis,
+    cashFlow,
+    revenueSources,
+    expenseBreakdown,
+    monthlyTrend,
+    registrationEscrow,
+    deferredRegistrationReceivables,
+    businessPosition,
+    recentTransactions,
+  } = data
 
   const trendOptions = {
     chart: { type: 'bar', toolbar: { show: false } },
@@ -221,6 +231,71 @@ export default function OverviewTab({ period, from, to, includeTest, refreshTick
         </Card>
       )}
 
+      {/* Section 3C: Deferred Registration Receivables (Skipped Upfront · Deduct on 1st Payout) */}
+      {deferredRegistrationReceivables && (deferredRegistrationReceivables.pendingCount > 0 || deferredRegistrationReceivables.collectedCount > 0) && (
+        <Card>
+          <div className="wf-sectionhead">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Clock size={18} style={{ color: 'var(--color-primary)' }} />
+              <div>
+                <h3>Skipped Registration Fees (Pending 1st Tuition Payout Deduction)</h3>
+                <p>Tracked as Pending Receivables in the onboarding month (excluded from Gross Revenue). Recognized as earned revenue in the month ₹1,000 is deducted from the teacher&apos;s 1st tuition payout.</p>
+              </div>
+            </div>
+            <Badge variant={deferredRegistrationReceivables.pendingCount > 0 ? 'warning' : 'success'}>
+              Pending: {fmtInr(deferredRegistrationReceivables.pendingAmount)}
+            </Badge>
+          </div>
+          <div className="wf-fin-pos-grid">
+            <div className="wf-fin-pos-item">
+              <small>Pending 1st Payout Deduction (Excluded from Gross Revenue)</small>
+              <b>{fmtInr(deferredRegistrationReceivables.pendingAmount)} ({deferredRegistrationReceivables.pendingCount} teachers)</b>
+            </div>
+            <div className="wf-fin-pos-item">
+              <small>Deducted &amp; Earned (Recognized in Payout Month)</small>
+              <b>{fmtInr(deferredRegistrationReceivables.collectedAmount)} ({deferredRegistrationReceivables.collectedCount} teachers)</b>
+            </div>
+            <div className="wf-fin-pos-item">
+              <small>Awaiting First Student Allocation</small>
+              <b>{deferredRegistrationReceivables.awaitingAllocationCount} teachers</b>
+            </div>
+          </div>
+          {deferredRegistrationReceivables.items?.length > 0 && (
+            <div className="wf-table-wrap">
+              <table className="wf-table">
+                <thead>
+                  <tr>
+                    <th>Teacher</th>
+                    <th>Onboarded / Approved</th>
+                    <th className="num">Pending Fee</th>
+                    <th>Recovery Mode</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {deferredRegistrationReceivables.items.map((item) => (
+                    <tr key={item.enquiryId}>
+                      <td>
+                        <div className="wf-cell-title">{item.teacherName}</div>
+                        {item.email && <div className="wf-cell-sub">{item.email}</div>}
+                      </td>
+                      <td>{fmtDateIst(item.approvedAt)}</td>
+                      <td className="num"><b>{fmtInr(item.amount)}</b></td>
+                      <td>Deduct from 1st payout</td>
+                      <td>
+                        <Badge variant={item.status === 'Awaiting 1st Payout' ? 'info' : 'warning'} size="sm">
+                          {item.status}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+
       {/* Section 4: Revenue Source & Expense Breakdown */}
       <div className="wf-fin-grid-2">
         <Card>
@@ -271,6 +346,7 @@ export default function OverviewTab({ period, from, to, includeTest, refreshTick
           <div className="wf-fin-pos-item"><small>Est. Monthly Wellfind Commission</small><b>{fmtInr(businessPosition.estimatedMonthlyCommission)}</b></div>
           <div className="wf-fin-pos-item"><small>Actual Commission Collected</small><b>{fmtInr(businessPosition.actualCommissionCollected)}</b></div>
           <div className="wf-fin-pos-item"><small>Pending Commission Receivables</small><b>{fmtInr(businessPosition.pendingCommissionReceivables)}</b></div>
+          <div className="wf-fin-pos-item"><small>Pending Registration Receivables (1st Payout)</small><b>{fmtInr(businessPosition.pendingRegistrationReceivables || 0)}</b></div>
           <div className="wf-fin-pos-item"><small>Total Assessment Volume</small><b>{businessPosition.totalAssessmentVolume}</b></div>
           <div className="wf-fin-pos-item"><small>Pending Tester Payouts</small><b>{fmtInr(businessPosition.pendingTesterPayouts)}</b></div>
           <div className="wf-fin-pos-item"><small>Monthly Fixed Expenses</small><b>{fmtInr(businessPosition.monthlyFixedExpenses)}</b></div>
