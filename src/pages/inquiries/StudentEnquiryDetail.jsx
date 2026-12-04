@@ -79,9 +79,13 @@ const QUICK_NOTE_PRESETS_BY_STATUS = {
   ],
 }
 
-function getQuickNotePresets(status) {
+function getQuickNotePresets(status, isKids = false) {
   const key = noteKeyForStatus(status)
-  return QUICK_NOTE_PRESETS_BY_STATUS[key] || QUICK_NOTE_PRESETS_BY_STATUS.contacted
+  const list = QUICK_NOTE_PRESETS_BY_STATUS[key] || QUICK_NOTE_PRESETS_BY_STATUS.contacted
+  if (isKids) {
+    return list.filter((p) => !/test/i.test(p))
+  }
+  return list
 }
 
 function noteKeyForStatus(status) {
@@ -264,7 +268,7 @@ export default function StudentEnquiryDetail() {
         if (markedReadRef.current !== id) {
           markedReadRef.current = id
           if (!doc.markAsRead) {
-            markAsRead('student', id)
+            markAsRead(isKidsClass(doc.studentClass) ? 'kids' : 'student', id)
               .then((readRes) => {
                 if (readRes?.doc && !ignore) {
                   setData((prev) => (prev ? { ...prev, markAsRead: true } : prev))
@@ -496,12 +500,12 @@ export default function StudentEnquiryDetail() {
               }
             }}
           />
-          {data.enquiryStatus === 'in_progress' && (
+          {!isKidsClass(data.studentClass) && data.enquiryStatus === 'in_progress' && (
             <Button variant="outline" size="sm" onClick={() => setStatusAction({ target: 'test' })}>
               <ClipboardCheck size={16} className="mr-1" /> Request Test
             </Button>
           )}
-          {data.enquiryStatus === 'test' && (
+          {!isKidsClass(data.studentClass) && data.enquiryStatus === 'test' && (
             <Button variant="outline" size="sm" onClick={openTest}>
               <ClipboardCheck size={16} className="mr-1" /> Open in Tests
             </Button>
@@ -516,13 +520,13 @@ export default function StudentEnquiryDetail() {
               <GraduationCap size={16} className="mr-1" /> Open in Students
             </Button>
           )}
-          <Button variant="outline" size="sm" onClick={() => navigate('/admin/inquiries')}>
+          <Button variant="outline" size="sm" onClick={() => navigate(isKidsClass(data.studentClass) ? '/admin/inquiries?tab=kids' : '/admin/inquiries')}>
             <ChevronLeft size={16} className="mr-1" /> Back to List
           </Button>
         </div>
       </header>
 
-      <EnquiryFlow status={data.enquiryStatus || 'new'} hadTest={Boolean(data.testMode)} />
+      <EnquiryFlow status={data.enquiryStatus || 'new'} hadTest={Boolean(data.testMode)} isKids={isKidsClass(data.studentClass)} />
 
       {/* Success / Error Alerts */}
       {saveSuccess && (
@@ -601,7 +605,9 @@ export default function StudentEnquiryDetail() {
                   <dt>Enquiry type</dt>
                   <dd>
                     <ClipboardCheck size={15} />
-                    {data.inquiryIntent === 'test_and_tutor'
+                    {isKidsClass(data.studentClass)
+                      ? 'Wellfind Kids Enquiry'
+                      : data.inquiryIntent === 'test_and_tutor'
                       ? `Assessment Test + Tutor Assignment${
                           data.preferredTestMode === 'digital'
                             ? ' (Online ₹49)'
@@ -616,7 +622,7 @@ export default function StudentEnquiryDetail() {
             </Card>
           </div>
 
-          {data.testMode && (
+          {!isKidsClass(data.studentClass) && data.testMode && (
             <Card variant="hover">
               <CardHeader className="border-b border-border py-3.5 px-5">
                 <div className="flex items-center gap-2">
@@ -823,7 +829,7 @@ export default function StudentEnquiryDetail() {
                   disabled={saving}
                   className="field__control-select w-full"
                 >
-                  {getStudentStatusOptions(data.enquiryStatus || 'new').map((st) => {
+                  {getStudentStatusOptions(data.enquiryStatus || 'new', { isKids: isKidsClass(data.studentClass) }).map((st) => {
                     const isCurrent = st.value === (data.enquiryStatus || 'new')
                     return (
                       <option key={st.value} value={st.value} disabled={isCurrent} hidden={isCurrent}>
@@ -833,7 +839,9 @@ export default function StudentEnquiryDetail() {
                   })}
                 </select>
                 <span className="text-[11px] text-muted-foreground block mt-1">
-                  Talk to the parent, verify details, optional test, then send to allocation.
+                  {isKidsClass(data.studentClass)
+                    ? 'Talk to the parent, verify details, then send to allocation.'
+                    : 'Talk to the parent, verify details, optional test, then send to allocation.'}
                 </span>
               </div>
 
@@ -884,7 +892,7 @@ export default function StudentEnquiryDetail() {
                   }}
                   aria-label="Quick call notes"
                 >
-                  {getQuickNotePresets(selectedStatus).map((preset) => (
+                  {getQuickNotePresets(selectedStatus, isKidsClass(data.studentClass)).map((preset) => (
                     <button
                       key={preset}
                       type="button"
@@ -1010,15 +1018,16 @@ const FLOW_STEPS = [
   { key: 'allocated', label: 'Allocated' },
 ]
 
-/** Lifecycle: New, Contacted, Verified, optional Test, Allocation, Allocated. */
-function EnquiryFlow({ status, hadTest }) {
+/** Lifecycle: New, Contacted, Verified, optional Test (skipped for Kids), Allocation, Allocated. */
+function EnquiryFlow({ status, hadTest, isKids = false }) {
   if (status === 'closed') {
     return <Alert variant="warning" title="Enquiry closed">This enquiry is closed. Reopen it from the management panel to continue the flow.</Alert>
   }
-  const currentIdx = FLOW_STEPS.findIndex((st) => st.key === status)
+  const steps = isKids ? FLOW_STEPS.filter((st) => st.key !== 'test') : FLOW_STEPS
+  const currentIdx = steps.findIndex((st) => st.key === status)
   return (
     <ol className="wf-flow" aria-label="Enquiry progress">
-      {FLOW_STEPS.map((st, i) => {
+      {steps.map((st, i) => {
         const skipped = st.optional && i < currentIdx && !hadTest
         const done = i < currentIdx && !skipped
         const active = i === currentIdx
@@ -1029,7 +1038,7 @@ function EnquiryFlow({ status, hadTest }) {
               {st.label}
               {st.optional && <em>{skipped ? '(skipped)' : '(optional)'}</em>}
             </span>
-            {i < FLOW_STEPS.length - 1 && <ArrowRight size={13} className="wf-step-sep" />}
+            {i < steps.length - 1 && <ArrowRight size={13} className="wf-step-sep" />}
           </li>
         )
       })}

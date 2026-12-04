@@ -8,19 +8,21 @@ import {
   TablePagination,
   useTableSelection
 } from '@/components/ui'
-import { Search, RefreshCw, AlertCircle, GraduationCap, BookOpen, Key, LogIn, Download, X, Lock, Plus } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Search, RefreshCw, AlertCircle, GraduationCap, BookOpen, Key, LogIn, Download, X, Lock, Plus, Baby } from 'lucide-react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { StudentInquiriesTab } from './StudentInquiriesTab'
 import { TeacherInquiriesTab } from './TeacherInquiriesTab'
 import { InquiryDetailModal } from './InquiryDetailModal'
 import { InquiryEditModal } from './InquiryEditModal'
 import { InquiryDeleteModal } from './InquiryDeleteModal'
 import { StudentEnquiryAddModal } from './StudentEnquiryAddModal'
+import { KidsEnquiryAddModal } from './KidsEnquiryAddModal'
 import { StudentStatusModal } from './StudentStatusModal'
 import {
   fetchStudentEnquiries,
   updateStudentEnquiry,
-  STUDENT_ENQUIRY_STATUSES
+  STUDENT_ENQUIRY_STATUSES,
+  KIDS_ENQUIRY_STATUSES
 } from '@/services/studentEnquiryService'
 import {
   fetchTeacherEnquiries,
@@ -38,7 +40,13 @@ import { peek, revalidate } from '@/lib/queryClient'
 
 export default function Inquiries() {
   const { can } = usePermissions()
-  const [activeTab, setActiveTab] = useState(() => (can('student_inquiries') ? 'student' : 'teacher')) // 'student' | 'teacher'
+  const [searchParams] = useSearchParams()
+  const [activeTab, setActiveTab] = useState(() => {
+    const requested = searchParams.get('tab')
+    if (requested === 'kids' && can('student_inquiries')) return 'kids'
+    if (requested === 'teacher' && can('teacher_inquiries')) return 'teacher'
+    return can('student_inquiries') ? 'student' : 'teacher'
+  }) // 'student' | 'teacher' | 'kids'
   const navigate = useNavigate()
   const [statusAction, setStatusAction] = useState(null) // { enquiry, target } for student status moves
 
@@ -68,17 +76,31 @@ export default function Inquiries() {
   const [teacherError, setTeacherError] = useState(null)
   const [teacherAuthError, setTeacherAuthError] = useState(false)
 
+  // Wellfind Kids Inquiries State
+  const [kidsInquiries, setKidsInquiries] = useState([])
+  const [kidsTotalDocs, setKidsTotalDocs] = useState(0)
+  const [kidsTotalPages, setKidsTotalPages] = useState(1)
+  const [kidsPage, setKidsPage] = useState(1)
+  const [kidsSearchInput, setKidsSearchInput] = useState('')
+  const [kidsSearchQuery, setKidsSearchQuery] = useState('')
+  const [kidsStatusFilter, setKidsStatusFilter] = useState('')
+  const [kidsSortConfig, setKidsSortConfig] = useState({ key: 'createdAt', direction: 'desc' })
+  const [kidsLoading, setKidsLoading] = useState(false)
+  const [kidsError, setKidsError] = useState(null)
+  const [kidsAuthError, setKidsAuthError] = useState(false)
+
   // Modals state
   const [viewModal, setViewModal] = useState({ open: false, type: 'student', id: null })
   const [editModal, setEditModal] = useState({ open: false, type: 'student', inquiry: null })
   const [deleteModal, setDeleteModal] = useState({ open: false, type: 'student', inquiry: null })
   const [addStudentModalOpen, setAddStudentModalOpen] = useState(false)
+  const [addKidsModalOpen, setAddKidsModalOpen] = useState(false)
 
   // Trigger re-fetch counter
   const [refreshTrigger, setRefreshTrigger] = useState(0)
 
   // Shared enquiry-count service (keeps the sidebar badge and tab unread counts in sync)
-  const { refreshCounts, decrementCount, studentUnreadCount, teacherUnreadCount } = useEnquiryCounts()
+  const { refreshCounts, decrementCount, studentUnreadCount, kidsUnreadCount, teacherUnreadCount } = useEnquiryCounts()
 
   // Quick status update loading state
   const [updatingStatusId, setUpdatingStatusId] = useState(null)
@@ -93,6 +115,7 @@ export default function Inquiries() {
 
   const studentSelection = useTableSelection(studentInquiries)
   const teacherSelection = useTableSelection(teacherInquiries)
+  const kidsSelection = useTableSelection(kidsInquiries)
 
   const showToast = useCallback((msg, type = 'success') => {
     setToastMessage({ text: msg, type })
@@ -119,6 +142,15 @@ export default function Inquiries() {
     return () => clearTimeout(timer)
   }, [teacherSearchInput])
 
+  // Debounce Kids Search
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setKidsSearchQuery(kidsSearchInput)
+      setKidsPage(1)
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [kidsSearchInput])
+
   // Data fetching effect
   useEffect(() => {
     let ignore = false
@@ -138,6 +170,7 @@ export default function Inquiries() {
           sort: sortParam,
           status: studentStatusFilter,
           search: studentSearchQuery,
+          category: 'academic',
         }
         const cacheKey = ['student-enquiries', params]
 
@@ -201,6 +234,66 @@ export default function Inquiries() {
             setStudentLoading(false)
           }
         }
+      } else if (activeTab === 'kids') {
+        const sortParam =
+          kidsSortConfig.direction === 'desc'
+            ? `-${kidsSortConfig.key}`
+            : kidsSortConfig.key
+        const params = {
+          page: kidsPage,
+          limit: 10,
+          sort: sortParam,
+          status: kidsStatusFilter,
+          search: kidsSearchQuery,
+          category: 'kids',
+        }
+        const cacheKey = ['kids-enquiries', params]
+
+        const cached = peek(cacheKey)
+        if (cached) {
+          const docs = cached.docs || []
+          setKidsInquiries(docs)
+          setKidsTotalDocs(cached.totalDocs ?? docs.length)
+          setKidsTotalPages(cached.totalPages ?? 1)
+        } else {
+          setKidsLoading(true)
+        }
+        setKidsError(null)
+        setKidsAuthError(false)
+
+        try {
+          const res = await revalidate(cacheKey, () => fetchStudentEnquiries(params))
+
+          if (!ignore) {
+            const docs = res?.docs || []
+            setKidsInquiries(docs)
+            setKidsTotalDocs(res?.totalDocs ?? docs.length)
+            setKidsTotalPages(res?.totalPages ?? 1)
+            setAuthErrorBanner(null)
+            setKidsAuthError(false)
+          }
+        } catch (err) {
+          if (!ignore) {
+            setKidsError(err.message || 'Failed to load Wellfind Kids enquiries.')
+            const isAuth = Boolean(
+              err.isUnauthorized ||
+              err.isForbidden ||
+              err.status === 401 ||
+              err.status === 403 ||
+              (err.message && /unauthorized|forbidden|super admin|401|403/i.test(err.message))
+            )
+            if (isAuth) {
+              setKidsAuthError(true)
+              setAuthErrorBanner(
+                'Super admin access required. Please sign in with an administrator account to view Wellfind Kids enquiries.'
+              )
+            }
+          }
+        } finally {
+          if (!ignore) {
+            setKidsLoading(false)
+          }
+        }
       } else {
         const sortParam =
           teacherSortConfig.direction === 'desc'
@@ -245,6 +338,7 @@ export default function Inquiries() {
               sort: '-createdAt',
               status: '',
               search: '',
+              category: 'academic',
             }
             if (!peek(['student-enquiries', studentPrefetchParams])) {
               revalidate(['student-enquiries', studentPrefetchParams], () =>
@@ -293,11 +387,22 @@ export default function Inquiries() {
     teacherSortConfig,
     teacherStatusFilter,
     teacherSearchQuery,
+    kidsPage,
+    kidsSortConfig,
+    kidsStatusFilter,
+    kidsSearchQuery,
   ])
 
   // Sorting handlers
   const handleStudentSort = (key) => {
     setStudentSortConfig((prev) => ({
+      key,
+      direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc',
+    }))
+  }
+
+  const handleKidsSort = (key) => {
+    setKidsSortConfig((prev) => ({
       key,
       direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc',
     }))
@@ -313,7 +418,7 @@ export default function Inquiries() {
   // Quick status change handler from list row dropdown
   const handleQuickStatusChange = async (enquiry, newStatus) => {
     if (!enquiry || !newStatus) return
-    const isStudent = activeTab === 'student'
+    const isStudent = activeTab === 'student' || activeTab === 'kids'
     const enquiryId = enquiry.id
 
     // Student status moves always go through the status modal, which collects call
@@ -420,13 +525,24 @@ export default function Inquiries() {
     showToast(msg, 'success')
     if (deletedId) {
       if (deleteModal.type === 'student') {
-        setStudentInquiries((prev) =>
-          prev.filter((item) => String(item.id) !== String(deletedId))
-        )
-        setStudentTotalDocs((prev) => Math.max(0, prev - 1))
-        decrementCount?.('student')
-        if (studentSelection.isSelected(deletedId)) {
-          studentSelection.toggleRow(deletedId)
+        if (activeTab === 'kids') {
+          setKidsInquiries((prev) =>
+            prev.filter((item) => String(item.id) !== String(deletedId))
+          )
+          setKidsTotalDocs((prev) => Math.max(0, prev - 1))
+          decrementCount?.('kids')
+          if (kidsSelection.isSelected(deletedId)) {
+            kidsSelection.toggleRow(deletedId)
+          }
+        } else {
+          setStudentInquiries((prev) =>
+            prev.filter((item) => String(item.id) !== String(deletedId))
+          )
+          setStudentTotalDocs((prev) => Math.max(0, prev - 1))
+          decrementCount?.('student')
+          if (studentSelection.isSelected(deletedId)) {
+            studentSelection.toggleRow(deletedId)
+          }
         }
       } else {
         setTeacherInquiries((prev) =>
@@ -455,13 +571,18 @@ export default function Inquiries() {
   const [exporting, setExporting] = useState('')
   const loadAllOfTab = async () => {
     if (activeTab === 'student') {
-      return fetchAllPages((page) => fetchStudentEnquiries({ page, limit: 100, sort: studentSortConfig.direction === 'desc' ? `-${studentSortConfig.key}` : studentSortConfig.key, status: studentStatusFilter, search: studentSearchQuery }))
+      return fetchAllPages((page) => fetchStudentEnquiries({ page, limit: 100, sort: studentSortConfig.direction === 'desc' ? `-${studentSortConfig.key}` : studentSortConfig.key, status: studentStatusFilter, search: studentSearchQuery, category: 'academic' }))
+    }
+    if (activeTab === 'kids') {
+      return fetchAllPages((page) => fetchStudentEnquiries({ page, limit: 100, sort: kidsSortConfig.direction === 'desc' ? `-${kidsSortConfig.key}` : kidsSortConfig.key, status: kidsStatusFilter, search: kidsSearchQuery, category: 'kids' }))
     }
     return fetchAllPages((page) => fetchTeacherEnquiries({ page, limit: 100, sort: teacherSortConfig.direction === 'desc' ? `-${teacherSortConfig.key}` : teacherSortConfig.key, status: teacherStatusFilter, search: teacherSearchQuery }))
   }
-  const tabInfo = () => (activeTab === 'student'
-    ? { columns: STUDENT_ENQUIRY_COLUMNS, file: 'student-enquiries', title: 'Student enquiries' }
-    : { columns: TEACHER_ENQUIRY_COLUMNS, file: 'teacher-applications', title: 'Teacher applications' })
+  const tabInfo = () => {
+    if (activeTab === 'student') return { columns: STUDENT_ENQUIRY_COLUMNS, file: 'student-enquiries', title: 'Student enquiries' }
+    if (activeTab === 'kids') return { columns: STUDENT_ENQUIRY_COLUMNS, file: 'kids-enquiries', title: 'Wellfind Kids enquiries' }
+    return { columns: TEACHER_ENQUIRY_COLUMNS, file: 'teacher-applications', title: 'Teacher applications' }
+  }
 
   const handleExportCSV = async () => {
     setExporting('table')
@@ -470,7 +591,7 @@ export default function Inquiries() {
       if (docs.length === 0) { showToast('Nothing to export for this filter.', 'warning'); return }
       const { columns, file } = tabInfo()
       downloadCSV(`wellfind-${file}-${today()}.csv`, columns, docs)
-      showToast(`Exported ${docs.length} ${activeTab === 'student' ? 'student enquiries' : 'teacher applications'}.`)
+      showToast(`Exported ${docs.length} ${activeTab === 'student' ? 'student enquiries' : activeTab === 'kids' ? 'Wellfind Kids enquiries' : 'teacher applications'}.`)
     } catch (err) {
       showToast(err.message || 'Export failed.', 'error')
     } finally {
@@ -479,8 +600,9 @@ export default function Inquiries() {
   }
 
   const handleExportSelected = () => {
-    const sel = activeTab === 'student' ? studentSelection : teacherSelection
-    const docs = (activeTab === 'student' ? studentInquiries : teacherInquiries).filter((d) => sel.isSelected(d.id))
+    const sel = activeTab === 'student' ? studentSelection : activeTab === 'kids' ? kidsSelection : teacherSelection
+    const list = activeTab === 'student' ? studentInquiries : activeTab === 'kids' ? kidsInquiries : teacherInquiries
+    const docs = list.filter((d) => sel.isSelected(d.id))
     if (docs.length === 0) return
     const { columns, file } = tabInfo()
     downloadCSV(`wellfind-${file}-selected-${today()}.csv`, columns, docs)
@@ -539,16 +661,17 @@ export default function Inquiries() {
 
   const hasToken = isAuthenticated()
 
+  const activeAuthError = activeTab === 'student' ? studentAuthError : activeTab === 'kids' ? kidsAuthError : teacherAuthError
+  const activeError = activeTab === 'student' ? studentError : activeTab === 'kids' ? kidsError : teacherError
+
   const isAuthRequired = Boolean(
-    (activeTab === 'student' ? studentAuthError : teacherAuthError) ||
+    activeAuthError ||
     authErrorBanner ||
-    (activeTab === 'student'
-      ? studentError && /unauthorized|forbidden|super admin|401|403/i.test(studentError)
-      : teacherError && /unauthorized|forbidden|super admin|401|403/i.test(teacherError))
+    (activeError && /unauthorized|forbidden|super admin|401|403/i.test(activeError))
   )
 
-  const currentGeneralError = !isAuthRequired && (activeTab === 'student' ? studentError : teacherError)
-  const currentLoading = activeTab === 'student' ? studentLoading : teacherLoading
+  const currentGeneralError = !isAuthRequired && activeError
+  const currentLoading = activeTab === 'student' ? studentLoading : activeTab === 'kids' ? kidsLoading : teacherLoading
 
   return (
     <div className="page__section">
@@ -676,6 +799,34 @@ export default function Inquiries() {
               )}
             </button>
             )}
+
+            {can('student_inquiries') && (
+            <button
+              type="button"
+              className="toggle"
+              role="tab"
+              aria-selected={activeTab === 'kids'}
+              data-state={activeTab === 'kids' ? 'active' : undefined}
+              onClick={() => {
+                setActiveTab('kids')
+                kidsSelection.clearSelection()
+              }}
+            >
+              <Baby className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Wellfind Kids</span>
+              {kidsUnreadCount !== null && kidsUnreadCount > 0 && (
+                <span
+                  className={clsx(
+                    'badge ms-2',
+                    activeTab === 'kids' ? 'badge--primary' : 'badge--soft'
+                  )}
+                  title={`${kidsUnreadCount} unread Wellfind Kids enquiries`}
+                >
+                  {kidsUnreadCount}
+                </span>
+              )}
+            </button>
+            )}
           </div>
         </div>
 
@@ -738,16 +889,22 @@ export default function Inquiries() {
                       ? 'Search disabled (sign in required)'
                       : activeTab === 'student'
                         ? 'Search student, phone, class, locality…'
-                        : 'Search teacher, mobile, email, subject, locality…'
+                        : activeTab === 'kids'
+                          ? 'Search child, phone, class (Nursery/LKG/UKG), locality…'
+                          : 'Search teacher, mobile, email, subject, locality…'
                   }
                   value={
                     activeTab === 'student'
                       ? studentSearchInput
-                      : teacherSearchInput
+                      : activeTab === 'kids'
+                        ? kidsSearchInput
+                        : teacherSearchInput
                   }
                   onChange={(e) => {
                     if (activeTab === 'student') {
                       setStudentSearchInput(e.target.value)
+                    } else if (activeTab === 'kids') {
+                      setKidsSearchInput(e.target.value)
                     } else {
                       setTeacherSearchInput(e.target.value)
                     }
@@ -763,12 +920,17 @@ export default function Inquiries() {
                 value={
                   activeTab === 'student'
                     ? studentStatusFilter
-                    : teacherStatusFilter
+                    : activeTab === 'kids'
+                      ? kidsStatusFilter
+                      : teacherStatusFilter
                 }
                 onChange={(e) => {
                   if (activeTab === 'student') {
                     setStudentStatusFilter(e.target.value)
                     setStudentPage(1)
+                  } else if (activeTab === 'kids') {
+                    setKidsStatusFilter(e.target.value)
+                    setKidsPage(1)
                   } else {
                     setTeacherStatusFilter(e.target.value)
                     setTeacherPage(1)
@@ -785,11 +947,17 @@ export default function Inquiries() {
                         {opt.label}
                       </option>
                     ))
-                  : TEACHER_INQUIRY_STATUS_FILTER_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
+                  : activeTab === 'kids'
+                    ? KIDS_ENQUIRY_STATUSES.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))
+                    : TEACHER_INQUIRY_STATUS_FILTER_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
               </select>
 
               {/* Add Student Enquiry Button (Student Inquiries Tab only) */}
@@ -806,9 +974,24 @@ export default function Inquiries() {
                 </Button>
               )}
 
+              {/* Add Kids Enquiry Button (Wellfind Kids Tab only) */}
+              {activeTab === 'kids' && can('student_inquiries', 'write') && (
+                <Button
+                  variant="primary"
+                  onClick={() => setAddKidsModalOpen(true)}
+                  disabled={isAuthRequired}
+                  className="shrink-0 flex items-center gap-1.5"
+                  title="Add new Wellfind Kids enquiry (phone / direct entry)"
+                >
+                  <Plus className="w-4 h-4 mr-1.5" />
+                  Add Kids Enquiry
+                </Button>
+              )}
+
               {/* Clear filters button if active */}
               {!isAuthRequired &&
                 ((activeTab === 'student' && (studentSearchInput || studentStatusFilter)) ||
+                  (activeTab === 'kids' && (kidsSearchInput || kidsStatusFilter)) ||
                   (activeTab === 'teacher' && (teacherSearchInput || teacherStatusFilter))) && (
                 <Button
                   variant="ghost"
@@ -818,6 +1001,10 @@ export default function Inquiries() {
                       setStudentSearchInput('')
                       setStudentStatusFilter('')
                       setStudentPage(1)
+                    } else if (activeTab === 'kids') {
+                      setKidsSearchInput('')
+                      setKidsStatusFilter('')
+                      setKidsPage(1)
                     } else {
                       setTeacherSearchInput('')
                       setTeacherStatusFilter('')
@@ -841,14 +1028,18 @@ export default function Inquiries() {
               <h3 className="card__title">
                 {activeTab === 'student'
                   ? 'All Student Enquiries'
-                  : 'All Teacher Applications'}
+                  : activeTab === 'kids'
+                    ? 'All Wellfind Kids Enquiries'
+                    : 'All Teacher Applications'}
               </h3>
               <p className="card__description">
                 {isAuthRequired
                   ? 'Access restricted'
                   : activeTab === 'student'
                     ? `${studentTotalDocs || 0} enquiries total`
-                    : `${teacherTotalDocs || 0} applications total`}
+                    : activeTab === 'kids'
+                      ? `${kidsTotalDocs || 0} kids enquiries total`
+                      : `${teacherTotalDocs || 0} applications total`}
               </p>
             </div>
 
@@ -878,13 +1069,16 @@ export default function Inquiries() {
           {/* Bulk Actions Bar */}
           {!isAuthRequired &&
             ((activeTab === 'student' && studentSelection.selectedCount > 0) ||
+              (activeTab === 'kids' && kidsSelection.selectedCount > 0) ||
               (activeTab === 'teacher' && teacherSelection.selectedCount > 0)) && (
             <CardHeader variant="flex-alt" data-bulkbar>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-medium text-muted-foreground">
                   {activeTab === 'student'
                     ? studentSelection.selectedCount
-                    : teacherSelection.selectedCount}{' '}
+                    : activeTab === 'kids'
+                      ? kidsSelection.selectedCount
+                      : teacherSelection.selectedCount}{' '}
                   selected
                 </span>
               </div>
@@ -894,6 +1088,7 @@ export default function Inquiries() {
                   size="sm"
                   onClick={() => {
                     studentSelection.clearSelection()
+                    kidsSelection.clearSelection()
                     teacherSelection.clearSelection()
                   }}
                 >
@@ -947,7 +1142,7 @@ export default function Inquiries() {
                   <AlertCircle aria-hidden="true" />
                 </div>
                 <h3 className="inquiry-auth-alert__title">
-                  Failed to Load {activeTab === 'student' ? 'Student Enquiries' : 'Teacher Applications'}
+                  Failed to Load {activeTab === 'student' ? 'Student Enquiries' : activeTab === 'kids' ? 'Wellfind Kids Enquiries' : 'Teacher Applications'}
                 </h3>
                 <p className="inquiry-auth-alert__description">
                   {currentGeneralError}
@@ -978,6 +1173,27 @@ export default function Inquiries() {
                 onQuickStatusChange={handleQuickStatusChange}
                 updatingStatusId={updatingStatusId}
                 selection={studentSelection}
+              />
+            ) : activeTab === 'kids' ? (
+              <StudentInquiriesTab
+                inquiries={kidsInquiries}
+                loading={kidsLoading}
+                error={kidsError}
+                sortConfig={kidsSortConfig}
+                onSort={handleKidsSort}
+                onView={(item) =>
+                  setViewModal({ open: true, type: 'student', id: item.id })
+                }
+                onEdit={(item) =>
+                  setEditModal({ open: true, type: 'student', inquiry: item })
+                }
+                onDelete={(item) =>
+                  setDeleteModal({ open: true, type: 'student', inquiry: item })
+                }
+                onQuickStatusChange={handleQuickStatusChange}
+                updatingStatusId={updatingStatusId}
+                selection={kidsSelection}
+                isKidsTab
               />
             ) : (
               <TeacherInquiriesTab
@@ -1018,6 +1234,18 @@ export default function Inquiries() {
                   ) : (
                     'No enquiries to display'
                   )
+                ) : activeTab === 'kids' ? (
+                  kidsInquiries.length > 0 ? (
+                    <>
+                      Showing{' '}
+                      <strong>
+                        {(kidsPage - 1) * 10 + 1}–{Math.min(kidsPage * 10, kidsTotalDocs)}
+                      </strong>{' '}
+                      of <strong>{kidsTotalDocs}</strong> kids enquiries
+                    </>
+                  ) : (
+                    'No kids enquiries to display'
+                  )
                 ) : teacherInquiries.length > 0 ? (
                   <>
                     Showing{' '}
@@ -1032,12 +1260,15 @@ export default function Inquiries() {
               </span>
 
               <TablePagination
-                currentPage={activeTab === 'student' ? studentPage : teacherPage}
-                totalPages={activeTab === 'student' ? studentTotalPages : teacherTotalPages}
+                currentPage={activeTab === 'student' ? studentPage : activeTab === 'kids' ? kidsPage : teacherPage}
+                totalPages={activeTab === 'student' ? studentTotalPages : activeTab === 'kids' ? kidsTotalPages : teacherTotalPages}
                 onPageChange={(page) => {
                   if (activeTab === 'student') {
                     setStudentPage(page)
                     studentSelection.clearSelection()
+                  } else if (activeTab === 'kids') {
+                    setKidsPage(page)
+                    kidsSelection.clearSelection()
                   } else {
                     setTeacherPage(page)
                     teacherSelection.clearSelection()
@@ -1099,6 +1330,16 @@ export default function Inquiries() {
         onClose={() => setAddStudentModalOpen(false)}
         onSuccess={(createdDoc) => {
           showToast(`Student enquiry #${createdDoc?.id || ''} added successfully.`)
+          handleRefresh()
+        }}
+      />
+
+      {/* Add Wellfind Kids Enquiry Six-Step Modal */}
+      <KidsEnquiryAddModal
+        isOpen={addKidsModalOpen}
+        onClose={() => setAddKidsModalOpen(false)}
+        onSuccess={(createdDoc) => {
+          showToast(`Wellfind Kids enquiry #${createdDoc?.id || ''} added successfully.`)
           handleRefresh()
         }}
       />

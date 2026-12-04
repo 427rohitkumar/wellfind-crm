@@ -13,6 +13,8 @@ export const STUDENT_ENQUIRY_STATUSES = [
   { value: 'closed', label: 'Closed', variant: 'neutral' },
 ];
 
+export const KIDS_ENQUIRY_STATUSES = STUDENT_ENQUIRY_STATUSES.filter((s) => s.value !== 'test');
+
 export const STUDENT_TEST_MODES = [
   { value: 'physical', label: 'Physical (in person)' },
   { value: 'virtual', label: 'Virtual (online)' },
@@ -40,8 +42,11 @@ export const getStudentStatusLabel = (value) =>
   STUDENT_ENQUIRY_STATUSES.find((s) => s.value === value)?.label || value || 'New';
 
 /** Statuses reachable from `current` (plus `current` itself), as option objects. */
-export function getStudentStatusOptions(current = 'new') {
+export function getStudentStatusOptions(current = 'new', { isKids = false } = {}) {
   const reachable = new Set([current, ...(STUDENT_ENQUIRY_TRANSITIONS[current] || [])]);
+  if (isKids && current !== 'test') {
+    reachable.delete('test');
+  }
   return STUDENT_ENQUIRY_STATUSES.filter((s) => reachable.has(s.value));
 }
 
@@ -54,6 +59,7 @@ export async function fetchStudentEnquiries({
   sort = '-createdAt',
   status = '',
   search = '',
+  category = '',
 } = {}) {
   const params = new URLSearchParams();
   params.set('page', String(page));
@@ -62,6 +68,9 @@ export async function fetchStudentEnquiries({
 
   if (status) {
     params.set('enquiryStatus', status);
+  }
+  if (category) {
+    params.set('category', category);
   }
 
   // Enquiries that finished the inquiry stage (sent to allocation / allocated) now live in the
@@ -148,6 +157,48 @@ export async function createStudentEnquiry(data) {
   }
 
   return apiRequest('/api/student-enquiries', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+/**
+ * Create a new Wellfind Kids enquiry (admin phone/in-person entry).
+ * Submits to POST /api/admin/student-enquiries so enquirySource ('phone_call', etc.) is preserved.
+ */
+export async function createKidsEnquiry(data) {
+  const isOtherLocality = data.locality === 'Patna (Other Locality)';
+  const resolvedLocality = isOtherLocality
+    ? (data.customLocality || '').trim()
+    : (data.locality || '').trim();
+  const parentName = (data.parentName || '').trim();
+  const school = (data.school || '').trim();
+  const extraNote = (data.additionalNotes || '').trim();
+  const notesParts = ['Wellfind Kids'];
+  if (parentName) notesParts.push(`Parent: ${parentName}`);
+  if (school) notesParts.push(`School: ${school}`);
+  if (extraNote) notesParts.push(extraNote);
+
+  const payload = {
+    name: (data.childName || data.name || '').trim(),
+    phoneNumber: (data.phone || data.phoneNumber || '').trim(),
+    studentClass: (data.studentClass || '').trim(),
+    studentGender: data.gender || data.studentGender || undefined,
+    preferredTeacherGender: 'female',
+    locality: resolvedLocality,
+    subjects: ['All-round learning (Wellfind Kids)'],
+    preferredTiming: (data.timing || data.preferredTiming || '').trim(),
+    budgetRange: 'To be discussed',
+    additionalNotes: notesParts.join(' | '),
+    enquirySource: data.enquirySource || 'phone_call',
+    agreedToPolicy: true,
+  };
+
+  if (isOtherLocality && data.customLocality?.trim()) {
+    payload.customLocality = data.customLocality.trim();
+  }
+
+  return apiRequest('/api/admin/student-enquiries', {
     method: 'POST',
     body: JSON.stringify(payload),
   });

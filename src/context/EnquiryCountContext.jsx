@@ -8,6 +8,7 @@ const EnquiryCountContext = createContext(null);
 export function EnquiryCountProvider({ children }) {
   // null indicates initial loading state before server confirmation
   const [studentUnreadCount, setStudentUnreadCount] = useState(null);
+  const [kidsUnreadCount, setKidsUnreadCount] = useState(null);
   const [teacherUnreadCount, setTeacherUnreadCount] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -15,9 +16,9 @@ export function EnquiryCountProvider({ children }) {
 
   // Combined unread total for the main sidebar badge
   const combinedUnreadTotal =
-    studentUnreadCount === null && teacherUnreadCount === null
+    studentUnreadCount === null && kidsUnreadCount === null && teacherUnreadCount === null
       ? null
-      : Math.max(0, (studentUnreadCount ?? 0) + (teacherUnreadCount ?? 0));
+      : Math.max(0, (studentUnreadCount ?? 0) + (kidsUnreadCount ?? 0) + (teacherUnreadCount ?? 0));
 
   // Fetch unread counts from the persistent backend API
   const refreshCounts = useCallback(async () => {
@@ -31,6 +32,7 @@ export function EnquiryCountProvider({ children }) {
       const res = await fetchUnreadCounts();
       if (res && typeof res.studentUnread === 'number' && typeof res.teacherUnread === 'number') {
         setStudentUnreadCount(res.studentUnread);
+        setKidsUnreadCount(typeof res.kidsUnread === 'number' ? res.kidsUnread : 0);
         setTeacherUnreadCount(res.teacherUnread);
         setError(null);
       } else {
@@ -48,7 +50,7 @@ export function EnquiryCountProvider({ children }) {
     if (!id) return null;
     try {
       const res =
-        type === 'student'
+        type === 'student' || type === 'kids'
           ? await markStudentEnquiryAsRead(id)
           : await markTeacherEnquiryAsRead(id);
 
@@ -56,6 +58,8 @@ export function EnquiryCountProvider({ children }) {
       setReadIds((prev) => {
         const next = new Set(prev);
         next.add(`${type}-${id}`);
+        if (type === 'kids') next.add(`student-${id}`);
+        if (type === 'student') next.add(`kids-${id}`);
         return next;
       });
 
@@ -63,6 +67,8 @@ export function EnquiryCountProvider({ children }) {
       if (res && res.wasAlreadyRead === false) {
         if (type === 'student') {
           setStudentUnreadCount((prev) => (prev !== null ? Math.max(0, prev - 1) : 0));
+        } else if (type === 'kids') {
+          setKidsUnreadCount((prev) => (prev !== null ? Math.max(0, prev - 1) : 0));
         } else if (type === 'teacher') {
           setTeacherUnreadCount((prev) => (prev !== null ? Math.max(0, prev - 1) : 0));
         }
@@ -86,6 +92,8 @@ export function EnquiryCountProvider({ children }) {
   const decrementCount = useCallback((type) => {
     if (type === 'student') {
       setStudentUnreadCount((prev) => (prev !== null ? Math.max(0, prev - 1) : 0));
+    } else if (type === 'kids') {
+      setKidsUnreadCount((prev) => (prev !== null ? Math.max(0, prev - 1) : 0));
     } else if (type === 'teacher') {
       setTeacherUnreadCount((prev) => (prev !== null ? Math.max(0, prev - 1) : 0));
     }
@@ -95,6 +103,8 @@ export function EnquiryCountProvider({ children }) {
   const incrementCount = useCallback((type) => {
     if (type === 'student') {
       setStudentUnreadCount((prev) => (prev !== null ? prev + 1 : 1));
+    } else if (type === 'kids') {
+      setKidsUnreadCount((prev) => (prev !== null ? prev + 1 : 1));
     } else if (type === 'teacher') {
       setTeacherUnreadCount((prev) => (prev !== null ? prev + 1 : 1));
     }
@@ -116,11 +126,13 @@ export function EnquiryCountProvider({ children }) {
 
   const value = {
     studentUnreadCount,
+    kidsUnreadCount,
     teacherUnreadCount,
     combinedUnreadTotal,
     // Alias combinedTotal for components using that identifier
     combinedTotal: combinedUnreadTotal,
     studentCount: studentUnreadCount,
+    kidsCount: kidsUnreadCount,
     teacherCount: teacherUnreadCount,
     loading,
     error,
@@ -130,6 +142,7 @@ export function EnquiryCountProvider({ children }) {
     decrementCount,
     incrementCount,
     setStudentUnreadCount,
+    setKidsUnreadCount,
     setTeacherUnreadCount,
   };
 
@@ -142,10 +155,12 @@ export function EnquiryCountProvider({ children }) {
 
 const defaultContext = {
   studentUnreadCount: null,
+  kidsUnreadCount: null,
   teacherUnreadCount: null,
   combinedUnreadTotal: null,
   combinedTotal: null,
   studentCount: null,
+  kidsCount: null,
   teacherCount: null,
   loading: false,
   error: null,

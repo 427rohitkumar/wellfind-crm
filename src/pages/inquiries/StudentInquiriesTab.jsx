@@ -65,6 +65,7 @@ export function StudentInquiriesTab({
   onSort,
   onDelete,
   selection,
+  isKidsTab = false,
 }) {
   const navigate = useNavigate()
   const { isEnquiryUnread } = useEnquiryCounts()
@@ -180,7 +181,7 @@ export function StudentInquiriesTab({
           !error &&
           inquiries.map((enquiry) => {
             const rowSelected = isSelected(enquiry.id)
-            const isUnread = isEnquiryUnread('student', enquiry)
+            const isUnread = isEnquiryUnread(isKidsTab ? 'kids' : 'student', enquiry)
             const subjectList = formatSubjects(enquiry.subjects, enquiry.customSubject)
 
             return (

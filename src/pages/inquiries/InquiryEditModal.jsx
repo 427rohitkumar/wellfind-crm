@@ -6,7 +6,7 @@ import {
   Button
 } from '@/components/ui'
 import { AlertCircle, Save, BookOpen, GraduationCap, Shield } from 'lucide-react'
-import { updateStudentEnquiry, getStudentStatusOptions } from '@/services/studentEnquiryService'
+import { updateStudentEnquiry, getStudentStatusOptions, isKidsClass } from '@/services/studentEnquiryService'
 import {
   updateTeacherEnquiry,
   getTeacherStatusOptions,
@@ -311,7 +311,7 @@ export function InquiryEditModal({
                     disabled={saving}
                   >
                     {type === 'student'
-                      ? getStudentStatusOptions(initialStatus)
+                      ? getStudentStatusOptions(initialStatus, { isKids: isKidsClass(inquiry?.studentClass) })
                           // Test scheduling and allocation hand-off have their own dialogs.
                           .filter((s) => s.value === initialStatus || !['test', 'converted'].includes(s.value))
                           .map((s) => (
