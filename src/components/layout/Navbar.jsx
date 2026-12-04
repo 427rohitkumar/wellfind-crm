@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, startTransition } from 'react';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
 import { NotificationBell } from './NotificationBell';
 import { roleLabel as roleLabelOf, homeForRole, ROLE_LABELS, ALL_ROLES } from '@/services/roles';
@@ -14,6 +14,7 @@ import {
   Repeat,
   Check,
   ClipboardCheck,
+  FileText,
 } from 'lucide-react';
 
 export function Navbar() {
@@ -63,11 +64,15 @@ export function Navbar() {
       setRoleSwitcherOpen(false);
       return;
     }
-    switchActiveRole(newRole);
     setRoleSwitcherOpen(false);
     setUserMenuOpen(false);
     const destination = homeForRole(newRole) || '/admin';
-    navigate(destination);
+    // Batch role state update + route navigation in one transition so RequireModule on the
+    // previous route never renders a transient 403 redirect before navigation commits.
+    startTransition(() => {
+      switchActiveRole(newRole);
+      navigate(destination, { replace: true });
+    });
   };
 
   const handleLogout = async () => {
@@ -105,6 +110,7 @@ export function Navbar() {
     if (r === 'super_admin') return <ShieldCheck size={14} className="text-primary" />;
     if (r === 'assessment_manager') return <ClipboardCheck size={14} className="text-info" />;
     if (r === 'course_manager') return <BookOpen size={14} className="text-info" />;
+    if (r === 'content_manager') return <FileText size={14} className="text-info" />;
     if (r === 'teacher') return <GraduationCap size={14} className="text-success" />;
     if (r === 'student') return <Users size={14} className="text-warning" />;
     return <ShieldCheck size={14} />;

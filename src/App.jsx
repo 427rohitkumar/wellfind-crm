@@ -61,6 +61,8 @@ const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword'))
 const AssessmentManagerDashboard = lazy(() => import('./pages/admin/AssessmentManagerDashboard'))
 const QuestionPapers = lazy(() => import('./pages/admin/QuestionPapers'))
 const QuestionPaperEditor = lazy(() => import('./pages/admin/QuestionPaperEditor'))
+const ContentManagerDashboard = lazy(() => import('./pages/admin/ContentManagerDashboard'))
+const StudyMaterials = lazy(() => import('./pages/admin/StudyMaterials'))
 
 // Error pages
 const Error403 = lazy(() => import('./pages/errors/Error403'))
@@ -105,6 +107,8 @@ function App() {
           <Route path="admin/question-papers/create" element={G('question_papers', <QuestionPaperEditor />)} />
           <Route path="admin/question-papers/:id/edit" element={G('question_papers', <QuestionPaperEditor />)} />
           <Route path="admin/course-dashboard" element={G('courses', <CourseManagerDashboard />)} />
+          <Route path="admin/content-dashboard" element={G('study_materials', <ContentManagerDashboard />)} />
+          <Route path="admin/study-materials" element={G('study_materials', <StudyMaterials />)} />
           <Route path="admin/google-analytics" element={G('analytics', <WebsiteAnalytics />)} />
 
           <Route path="admin/inquiries" element={<RequireModule anyOf={['student_inquiries', 'teacher_inquiries']}><Inquiries /></RequireModule>} />

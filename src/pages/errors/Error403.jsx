@@ -2,10 +2,12 @@ import { Link } from 'react-router-dom'
 import { ShieldAlert, LayoutDashboard, LogIn } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { useAuth } from '@/hooks/useAuth'
+import { homeForRole } from '@/services/roles'
 
 export default function Error403() {
-  const { user } = useAuth()
-  const dashboardPath = user?.role === 'teacher' ? '/teacher' : '/admin'
+  const { user, activeRole } = useAuth()
+  const currentRole = activeRole || user?.activeRole || user?.role
+  const dashboardPath = homeForRole(currentRole) || '/admin'
 
   return (
     <div className="error-card" role="region" aria-labelledby="error-403-title">

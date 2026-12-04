@@ -2,6 +2,7 @@
 export const STAFF_ROLES = [
   'assessment_manager',
   'course_manager',
+  'content_manager',
   'operations_manager',
   'student_counselor',
   'teacher_coordinator',
@@ -16,6 +17,7 @@ export const ALL_ROLES = [...ADMIN_ROLES, 'teacher', 'student']
 export const ROLE_GRANTS = {
   assessment_manager: { dashboard: 'write', question_papers: 'write', tests: 'read' },
   course_manager: { dashboard: 'write', courses: 'write' },
+  content_manager: { dashboard: 'write', study_materials: 'write' },
   operations_manager: { dashboard: 'write', student_inquiries: 'write', students: 'write', teacher_inquiries: 'write', teachers: 'write', tests: 'write', allocation: 'write', mail: 'write', analytics: 'read' },
   student_counselor: { dashboard: 'write', student_inquiries: 'write', students: 'write', tests: 'write', allocation: 'write', teachers: 'read' },
   teacher_coordinator: { dashboard: 'write', teacher_inquiries: 'write', teachers: 'write', allocation: 'read', mail: 'read' },
@@ -28,6 +30,7 @@ export const ROLE_LABELS = {
   super_admin: 'Super Admin',
   assessment_manager: 'Assessment Manager',
   course_manager: 'Course Manager',
+  content_manager: 'Content Manager',
   operations_manager: 'Operations Manager',
   student_counselor: 'Student Counselor',
   teacher_coordinator: 'Teacher Coordinator',
@@ -42,6 +45,7 @@ export const ROLE_SUMMARY = {
   super_admin: 'Full access to everything, including user management, payments, and system operations.',
   assessment_manager: 'Dedicated assessment studio: create & manage class-wise, code-wise question papers (Psychology, Interest, Creativity, Academic).',
   course_manager: 'Dedicated course studio: create & curate skill courses, categories, roadmaps, and sales analytics.',
+  content_manager: 'Academic Content Manager: dedicated content studio to create & organize class-wise and board-wise study materials and notes.',
   operations_manager: 'Runs day-to-day operations: enquiries, students, teachers, tests, allocation and mail. Can view analytics. No payments or user management.',
   student_counselor: 'Handles parents and students: enquiries, students, tests and teacher allocation. Can see teachers. No payments, analytics or teacher onboarding.',
   teacher_coordinator: 'Recruits and verifies teachers: applications, evaluation, KYC, approval and accounts. Can see allocations. No student data or payments.',
@@ -66,6 +70,7 @@ export const MODULE_LABELS = {
   users: 'User management',
   courses: 'Course Management',
   question_papers: 'Question Papers',
+  study_materials: 'Study Materials',
 }
 
 /** Single source of truth for role -> home route. */
@@ -74,7 +79,8 @@ export const ROLE_HOME = {
   student: '/student',
   assessment_manager: '/admin/assessment-dashboard',
   course_manager: '/admin/course-dashboard',
-  ...Object.fromEntries(ADMIN_ROLES.map((r) => [r, r === 'course_manager' ? '/admin/course-dashboard' : r === 'assessment_manager' ? '/admin/assessment-dashboard' : '/admin'])),
+  content_manager: '/admin/content-dashboard',
+  ...Object.fromEntries(ADMIN_ROLES.map((r) => [r, r === 'course_manager' ? '/admin/course-dashboard' : r === 'assessment_manager' ? '/admin/assessment-dashboard' : r === 'content_manager' ? '/admin/content-dashboard' : '/admin'])),
 }
 
 export const homeForRole = (role) => ROLE_HOME[role] || null

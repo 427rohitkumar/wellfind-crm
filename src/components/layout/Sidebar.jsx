@@ -6,7 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { usePermissions } from '@/hooks/usePermissions';
 import { getMyApplication, listMyAllocations } from '@/services/teacherPortalService';
 import { listMyTests } from '@/services/teachingService';
-import { BarChart3, History, Inbox, ClipboardCheck, ClipboardList, Mail, GitBranch, IndianRupee, Landmark, LayoutDashboard, MessageSquare, ShieldCheck, Terminal, UserRound, Users, Wallet, BookOpen, PlusCircle, TrendingUp, Layers } from 'lucide-react';
+import { BarChart3, History, Inbox, ClipboardCheck, ClipboardList, Mail, GitBranch, IndianRupee, Landmark, LayoutDashboard, MessageSquare, ShieldCheck, Terminal, UserRound, Users, Wallet, BookOpen, PlusCircle, TrendingUp, Layers, FileText } from 'lucide-react';
 import { clsx } from 'clsx';
 import { InstallPwaButton } from './InstallPwaButton';
 
@@ -237,6 +237,30 @@ function CourseManagerMenu() {
   );
 }
 
+function ContentManagerMenu() {
+  const items = [
+    { to: '/admin/content-dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true },
+    { to: '/admin/study-materials', label: 'Study Materials', icon: FileText },
+  ];
+  return (
+    <nav className="sidebar__menu" aria-label="Content Manager menu">
+      <div className="sidebar__group">
+        <span className="sidebar__group-title">Academic Content Studio</span>
+        <ul className="sidebar__list" role="menubar">
+          {items.map(({ to, label, icon: Icon, end }) => (
+            <li key={to} className="sidebar__item" role="none">
+              <NavLink to={to} end={end} className="sidebar__button" role="menuitem" title={label}>
+                <Icon className="sidebar__icon" />
+                <span>{label}</span>
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </nav>
+  );
+}
+
 export function Sidebar() {
   const { isSidebarCollapsed, isSidebarVisible, isMobile } = useAppShell();
   const { user, activeRole, logout } = useAuth();
@@ -249,6 +273,7 @@ export function Sidebar() {
   const isStudent = currentRole === 'student';
   const isCourseManager = currentRole === 'course_manager';
   const isAssessmentManager = currentRole === 'assessment_manager';
+  const isContentManager = currentRole === 'content_manager';
   const { can } = usePermissions();
   const dashboardPath = isStudent
     ? '/student'
@@ -258,7 +283,9 @@ export function Sidebar() {
         ? '/admin/assessment-dashboard'
         : isCourseManager
           ? '/admin/course-dashboard'
-          : '/admin';
+          : isContentManager
+            ? '/admin/content-dashboard'
+            : '/admin';
 
   const [reportsOpen, setReportsOpen] = useState(() => location.pathname.startsWith('/admin/payouts/reports'));
   const isCollapsed = isSidebarCollapsed && !isMobile;
@@ -305,6 +332,8 @@ export function Sidebar() {
           <AssessmentManagerMenu />
         ) : isCourseManager ? (
           <CourseManagerMenu />
+        ) : isContentManager ? (
+          <ContentManagerMenu />
         ) : (
         <nav className="sidebar__menu" aria-label="Main menu">
           {/* Group 1: Store */}
@@ -423,6 +452,15 @@ export function Sidebar() {
                 <NavLink to="/admin/tests" className="sidebar__button" role="menuitem" title="Tests">
                   <ClipboardCheck className="sidebar__icon" />
                   <span>Tests</span>
+                </NavLink>
+              </li>
+              )}
+
+              {can('study_materials') && (
+              <li className="sidebar__item" role="none">
+                <NavLink to="/admin/study-materials" className="sidebar__button" role="menuitem" title="Study Materials">
+                  <FileText className="sidebar__icon" />
+                  <span>Study Materials</span>
                 </NavLink>
               </li>
               )}
