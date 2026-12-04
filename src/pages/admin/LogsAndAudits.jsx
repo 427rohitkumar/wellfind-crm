@@ -552,12 +552,13 @@ function DbBackupsTab() {
 }
 
 export default function LogsAndAudits() {
-  const { user } = useAuth()
+  const { user, activeRole } = useAuth()
   const { tab } = useParams()
   const navigate = useNavigate()
   const activeTab = tab === 'backups' ? 'backups' : 'logs'
+  const currentRole = activeRole || user?.activeRole || user?.role
 
-  if (user?.role !== 'super_admin') {
+  if (currentRole !== 'super_admin') {
     return (
       <div className="page__section">
         <Notice error="Access denied. Only super_admin can access Logs & Audits." />
