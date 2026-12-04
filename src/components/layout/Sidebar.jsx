@@ -136,6 +136,7 @@ function TeacherMenu() {
             items: [
               { to: '/teacher/students', label: 'My Students', icon: Users },
               { to: '/teacher/tests', label: 'Entry Tests', icon: ClipboardCheck, badge: testCount },
+              { to: '/teacher/study-materials', label: 'Study Materials', icon: BookOpen },
               { to: '/teacher/history', label: 'Allocation History', icon: History },
             ],
           },

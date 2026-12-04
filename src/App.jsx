@@ -47,6 +47,7 @@ const TeacherStudentDetail = lazy(() => import('./pages/teacher/TeacherStudentDe
 const TeacherFees = lazy(() => import('./pages/teacher/TeacherFees'))
 const TeacherHistory = lazy(() => import('./pages/teacher/TeacherHistory'))
 const TeacherTests = lazy(() => import('./pages/teacher/TeacherTests'))
+const TeacherStudyMaterials = lazy(() => import('./pages/teacher/TeacherStudyMaterials'))
 const TeacherProfile = lazy(() => import('./pages/teacher/TeacherProfile'))
 
 // Student pages
@@ -178,6 +179,7 @@ function App() {
             <Route path="teacher/fees" element={<TeacherFees />} />
             <Route path="teacher/history" element={<TeacherHistory />} />
             <Route path="teacher/tests" element={<TeacherTests />} />
+            <Route path="teacher/study-materials" element={<TeacherStudyMaterials />} />
             <Route path="teacher/profile" element={<TeacherProfile />} />
           </Route>
         </Route>

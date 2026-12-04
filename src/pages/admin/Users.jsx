@@ -10,7 +10,15 @@ import { getAuthUser } from '@/services/apiClient'
 import { FormRow, Modal, Notice, Pager, StatusBadge } from './adminUi'
 import { inputCls, useLoad } from './useLoad'
 import { ROLE_LABELS, ROLE_SUMMARY, STAFF_ROLES } from '@/services/roles'
+import { CLASS_OPTIONS } from './studyMaterialsData'
 import { useAuth } from '@/hooks/useAuth'
+
+const CLASS_GROUPS = [
+  { label: 'Kids (Nursery–UKG)', classes: ['Nursery', 'LKG', 'UKG'] },
+  { label: 'Primary (1–5)', classes: ['Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5'] },
+  { label: 'Middle (6–8)', classes: ['Class 6', 'Class 7', 'Class 8'] },
+  { label: 'High (9–10)', classes: ['Class 9', 'Class 10'] },
+]
 
 export default function Users() {
   const me = getAuthUser()
@@ -160,6 +168,11 @@ export default function Users() {
                             </span>
                           )
                         })}
+                        {u.roles?.includes('content_manager') && Array.isArray(u.contentClasses) && u.contentClasses.length > 0 && (
+                          <span style={{ fontSize: 11, color: '#475569', background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 999, padding: '2px 8px' }}>
+                            Classes: {u.contentClasses.join(', ')}
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td><StatusBadge status={u.status} /></td>
@@ -181,6 +194,11 @@ export default function Users() {
                         )}
                         <Button size="sm" variant="outline" disabled={busy} onClick={() => onReset(u)} title="Reset password"><KeyRound size={14} /></Button>
                         {!self && <Button size="sm" variant="danger" disabled={busy} onClick={() => onDelete(u)} title="Delete"><Trash2 size={14} /></Button>}
+                        {u.roles?.includes('content_manager') && Array.isArray(u.contentClasses) && u.contentClasses.length > 0 && (
+                          <span style={{ fontSize: 11, color: '#475569', background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 999, padding: '2px 8px' }}>
+                            Classes: {u.contentClasses.join(', ')}
+                          </span>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -247,6 +265,7 @@ function UserForm({ user, onClose, onSaved }) {
     password: '',
     role: user?.role || initialRoles[0] || defaultStaffRole,
     roles: initialRoles.length > 0 ? initialRoles : [defaultStaffRole],
+    contentClasses: Array.isArray(user?.contentClasses) ? user.contentClasses : [],
     status: user?.status || 'active',
   })
   const [saving, setSaving] = useState(false)
@@ -272,6 +291,25 @@ function UserForm({ user, onClose, onSaved }) {
     }))
   }
 
+  const toggleContentClass = (cls) => {
+    setForm((f) => ({
+      ...f,
+      contentClasses: f.contentClasses.includes(cls)
+        ? f.contentClasses.filter((c) => c !== cls)
+        : [...f.contentClasses, cls],
+    }))
+  }
+
+  const toggleClassGroup = (groupClasses) => {
+    setForm((f) => {
+      const allSelected = groupClasses.every((c) => f.contentClasses.includes(c))
+      const next = allSelected
+        ? f.contentClasses.filter((c) => !groupClasses.includes(c))
+        : Array.from(new Set([...f.contentClasses, ...groupClasses]))
+      return { ...f, contentClasses: next }
+    })
+  }
+
   const submit = useCallback(async (e) => {
     e.preventDefault()
     setError('')
@@ -279,19 +317,22 @@ function UserForm({ user, onClose, onSaved }) {
     setSaving(true)
     try {
       const finalRoles = Array.from(new Set([form.role, ...form.roles])).filter(Boolean)
+      const finalClasses = finalRoles.includes('content_manager') ? form.contentClasses : []
       if (editing) {
         await updateUser(user.id, {
           email: form.email.trim(),
           role: form.role,
           roles: finalRoles,
+          contentClasses: finalClasses,
           status: form.status,
         })
-        onSaved('User updated.', { ...user, role: form.role, roles: finalRoles, status: form.status })
+        onSaved('User updated.', { ...user, role: form.role, roles: finalRoles, contentClasses: finalClasses, status: form.status })
       } else {
         await createUser({
           ...form,
           email: form.email.trim(),
           roles: finalRoles,
+          contentClasses: finalClasses,
         })
         onSaved('User created.')
       }
@@ -380,6 +421,81 @@ function UserForm({ user, onClose, onSaved }) {
             })}
           </div>
         </div>
+
+        {/* Class-wise Content Manager Allocation */}
+        {(form.role === 'content_manager' || form.roles.includes('content_manager')) && (
+          <div style={{ marginTop: 8, marginBottom: 12, padding: '12px 14px', background: '#f8fafc', borderRadius: 8, border: '1px solid #cbd5e1' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+              <label style={{ fontSize: 13, fontWeight: 600 }}>
+                Content Manager Class Allocation:
+              </label>
+              {form.contentClasses.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, contentClasses: [] }))}
+                  style={{ fontSize: 11, color: '#2563eb', background: 'none', border: 'none', cursor: 'pointer' }}
+                >
+                  Clear (Allow All Classes)
+                </button>
+              )}
+            </div>
+            <p style={{ fontSize: 12, color: 'var(--color-muted-foreground)', margin: '0 0 8px' }}>
+              Select classes or groups this Content Manager will manage &amp; approve. Leave empty to allow all classes.
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+              {CLASS_GROUPS.map((g) => {
+                const active = g.classes.every((c) => form.contentClasses.includes(c))
+                return (
+                  <button
+                    key={g.label}
+                    type="button"
+                    onClick={() => toggleClassGroup(g.classes)}
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 600,
+                      padding: '4px 10px',
+                      borderRadius: 999,
+                      cursor: 'pointer',
+                      border: active ? '1px solid #2563eb' : '1px solid #cbd5e1',
+                      background: active ? '#dbeafe' : '#ffffff',
+                      color: active ? '#1d4ed8' : '#334155',
+                    }}
+                  >
+                    {g.label}
+                  </button>
+                )
+              })}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(105px, 1fr))', gap: 6 }}>
+              {CLASS_OPTIONS.map((cls) => {
+                const checked = form.contentClasses.includes(cls)
+                return (
+                  <label
+                    key={cls}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      fontSize: 12,
+                      cursor: 'pointer',
+                      padding: '4px 8px',
+                      borderRadius: 6,
+                      background: checked ? 'rgba(37, 99, 235, 0.08)' : '#ffffff',
+                      border: checked ? '1px solid rgba(37, 99, 235, 0.3)' : '1px solid #e2e8f0',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleContentClass(cls)}
+                    />
+                    <span>{cls}</span>
+                  </label>
+                )
+              })}
+            </div>
+          </div>
+        )}
 
         <div className="wf-callout">
           <b>{ROLE_LABELS[form.role] || form.role}</b>
