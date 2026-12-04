@@ -10,6 +10,19 @@ export const STAFF_ROLES = [
   'support_executive',
 ]
 export const ADMIN_ROLES = ['super_admin', ...STAFF_ROLES]
+export const ALL_ROLES = [...ADMIN_ROLES, 'teacher', 'student']
+
+/** Per-role module permissions — mirrors wellfind-api/src/lib/permissions.ts ROLE_DEFINITIONS. */
+export const ROLE_GRANTS = {
+  assessment_manager: { dashboard: 'write', question_papers: 'write', tests: 'read' },
+  course_manager: { dashboard: 'write', courses: 'write' },
+  operations_manager: { dashboard: 'write', student_inquiries: 'write', students: 'write', teacher_inquiries: 'write', teachers: 'write', tests: 'write', allocation: 'write', mail: 'write', analytics: 'read' },
+  student_counselor: { dashboard: 'write', student_inquiries: 'write', students: 'write', tests: 'write', allocation: 'write', teachers: 'read' },
+  teacher_coordinator: { dashboard: 'write', teacher_inquiries: 'write', teachers: 'write', allocation: 'read', mail: 'read' },
+  finance_manager: { dashboard: 'write', payments: 'write', students: 'read', teachers: 'read', allocation: 'read' },
+  marketing_analyst: { dashboard: 'write', analytics: 'read', student_inquiries: 'read' },
+  support_executive: { dashboard: 'write', student_inquiries: 'read', students: 'read', teacher_inquiries: 'read', teachers: 'read', tests: 'read', allocation: 'read' },
+}
 
 export const ROLE_LABELS = {
   super_admin: 'Super Admin',

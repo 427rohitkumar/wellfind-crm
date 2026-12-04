@@ -1149,6 +1149,7 @@ function RegistrationFeeCard({ enquiry, locked, onSaved, onError }) {
   const [notes, setNotes] = useState(fee.notes || '')
   const [saving, setSaving] = useState(false)
   const [testModalOpen, setTestModalOpen] = useState(false)
+  const [editingSkipped, setEditingSkipped] = useState(false)
 
   const save = async () => {
     setSaving(true)
@@ -1164,6 +1165,7 @@ function RegistrationFeeCard({ enquiry, locked, onSaved, onError }) {
         },
       })
       onSaved(res?.doc || res)
+      setEditingSkipped(false)
     } catch (err) {
       onError(err.message || 'Could not update the registration fee.')
     } finally {
@@ -1253,6 +1255,55 @@ function RegistrationFeeCard({ enquiry, locked, onSaved, onError }) {
             </>
           )}
           {!locked && <p className="wf-muted" style={{ margin: 0 }}>Nothing to verify. You can now approve this application.</p>}
+        </div>
+      </Card>
+    )
+  }
+
+  // Skipped fee summary: hide Pending/Paid/Skip controls and show a clean locked summary.
+  if (fee.status === 'waived' && !editingSkipped) {
+    const amt = Number(fee.remainingToDeduct || fee.amount || 1000).toLocaleString('en-IN')
+    const deductFirst = (fee.recoveryMode || 'deduct_from_first_payout') === 'deduct_from_first_payout'
+    return (
+      <Card variant="hover">
+        <div className="wf-cardhead">
+          <h3><IndianRupee size={18} />Registration Fee</h3>
+          <span className="wf-feebadge wf-feebadge--waived">Skipped</span>
+        </div>
+        <div className="wf-feebody">
+          <div className="wf-feeamount">
+            <small>{deductFirst ? 'Skipped · Deduct on 1st Payout' : 'Skipped · Waived Completely'}</small>
+            <b>₹{amt}</b>
+          </div>
+          <div className="wf-paystate is-ok">
+            <Check size={20} />
+            <div>
+              <b>{deductFirst ? 'Included in 1st Tuition Payout' : 'Fee Waived Completely'}</b>
+              <span>
+                {deductFirst
+                  ? `Upfront payment skipped. ₹${amt} annual fee will be deducted once from the teacher's first tuition payout.`
+                  : `₹${amt} annual registration fee was waived completely with no deduction.`}
+              </span>
+            </div>
+          </div>
+          {fee.notes && (
+            <dl className="wf-info" style={{ padding: 0 }}>
+              <div><dt>Reason / Notes</dt><dd>{fee.notes}</dd></div>
+            </dl>
+          )}
+          {!locked && !fee.deductedAmount && (
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <p className="wf-muted" style={{ margin: 0 }}>Fee requirement complete.</p>
+              <button
+                type="button"
+                onClick={() => setEditingSkipped(true)}
+                className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                style={{ background: 'none', border: 0, padding: 0 }}
+              >
+                Change
+              </button>
+            </div>
+          )}
         </div>
       </Card>
     )

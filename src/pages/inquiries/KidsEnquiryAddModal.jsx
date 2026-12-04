@@ -111,6 +111,57 @@ function validateEntireKidsForm(data) {
   return null
 }
 
+function KidsTile({ selected, onClick, emoji, label, subtitle }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onClick}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        minHeight: 120,
+        padding: '18px 14px',
+        borderRadius: 20,
+        border: selected ? '3px solid #FF6B6B' : '2px solid #F1E3CC',
+        backgroundColor: selected ? '#FFE9E9' : '#FFF9F0',
+        color: '#101D36',
+        cursor: 'pointer',
+        textAlign: 'center',
+        boxShadow: selected ? '0 8px 20px -6px rgba(255, 107, 107, 0.35)' : '0 2px 6px rgba(16, 29, 54, 0.04)',
+        transition: 'transform 140ms ease, border-color 140ms ease, background-color 140ms ease',
+      }}
+    >
+      <span style={{ fontSize: 36, lineHeight: 1 }} aria-hidden="true">{emoji}</span>
+      <span style={{ fontSize: 15, fontWeight: 800, color: '#101D36' }}>{label}</span>
+      {subtitle && (
+        <span style={{ fontSize: 12, fontWeight: 500, color: '#53647D' }}>{subtitle}</span>
+      )}
+    </button>
+  )
+}
+
+const inputStyle = {
+  width: '100%',
+  height: 46,
+  borderRadius: 12,
+  border: '2px solid #F1E3CC',
+  backgroundColor: '#FFFFFF',
+  padding: '0 14px',
+  fontSize: 14,
+  color: '#101D36',
+  outline: 'none',
+  boxSizing: 'border-box',
+}
+
+const inputWithIconStyle = {
+  ...inputStyle,
+  paddingLeft: 40,
+}
+
 export function KidsEnquiryAddModal({ isOpen, onClose, onSuccess }) {
   const [formData, setFormData] = useState(INITIAL_KIDS_FORM)
   const [currentStep, setCurrentStep] = useState(1)
@@ -230,30 +281,35 @@ export function KidsEnquiryAddModal({ isOpen, onClose, onSuccess }) {
       className="student-enquiry-modal-overlay select-none"
     >
       <div
-        className="fixed inset-0 -z-10"
+        style={{ position: 'fixed', inset: 0, zIndex: -1 }}
         onClick={() => {
           if (!isSubmitting) onClose()
         }}
         aria-hidden="true"
       />
 
-      <div className="student-enquiry-modal-card">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-16 -left-16 w-48 sm:w-64 h-48 sm:h-64 rounded-full bg-[#FF6B6B]/15 blur-2xl -z-0"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-20 -right-20 w-56 sm:w-72 h-56 sm:h-72 rounded-full bg-[#35D0BA]/12 blur-3xl -z-0"
-        />
-
+      <div className="student-enquiry-modal-card" style={{ maxWidth: 820, height: 'auto', maxHeight: '90vh' }}>
         {/* Header */}
         <div className="student-enquiry-modal-header">
-          <div className="flex items-center gap-2">
-            <div className="w-2.5 h-2.5 rounded-full bg-[#FF6B6B] animate-pulse" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span
+              style={{
+                width: 10,
+                height: 10,
+                borderRadius: '50%',
+                backgroundColor: '#FF6B6B',
+                display: 'inline-block',
+              }}
+            />
             <span
               id="kids-enquiry-modal-title"
-              className="text-xs sm:text-sm font-black text-[#101D36] tracking-tight uppercase"
+              style={{
+                fontSize: 14,
+                fontWeight: 800,
+                color: '#101D36',
+                letterSpacing: '-0.01em',
+                textTransform: 'uppercase',
+              }}
             >
               Wellfind Kids — Home Tutor Enquiry (Admin Entry)
             </span>
@@ -264,432 +320,565 @@ export function KidsEnquiryAddModal({ isOpen, onClose, onSuccess }) {
             onClick={onClose}
             disabled={isSubmitting}
             aria-label="Close modal (Escape)"
-            className="p-1.5 sm:p-2 rounded-full bg-[#F4F8FC] border border-[#D7E2EE] text-[#101D36] hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6B6B] cursor-pointer disabled:opacity-40"
+            style={{
+              padding: 7,
+              borderRadius: '50%',
+              backgroundColor: '#F4F8FC',
+              border: '1px solid #D7E2EE',
+              color: '#101D36',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
           >
-            <X className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+            <X size={18} />
           </button>
         </div>
 
-        {submissionResult?.status === 'success' ? (
-          <div className="w-full max-w-xl mx-auto my-auto p-6 sm:p-10 text-center flex flex-col items-center justify-center animate-fade-in z-10">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#D7F6F1] border-2 border-[#35D0BA] flex items-center justify-center mb-5 shadow-sm">
-              <CheckCircle2 className="w-10 h-10 sm:w-12 sm:h-12 text-[#0F6F63]" />
-            </div>
-
-            <h3 className="text-xl sm:text-2xl font-black text-[#101D36] tracking-tight">
-              Kids Enquiry Created Successfully!
-            </h3>
-
-            <p className="mt-2 text-xs sm:text-sm text-[#53647D] max-w-md mx-auto leading-relaxed">
-              Enquiry for <strong className="text-[#101D36]">{formData.childName}</strong> ({formData.studentClass}) in{' '}
-              <strong className="text-[#101D36]">{resolvedLocality}</strong> has been saved.
-            </p>
-
-            <div className="mt-5 p-4 rounded-xl bg-[#F4F8FC] border border-[#D7E2EE] text-left text-xs sm:text-sm text-[#344054] w-full max-w-md space-y-1.5">
-              <div className="text-[11px] font-bold text-[#53647D] uppercase tracking-wider mb-1 flex items-center justify-between">
-                <span>Confirmed Kids Record</span>
-                {submissionResult.enquiry?.id && (
-                  <span className="font-mono text-primary font-bold">
-                    #{submissionResult.enquiry.id}
-                  </span>
-                )}
-              </div>
-              <div>• <strong>Child</strong>: {formData.childName} ({formData.gender === 'female' ? 'Girl' : 'Boy'})</div>
-              <div>• <strong>Class</strong>: {formData.studentClass}</div>
-              <div>• <strong>School Stage</strong>: {formData.school}</div>
-              <div>• <strong>Preferred Timing</strong>: {formData.timing}</div>
-              <div>• <strong>Locality</strong>: {resolvedLocality}</div>
-              <div>• <strong>Parent</strong>: {formData.parentName} (+91 {formData.phone})</div>
-            </div>
-
-            <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3 w-full max-w-md">
-              <button
-                type="button"
-                onClick={onClose}
-                className="w-full sm:w-auto flex-1 px-6 py-2.5 rounded-xl bg-[#35D0BA] text-[#101D36] font-bold text-sm shadow hover:bg-[#2FD0B6] transition-colors cursor-pointer"
+        <div className="student-enquiry-modal-content">
+          {submissionResult?.status === 'success' ? (
+            <div
+              className="student-enquiry-modal-body"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                textAlign: 'center',
+                padding: '36px 24px',
+              }}
+            >
+              <div
+                style={{
+                  width: 72,
+                  height: 72,
+                  borderRadius: '50%',
+                  backgroundColor: '#D7F6F1',
+                  border: '2px solid #35D0BA',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginBottom: 16,
+                }}
               >
-                Close Window
-              </button>
-              <button
-                type="button"
-                onClick={handleReset}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-[#D7E2EE] bg-white text-xs sm:text-sm font-semibold text-[#53647D] hover:bg-[#F4F8FC] transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Add Another
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div ref={modalBodyRef} className="flex-1 overflow-y-auto px-5 sm:px-8 py-5 sm:py-6 z-10">
-            {/* Step Progress */}
-            <div className="max-w-2xl mx-auto mb-6">
-              <div className="flex items-center justify-between text-xs font-semibold text-[#53647D] mb-2">
-                <span>
-                  Step {currentStep} of {totalSteps}: <strong className="text-[#101D36]">{STEP_LABELS[currentStep - 1]}</strong>
-                </span>
-                <span>{progressPercentage}%</span>
+                <CheckCircle2 size={40} color="#0F6F63" />
               </div>
-              <div className="flex gap-1.5">
-                {STEP_LABELS.map((label, idx) => (
-                  <div key={label} className="flex-1 text-center">
-                    <span
-                      className={`block h-2 rounded-full transition-colors ${
-                        idx + 1 <= currentStep ? 'bg-[#FF6B6B]' : 'bg-[#F1E3CC]'
-                      }`}
-                    />
-                    <span className="mt-1 hidden sm:block text-[11px] font-semibold text-[#53647D]">
-                      {label}
+
+              <h3 style={{ fontSize: 22, fontWeight: 900, color: '#101D36', margin: 0 }}>
+                Kids Enquiry Created Successfully!
+              </h3>
+
+              <p style={{ marginTop: 8, fontSize: 14, color: '#53647D', maxWidth: 440, lineHeight: 1.5 }}>
+                Enquiry for <strong style={{ color: '#101D36' }}>{formData.childName}</strong> ({formData.studentClass}) in{' '}
+                <strong style={{ color: '#101D36' }}>{resolvedLocality}</strong> has been saved.
+              </p>
+
+              <div
+                style={{
+                  marginTop: 20,
+                  padding: 16,
+                  borderRadius: 14,
+                  backgroundColor: '#FFF9F0',
+                  border: '1px solid #F1E3CC',
+                  textAlign: 'left',
+                  fontSize: 13,
+                  color: '#344054',
+                  width: '100%',
+                  maxWidth: 440,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: '#53647D',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    marginBottom: 4,
+                  }}
+                >
+                  <span>Confirmed Kids Record</span>
+                  {submissionResult.enquiry?.id && (
+                    <span style={{ fontFamily: 'monospace', color: '#0F6F63', fontWeight: 800 }}>
+                      #{submissionResult.enquiry.id}
                     </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {apiError && (
-              <div className="max-w-2xl mx-auto mb-4">
-                <Alert variant="error" title={apiError} onClose={() => setApiError(null)} />
-              </div>
-            )}
-
-            {stepError && (
-              <div className="max-w-2xl mx-auto mb-4">
-                <Alert variant="warning" title={stepError.message} onClose={() => setStepError(null)} />
-              </div>
-            )}
-
-            <div className="max-w-2xl mx-auto">
-              {/* Step 1: Class */}
-              {currentStep === 1 && (
-                <div>
-                  <h3 className="text-lg sm:text-xl font-extrabold text-[#101D36] text-center mb-1">
-                    Bachche ki class?
-                  </h3>
-                  <p className="text-xs text-[#53647D] text-center mb-5">
-                    Wellfind Kids covers Nursery, LKG, and UKG with dedicated Teacher Didi.
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {KIDS_CLASSES.map((item) => {
-                      const selected = formData.studentClass === item.value
-                      return (
-                        <button
-                          key={item.value}
-                          type="button"
-                          onClick={() => update({ studentClass: item.value })}
-                          className={`flex flex-col items-center justify-center gap-2 rounded-2xl border-2 p-5 text-center transition-all cursor-pointer ${
-                            selected
-                              ? 'border-[#FF6B6B] bg-[#FFE9E9] shadow-sm'
-                              : 'border-[#E6EEF6] bg-[#FFF9F0] hover:border-[#FF6B6B]/50'
-                          }`}
-                        >
-                          <span className="text-4xl" aria-hidden="true">{item.emoji}</span>
-                          <span className="text-base font-extrabold text-[#101D36]">{item.value}</span>
-                          <span className="text-[11px] font-medium text-[#53647D]">{item.subtitle}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Step 2: School Stage */}
-              {currentStep === 2 && (
-                <div>
-                  <h3 className="text-lg sm:text-xl font-extrabold text-[#101D36] text-center mb-1">
-                    Bachcha abhi school jaata hai?
-                  </h3>
-                  <p className="text-xs text-[#53647D] text-center mb-5">
-                    Select the child&apos;s current schooling stage.
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {SCHOOL_STAGES.map((item) => {
-                      const selected = formData.school === item.value
-                      return (
-                        <button
-                          key={item.value}
-                          type="button"
-                          onClick={() => update({ school: item.value })}
-                          className={`flex flex-col items-center justify-center gap-2.5 rounded-2xl border-2 p-5 text-center transition-all cursor-pointer ${
-                            selected
-                              ? 'border-[#FF6B6B] bg-[#FFE9E9] shadow-sm'
-                              : 'border-[#E6EEF6] bg-[#FFF9F0] hover:border-[#FF6B6B]/50'
-                          }`}
-                        >
-                          <span className="text-4xl" aria-hidden="true">{item.emoji}</span>
-                          <span className="text-sm font-bold text-[#101D36]">{item.value}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Step 3: Timing */}
-              {currentStep === 3 && (
-                <div>
-                  <h3 className="text-lg sm:text-xl font-extrabold text-[#101D36] text-center mb-1">
-                    Kis samay?
-                  </h3>
-                  <p className="text-xs text-[#53647D] text-center mb-5">
-                    Preferred tuition time slot for the child.
-                  </p>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    {TIMINGS.map((item) => {
-                      const selected = formData.timing === item.value
-                      return (
-                        <button
-                          key={item.value}
-                          type="button"
-                          onClick={() => update({ timing: item.value })}
-                          className={`flex flex-col items-center justify-center gap-2 rounded-2xl border-2 p-4 text-center transition-all cursor-pointer ${
-                            selected
-                              ? 'border-[#FF6B6B] bg-[#FFE9E9] shadow-sm'
-                              : 'border-[#E6EEF6] bg-[#FFF9F0] hover:border-[#FF6B6B]/50'
-                          }`}
-                        >
-                          <span className="text-3xl" aria-hidden="true">{item.emoji}</span>
-                          <span className="text-sm font-bold text-[#101D36]">{item.value}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Step 4: Locality */}
-              {currentStep === 4 && (
-                <div className="space-y-4">
-                  <div className="text-center">
-                    <h3 className="text-lg sm:text-xl font-extrabold text-[#101D36]">
-                      Aapka area?
-                    </h3>
-                    <p className="text-xs text-[#53647D] mt-1">
-                      Select the parent&apos;s residential locality in Patna.
-                    </p>
-                  </div>
-                  <div>
-                    <label htmlFor="kids-locality" className="block text-xs font-bold text-[#101D36] mb-1.5">
-                      Locality <span className="text-red-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <MapPin className="w-4 h-4 text-[#53647D] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <select
-                        id="kids-locality"
-                        value={formData.locality}
-                        onChange={(e) => update({ locality: e.target.value })}
-                        className="w-full h-11 pl-10 pr-4 rounded-xl border border-[#D7E2EE] bg-white text-sm text-[#101D36] focus:border-[#FF6B6B] focus:outline-none"
-                      >
-                        <option value="">Area chuniye</option>
-                        {LOCALITY_OPTIONS.map((loc) => (
-                          <option key={loc} value={loc}>
-                            {loc}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  {formData.locality === OTHER_LOCALITY && (
-                    <div>
-                      <label htmlFor="kids-custom-locality" className="block text-xs font-bold text-[#101D36] mb-1.5">
-                        Area ka naam <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        id="kids-custom-locality"
-                        type="text"
-                        maxLength={200}
-                        placeholder="Enter locality name in Patna"
-                        value={formData.customLocality}
-                        onChange={(e) => update({ customLocality: e.target.value })}
-                        className="w-full h-11 px-4 rounded-xl border border-[#D7E2EE] bg-white text-sm text-[#101D36] focus:border-[#FF6B6B] focus:outline-none"
-                      />
-                    </div>
                   )}
                 </div>
-              )}
+                <div>• <strong>Child</strong>: {formData.childName} ({formData.gender === 'female' ? 'Beti' : 'Beta'})</div>
+                <div>• <strong>Class</strong>: {formData.studentClass}</div>
+                <div>• <strong>School Stage</strong>: {formData.school}</div>
+                <div>• <strong>Preferred Timing</strong>: {formData.timing}</div>
+                <div>• <strong>Locality</strong>: {resolvedLocality}</div>
+                <div>• <strong>Parent</strong>: {formData.parentName} (+91 {formData.phone})</div>
+              </div>
 
-              {/* Step 5: Child Gender & Name */}
-              {currentStep === 5 && (
-                <div className="space-y-4">
-                  <div className="text-center">
-                    <h3 className="text-lg sm:text-xl font-extrabold text-[#101D36]">
-                      Aapka nanha sitara
-                    </h3>
-                    <p className="text-xs text-[#53647D] mt-1">
-                      Select Beti / Beta and enter the child&apos;s name.
-                    </p>
+              <div
+                style={{
+                  marginTop: 24,
+                  display: 'flex',
+                  gap: 12,
+                  width: '100%',
+                  maxWidth: 440,
+                  justifyContent: 'center',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={onClose}
+                  style={{
+                    flex: 1,
+                    padding: '11px 20px',
+                    borderRadius: 12,
+                    border: 0,
+                    backgroundColor: '#35D0BA',
+                    color: '#101D36',
+                    fontWeight: 800,
+                    fontSize: 14,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Close Window
+                </button>
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '11px 16px',
+                    borderRadius: 12,
+                    border: '1px solid #D7E2EE',
+                    backgroundColor: '#FFFFFF',
+                    color: '#53647D',
+                    fontWeight: 700,
+                    fontSize: 14,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <RotateCcw size={15} />
+                  Add Another
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Step Progress Bar */}
+              <div className="student-enquiry-modal-progress">
+                <div style={{ maxWidth: 660, margin: '0 auto' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: '#53647D',
+                      marginBottom: 8,
+                    }}
+                  >
+                    <span>
+                      Step {currentStep} of {totalSteps}:{' '}
+                      <strong style={{ color: '#101D36' }}>{STEP_LABELS[currentStep - 1]}</strong>
+                    </span>
+                    <span style={{ fontWeight: 700, color: '#FF6B6B' }}>{progressPercentage}%</span>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    {GENDERS.map((item) => {
-                      const selected = formData.gender === item.value
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 6 }}>
+                    {STEP_LABELS.map((label, idx) => {
+                      const activeOrDone = idx + 1 <= currentStep
                       return (
-                        <button
-                          key={item.value}
-                          type="button"
-                          onClick={() => update({ gender: item.value })}
-                          className={`flex flex-col items-center justify-center gap-2 rounded-2xl border-2 p-4 text-center transition-all cursor-pointer ${
-                            selected
-                              ? 'border-[#FF6B6B] bg-[#FFE9E9] shadow-sm'
-                              : 'border-[#E6EEF6] bg-[#FFF9F0] hover:border-[#FF6B6B]/50'
-                          }`}
-                        >
-                          <span className="text-4xl" aria-hidden="true">{item.emoji}</span>
-                          <span className="text-sm font-bold text-[#101D36]">{item.label}</span>
-                        </button>
+                        <div key={label} style={{ textAlign: 'center' }}>
+                          <span
+                            style={{
+                              display: 'block',
+                              height: 8,
+                              borderRadius: 999,
+                              backgroundColor: activeOrDone ? '#FF6B6B' : '#F1E3CC',
+                              transition: 'background-color 180ms ease',
+                            }}
+                          />
+                          <span
+                            style={{
+                              display: 'block',
+                              marginTop: 4,
+                              fontSize: 11,
+                              fontWeight: activeOrDone ? 700 : 500,
+                              color: activeOrDone ? '#101D36' : '#8A9EB8',
+                            }}
+                          >
+                            {label}
+                          </span>
+                        </div>
                       )
                     })}
                   </div>
-                  <div>
-                    <label htmlFor="kids-child-name" className="block text-xs font-bold text-[#101D36] mb-1.5">
-                      Bachche ka naam <span className="text-red-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <Baby className="w-4 h-4 text-[#53647D] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        id="kids-child-name"
-                        type="text"
-                        maxLength={100}
-                        placeholder="Child's full name"
-                        value={formData.childName}
-                        onChange={(e) => update({ childName: e.target.value })}
-                        className="w-full h-11 pl-10 pr-4 rounded-xl border border-[#D7E2EE] bg-white text-sm text-[#101D36] focus:border-[#FF6B6B] focus:outline-none"
-                      />
-                    </div>
-                  </div>
                 </div>
-              )}
+              </div>
 
-              {/* Step 6: Parent Contact & Enquiry Source */}
-              {currentStep === 6 && (
-                <div className="space-y-4">
-                  <div className="text-center">
-                    <h3 className="text-lg sm:text-xl font-extrabold text-[#101D36]">
-                      Sampark &amp; Call Details
-                    </h3>
-                    <p className="text-xs text-[#53647D] mt-1">
-                      Parent contact details and enquiry source.
-                    </p>
-                  </div>
-
-                  <div>
-                    <label htmlFor="kids-parent-name" className="block text-xs font-bold text-[#101D36] mb-1.5">
-                      Parent&apos;s Name (Mummy / Papa) <span className="text-red-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <User className="w-4 h-4 text-[#53647D] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        id="kids-parent-name"
-                        type="text"
-                        maxLength={100}
-                        placeholder="e.g. Priya Sharma"
-                        value={formData.parentName}
-                        onChange={(e) => update({ parentName: e.target.value })}
-                        className="w-full h-11 pl-10 pr-4 rounded-xl border border-[#D7E2EE] bg-white text-sm text-[#101D36] focus:border-[#FF6B6B] focus:outline-none"
-                      />
+              {/* Scrollable Form Body */}
+              <div ref={modalBodyRef} className="student-enquiry-modal-body">
+                <div style={{ maxWidth: 660, margin: '0 auto' }}>
+                  {apiError && (
+                    <div style={{ marginBottom: 16 }}>
+                      <Alert variant="error" title={apiError} onClose={() => setApiError(null)} />
                     </div>
-                  </div>
+                  )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {stepError && (
+                    <div style={{ marginBottom: 16 }}>
+                      <Alert variant="warning" title={stepError.message} onClose={() => setStepError(null)} />
+                    </div>
+                  )}
+
+                  {/* Step 1: Class */}
+                  {currentStep === 1 && (
                     <div>
-                      <label htmlFor="kids-phone" className="block text-xs font-bold text-[#101D36] mb-1.5">
-                        Mobile Number (10 digits) <span className="text-red-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <Phone className="w-4 h-4 text-[#53647D] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input
-                          id="kids-phone"
-                          type="tel"
-                          inputMode="numeric"
-                          maxLength={10}
-                          placeholder="10 digit mobile number"
-                          value={formData.phone}
-                          onChange={(e) => update({ phone: e.target.value.replace(/\D/g, '') })}
-                          className="w-full h-11 pl-10 pr-4 rounded-xl border border-[#D7E2EE] bg-white text-sm font-mono text-[#101D36] focus:border-[#FF6B6B] focus:outline-none"
+                      <h3 style={{ fontSize: 22, fontWeight: 900, color: '#101D36', textAlign: 'center', margin: '0 0 6px' }}>
+                        Bachche ki class?
+                      </h3>
+                      <p style={{ fontSize: 13, color: '#53647D', textAlign: 'center', margin: '0 0 22px' }}>
+                        Wellfind Kids covers Nursery, LKG, and UKG with dedicated Teacher Didi.
+                      </p>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 14 }}>
+                        {KIDS_CLASSES.map((item) => (
+                          <KidsTile
+                            key={item.value}
+                            emoji={item.emoji}
+                            label={item.value}
+                            subtitle={item.subtitle}
+                            selected={formData.studentClass === item.value}
+                            onClick={() => update({ studentClass: item.value })}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Step 2: School Stage */}
+                  {currentStep === 2 && (
+                    <div>
+                      <h3 style={{ fontSize: 22, fontWeight: 900, color: '#101D36', textAlign: 'center', margin: '0 0 6px' }}>
+                        Bachcha abhi school jaata hai?
+                      </h3>
+                      <p style={{ fontSize: 13, color: '#53647D', textAlign: 'center', margin: '0 0 22px' }}>
+                        Select the child&apos;s current schooling stage.
+                      </p>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 14 }}>
+                        {SCHOOL_STAGES.map((item) => (
+                          <KidsTile
+                            key={item.value}
+                            emoji={item.emoji}
+                            label={item.value}
+                            selected={formData.school === item.value}
+                            onClick={() => update({ school: item.value })}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Step 3: Timing */}
+                  {currentStep === 3 && (
+                    <div>
+                      <h3 style={{ fontSize: 22, fontWeight: 900, color: '#101D36', textAlign: 'center', margin: '0 0 6px' }}>
+                        Kis samay?
+                      </h3>
+                      <p style={{ fontSize: 13, color: '#53647D', textAlign: 'center', margin: '0 0 22px' }}>
+                        Preferred tuition time slot for the child.
+                      </p>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12 }}>
+                        {TIMINGS.map((item) => (
+                          <KidsTile
+                            key={item.value}
+                            emoji={item.emoji}
+                            label={item.value}
+                            selected={formData.timing === item.value}
+                            onClick={() => update({ timing: item.value })}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Step 4: Locality */}
+                  {currentStep === 4 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                      <div style={{ textAlign: 'center' }}>
+                        <h3 style={{ fontSize: 22, fontWeight: 900, color: '#101D36', margin: '0 0 6px' }}>
+                          📍 Aapka area?
+                        </h3>
+                        <p style={{ fontSize: 13, color: '#53647D', margin: 0 }}>
+                          Select the parent&apos;s residential locality in Patna.
+                        </p>
+                      </div>
+                      <div>
+                        <label htmlFor="kids-locality" style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#101D36', marginBottom: 6 }}>
+                          Locality <span style={{ color: '#dc2626' }}>*</span>
+                        </label>
+                        <div style={{ position: 'relative' }}>
+                          <MapPin size={16} color="#53647D" style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+                          <select
+                            id="kids-locality"
+                            value={formData.locality}
+                            onChange={(e) => update({ locality: e.target.value })}
+                            style={inputWithIconStyle}
+                          >
+                            <option value="">Area chuniye</option>
+                            {LOCALITY_OPTIONS.map((loc) => (
+                              <option key={loc} value={loc}>
+                                {loc}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                      {formData.locality === OTHER_LOCALITY && (
+                        <div>
+                          <label htmlFor="kids-custom-locality" style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#101D36', marginBottom: 6 }}>
+                            Area ka naam <span style={{ color: '#dc2626' }}>*</span>
+                          </label>
+                          <input
+                            id="kids-custom-locality"
+                            type="text"
+                            maxLength={200}
+                            placeholder="Area ka naam"
+                            value={formData.customLocality}
+                            onChange={(e) => update({ customLocality: e.target.value })}
+                            style={inputStyle}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Step 5: Child Gender & Name */}
+                  {currentStep === 5 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+                      <div style={{ textAlign: 'center' }}>
+                        <h3 style={{ fontSize: 22, fontWeight: 900, color: '#101D36', margin: '0 0 6px' }}>
+                          Aapka nanha sitara
+                        </h3>
+                        <p style={{ fontSize: 13, color: '#53647D', margin: 0 }}>
+                          Select Beti / Beta and enter the child&apos;s name.
+                        </p>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14 }}>
+                        {GENDERS.map((item) => (
+                          <KidsTile
+                            key={item.value}
+                            emoji={item.emoji}
+                            label={item.label}
+                            selected={formData.gender === item.value}
+                            onClick={() => update({ gender: item.value })}
+                          />
+                        ))}
+                      </div>
+                      <div>
+                        <label htmlFor="kids-child-name" style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#101D36', marginBottom: 6 }}>
+                          Bachche ka naam <span style={{ color: '#dc2626' }}>*</span>
+                        </label>
+                        <div style={{ position: 'relative' }}>
+                          <Baby size={16} color="#53647D" style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+                          <input
+                            id="kids-child-name"
+                            type="text"
+                            maxLength={100}
+                            placeholder="Bachche ka naam"
+                            value={formData.childName}
+                            onChange={(e) => update({ childName: e.target.value })}
+                            style={inputWithIconStyle}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Step 6: Parent Contact & Enquiry Source */}
+                  {currentStep === 6 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                      <div style={{ textAlign: 'center' }}>
+                        <h3 style={{ fontSize: 22, fontWeight: 900, color: '#101D36', margin: '0 0 6px' }}>
+                          📞 Aapse kaise baat karein?
+                        </h3>
+                        <p style={{ fontSize: 13, color: '#53647D', margin: 0 }}>
+                          Parent contact details and enquiry source.
+                        </p>
+                      </div>
+
+                      <div>
+                        <label htmlFor="kids-parent-name" style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#101D36', marginBottom: 6 }}>
+                          Aapka naam (Mummy / Papa) <span style={{ color: '#dc2626' }}>*</span>
+                        </label>
+                        <div style={{ position: 'relative' }}>
+                          <User size={16} color="#53647D" style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+                          <input
+                            id="kids-parent-name"
+                            type="text"
+                            maxLength={100}
+                            placeholder="e.g. Priya Sharma"
+                            value={formData.parentName}
+                            onChange={(e) => update({ parentName: e.target.value })}
+                            style={inputWithIconStyle}
+                          />
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14 }}>
+                        <div>
+                          <label htmlFor="kids-phone" style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#101D36', marginBottom: 6 }}>
+                            Mobile Number (10 digits) <span style={{ color: '#dc2626' }}>*</span>
+                          </label>
+                          <div style={{ position: 'relative' }}>
+                            <Phone size={16} color="#53647D" style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+                            <input
+                              id="kids-phone"
+                              type="tel"
+                              inputMode="numeric"
+                              maxLength={10}
+                              placeholder="10 digit mobile number"
+                              value={formData.phone}
+                              onChange={(e) => update({ phone: e.target.value.replace(/\D/g, '') })}
+                              style={{ ...inputWithIconStyle, fontFamily: 'monospace' }}
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label htmlFor="kids-source" style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#101D36', marginBottom: 6 }}>
+                            Enquiry Source
+                          </label>
+                          <select
+                            id="kids-source"
+                            value={formData.enquirySource}
+                            onChange={(e) => update({ enquirySource: e.target.value })}
+                            style={inputStyle}
+                          >
+                            {ENQUIRY_SOURCES.map((s) => (
+                              <option key={s.value} value={s.value}>
+                                {s.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label htmlFor="kids-notes" style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#101D36', marginBottom: 6 }}>
+                          Additional Notes (optional)
+                        </label>
+                        <textarea
+                          id="kids-notes"
+                          rows={2}
+                          maxLength={500}
+                          placeholder="Any call notes or special requirements..."
+                          value={formData.additionalNotes}
+                          onChange={(e) => update({ additionalNotes: e.target.value })}
+                          style={{
+                            ...inputStyle,
+                            height: 'auto',
+                            padding: '10px 14px',
+                            resize: 'vertical',
+                          }}
                         />
                       </div>
                     </div>
-
-                    <div>
-                      <label htmlFor="kids-source" className="block text-xs font-bold text-[#101D36] mb-1.5">
-                        Enquiry Source
-                      </label>
-                      <select
-                        id="kids-source"
-                        value={formData.enquirySource}
-                        onChange={(e) => update({ enquirySource: e.target.value })}
-                        className="w-full h-11 px-3.5 rounded-xl border border-[#D7E2EE] bg-white text-sm text-[#101D36] focus:border-[#FF6B6B] focus:outline-none"
-                      >
-                        {ENQUIRY_SOURCES.map((s) => (
-                          <option key={s.value} value={s.value}>
-                            {s.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label htmlFor="kids-notes" className="block text-xs font-bold text-[#101D36] mb-1.5">
-                      Additional Notes (optional)
-                    </label>
-                    <textarea
-                      id="kids-notes"
-                      rows={2}
-                      maxLength={500}
-                      placeholder="Any call notes or special requirements..."
-                      value={formData.additionalNotes}
-                      onChange={(e) => update({ additionalNotes: e.target.value })}
-                      className="w-full p-3 rounded-xl border border-[#D7E2EE] bg-white text-sm text-[#101D36] focus:border-[#FF6B6B] focus:outline-none"
-                    />
-                  </div>
+                  )}
                 </div>
-              )}
-            </div>
-          </div>
-        )}
+              </div>
 
-        {/* Footer Controls */}
-        {submissionResult?.status !== 'success' && (
-          <div className="px-5 sm:px-8 py-4 border-t border-[#E6EEF6] bg-[#F8FAFC] flex items-center justify-between gap-3 z-10">
-            <button
-              type="button"
-              onClick={handlePrevious}
-              disabled={currentStep === 1 || isSubmitting}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[#D7E2EE] bg-white text-xs sm:text-sm font-bold text-[#101D36] hover:bg-[#F4F8FC] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Peeche
-            </button>
+              {/* Footer Controls */}
+              <div
+                className="student-enquiry-modal-footer"
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
+              >
+                <button
+                  type="button"
+                  onClick={handlePrevious}
+                  disabled={currentStep === 1 || isSubmitting}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '10px 18px',
+                    borderRadius: 999,
+                    border: '1px solid #D7E2EE',
+                    backgroundColor: '#FFFFFF',
+                    color: '#101D36',
+                    fontSize: 14,
+                    fontWeight: 700,
+                    cursor: currentStep === 1 || isSubmitting ? 'not-allowed' : 'pointer',
+                    visibility: currentStep === 1 ? 'hidden' : 'visible',
+                  }}
+                >
+                  <ArrowLeft size={16} />
+                  Peeche
+                </button>
 
-            {currentStep < totalSteps ? (
-              <button
-                type="button"
-                onClick={handleNext}
-                disabled={isSubmitting}
-                className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-xl bg-[#FF6B6B] text-[#101D36] text-xs sm:text-sm font-extrabold shadow hover:bg-[#ff5656] transition-colors cursor-pointer"
-              >
-                Aage
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleSubmit}
-                disabled={isSubmitting}
-                className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-xl bg-[#35D0BA] text-[#101D36] text-xs sm:text-sm font-extrabold shadow hover:bg-[#2FD0B6] transition-colors disabled:opacity-60 cursor-pointer"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Spinner size={16} /> Saving...
-                  </>
+                {currentStep < totalSteps ? (
+                  <button
+                    type="button"
+                    onClick={handleNext}
+                    disabled={isSubmitting}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '11px 24px',
+                      borderRadius: 999,
+                      border: 0,
+                      backgroundColor: '#FF6B6B',
+                      color: '#101D36',
+                      fontSize: 14,
+                      fontWeight: 800,
+                      boxShadow: '0 6px 16px -4px rgba(255, 107, 107, 0.45)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Aage
+                    <ArrowRight size={16} />
+                  </button>
                 ) : (
-                  <>
-                    <Send className="w-4 h-4" /> Save Kids Enquiry
-                  </>
+                  <button
+                    type="button"
+                    onClick={handleSubmit}
+                    disabled={isSubmitting}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '11px 24px',
+                      borderRadius: 999,
+                      border: 0,
+                      backgroundColor: '#35D0BA',
+                      color: '#101D36',
+                      fontSize: 14,
+                      fontWeight: 800,
+                      boxShadow: '0 6px 16px -4px rgba(53, 208, 186, 0.45)',
+                      cursor: isSubmitting ? 'not-allowed' : 'pointer',
+                      opacity: isSubmitting ? 0.6 : 1,
+                    }}
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <Spinner size={16} /> Saving...
+                      </>
+                    ) : (
+                      <>
+                        <Send size={16} /> Enquiry bhejein
+                      </>
+                    )}
+                  </button>
                 )}
-              </button>
-            )}
-          </div>
-        )}
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </div>
   )

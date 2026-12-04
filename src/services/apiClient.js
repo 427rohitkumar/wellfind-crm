@@ -99,6 +99,10 @@ export async function apiRequest(endpoint, options = {}) {
   if (token && !headers['Authorization']) {
     headers['Authorization'] = `Bearer ${token}`;
   }
+  const activeRole = localStorage.getItem('wellfind_active_role');
+  if (token && activeRole && !headers['X-Active-Role']) {
+    headers['X-Active-Role'] = activeRole;
+  }
 
   if (options.body && !(options.body instanceof FormData) && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
@@ -184,6 +188,8 @@ export async function fetchPrivateDocumentBlob(pathOrUrl) {
   const headers = {};
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
+    const activeRole = localStorage.getItem('wellfind_active_role');
+    if (activeRole) headers['X-Active-Role'] = activeRole;
   }
 
   const response = await fetch(url, { headers });

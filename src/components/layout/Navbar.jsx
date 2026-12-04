@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
 import { NotificationBell } from './NotificationBell';
-import { roleLabel as roleLabelOf, homeForRole, ROLE_LABELS, ADMIN_ROLES } from '@/services/roles';
+import { roleLabel as roleLabelOf, homeForRole, ROLE_LABELS, ALL_ROLES } from '@/services/roles';
 import { GlobalSearch } from './GlobalSearch';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAppShell } from '../../context/AppShellContext';
@@ -13,7 +13,7 @@ import {
   Users,
   Repeat,
   Check,
-  ChevronDown,
+  ClipboardCheck,
 } from 'lucide-react';
 
 export function Navbar() {
@@ -47,16 +47,15 @@ export function Navbar() {
 
   const currentRoleLabel = useMemo(() => roleLabelOf(currentRole) || 'Super Admin', [currentRole]);
 
-  // Determine available admin roles for switching (strictly admin/staff roles only, NO teacher or student)
+  // Determine all valid roles assigned to this user (admin/staff, teacher, student)
   const availableRoles = useMemo(() => {
     if (!user) return [];
     const assigned = Array.isArray(user.roles) && user.roles.length > 0 ? user.roles : (user.role ? [user.role] : []);
-    // Strictly filter to only ADMIN_ROLES (super_admin + staff roles like course_manager). Excludes teacher & student.
-    const validAdminRoles = assigned.filter((r) => ADMIN_ROLES.includes(r));
-    return Array.from(new Set(validAdminRoles));
+    const validRoles = assigned.filter((r) => ALL_ROLES.includes(r));
+    return Array.from(new Set(validRoles));
   }, [user]);
 
-  // Strictly show switcher ONLY if user actually has MORE THAN ONE admin/staff role assigned
+  // Show switcher whenever user has MORE THAN ONE role assigned
   const canSwitchRoles = availableRoles.length > 1;
 
   const handleRoleSelect = (newRole) => {
@@ -104,6 +103,7 @@ export function Navbar() {
 
   const getRoleIcon = (r) => {
     if (r === 'super_admin') return <ShieldCheck size={14} className="text-primary" />;
+    if (r === 'assessment_manager') return <ClipboardCheck size={14} className="text-info" />;
     if (r === 'course_manager') return <BookOpen size={14} className="text-info" />;
     if (r === 'teacher') return <GraduationCap size={14} className="text-success" />;
     if (r === 'student') return <Users size={14} className="text-warning" />;

@@ -577,7 +577,7 @@ export function Sidebar() {
           </div>
           )}
 
-          {user?.role === 'super_admin' && (
+          {currentRole === 'super_admin' && (
           <div className="sidebar__group">
             <span className="sidebar__group-title">System</span>
             <ul className="sidebar__list" role="menubar">

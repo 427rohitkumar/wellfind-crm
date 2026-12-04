@@ -10,7 +10,7 @@ import { homeForRole } from '@/services/roles'
 export default function Login() {
   const navigate = useNavigate()
   const { theme, toggleTheme } = useTheme()
-  const { isAuthenticated, user, login, logout } = useAuth()
+  const { isAuthenticated, user, activeRole, login, logout } = useAuth()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -21,11 +21,12 @@ export default function Login() {
 
   // If already authenticated with a valid role, redirect to the correct dashboard
   useEffect(() => {
-    if (isAuthenticated && user?.role) {
-      const home = homeForRole(user.role)
+    const roleToRoute = activeRole || user?.activeRole || user?.role
+    if (isAuthenticated && roleToRoute) {
+      const home = homeForRole(roleToRoute)
       if (home) navigate(home, { replace: true })
     }
-  }, [isAuthenticated, user, navigate])
+  }, [isAuthenticated, user, activeRole, navigate])
 
   const handleSubmit = async (e) => {
     e.preventDefault()

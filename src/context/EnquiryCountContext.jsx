@@ -22,8 +22,9 @@ export function EnquiryCountProvider({ children }) {
 
   // Fetch unread counts from the persistent backend API
   const refreshCounts = useCallback(async () => {
-    // Unread enquiry counts are admin-only; teachers have no access to them.
-    if (getAuthUser()?.role !== 'super_admin') {
+    // Unread enquiry counts are only for roles that handle enquiries (super_admin, operations_manager, etc.)
+    const currentRole = localStorage.getItem('wellfind_active_role') || getAuthUser()?.role;
+    if (!['super_admin', 'operations_manager', 'student_counselor', 'teacher_coordinator', 'marketing_analyst', 'support_executive'].includes(currentRole)) {
       setLoading(false);
       return;
     }

@@ -37,20 +37,20 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  // Update activeRole if user changes
+  // Keep activeRole valid for the current user without synchronous setState in useEffect
+  const resolvedActiveRole = useMemo(() => {
+    if (!user) return null;
+    const assigned = Array.isArray(user.roles) && user.roles.length > 0 ? user.roles : [user.role];
+    if (activeRole && assigned.includes(activeRole)) return activeRole;
+    if (user.activeRole && assigned.includes(user.activeRole)) return user.activeRole;
+    return user.role || assigned[0] || null;
+  }, [user, activeRole]);
+
   useEffect(() => {
-    if (user) {
-      const saved = localStorage.getItem('wellfind_active_role');
-      const assigned = Array.isArray(user.roles) && user.roles.length > 0 ? user.roles : [user.role];
-      if (saved && (assigned.includes(saved) || user.role === 'super_admin')) {
-        setActiveRole(saved);
-      } else {
-        const fallback = user.role || assigned[0];
-        setActiveRole(fallback);
-        localStorage.setItem('wellfind_active_role', fallback);
-      }
+    if (resolvedActiveRole) {
+      localStorage.setItem('wellfind_active_role', resolvedActiveRole);
     }
-  }, [user]);
+  }, [resolvedActiveRole]);
 
   // Sessions created before roles existed have no permission map or multi-roles: fetch once.
   useEffect(() => {
@@ -68,9 +68,11 @@ export function AuthProvider({ children }) {
   }, [token, user]);
 
   const switchActiveRole = useCallback((newRole) => {
-    setActiveRole(newRole);
-    localStorage.setItem('wellfind_active_role', newRole);
     if (user) {
+      const assigned = Array.isArray(user.roles) && user.roles.length > 0 ? user.roles : [user.role];
+      if (!assigned.includes(newRole)) return;
+      setActiveRole(newRole);
+      localStorage.setItem('wellfind_active_role', newRole);
       const nextUser = { ...user, activeRole: newRole };
       setUser(nextUser);
       setAuthSession(token, nextUser);
@@ -113,13 +115,12 @@ export function AuthProvider({ children }) {
   const effectiveUser = useMemo(() => {
     if (!user) return null;
     const roles = Array.isArray(user.roles) && user.roles.length > 0 ? user.roles : [user.role];
-    const currentActive = activeRole || user.activeRole || user.role;
     return {
       ...user,
       roles,
-      activeRole: currentActive,
+      activeRole: resolvedActiveRole,
     };
-  }, [user, activeRole]);
+  }, [user, resolvedActiveRole]);
 
   const value = useMemo(
     () => ({

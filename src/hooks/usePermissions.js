@@ -1,30 +1,32 @@
 import { useCallback } from 'react'
 import { useAuth } from '@/hooks/useAuth'
+import { ROLE_GRANTS } from '@/services/roles'
 
-/** `can('students')` = may view; `can('students', 'write')` = may change. Super admins can do everything. */
+/** `can('students')` = may view; `can('students', 'write')` = may change. Strictly scoped to activeRole. */
 export function usePermissions() {
   const { user, activeRole } = useAuth()
   const currentRole = activeRole || user?.activeRole || user?.role
 
   const can = useCallback(
     (module, level = 'read') => {
-      if (!user) return false
+      if (!user || !currentRole) return false
 
       // When acting as super_admin, full access to administrative modules
       if (currentRole === 'super_admin') {
         return true
       }
 
-      // When acting as course_manager, strictly allow courses & dashboard only (separation of concerns)
-      if (currentRole === 'course_manager') {
-        if (module === 'courses' || module === 'dashboard') return true
+      // Teacher and student portals have no admin module grants
+      if (currentRole === 'teacher' || currentRole === 'student') {
         return false
       }
 
-      // When acting as assessment_manager, strictly allow question_papers & dashboard only
-      if (currentRole === 'assessment_manager') {
-        if (module === 'question_papers' || module === 'dashboard') return true
-        return false
+      // Strictly derive permissions for the currently active staff role
+      const grants = ROLE_GRANTS[currentRole]
+      if (grants) {
+        const have = grants[module]
+        if (!have) return false
+        return level === 'read' ? true : have === 'write'
       }
 
       const have = user.permissions?.[module]
