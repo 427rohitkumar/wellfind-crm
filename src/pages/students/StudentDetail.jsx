@@ -12,6 +12,7 @@ import { getStudentById, updateStudent } from '@/services/studentService'
 import { listStudentRecords } from '@/services/adminApi'
 import StudentAssessments from '../admin/StudentAssessments'
 import StudentAddressCard from './StudentAddressCard'
+import StudentBoard from './StudentBoard'
 import { StudentStatusBadge } from './StudentStatusBadge'
 import { STUDENT_STATUS_CONFIG, CLASS_OPTIONS, LOCALITY_OPTIONS } from './studentsSampleData'
 import { getAuthUser } from '@/services/apiClient'
@@ -628,18 +629,7 @@ export default function StudentDetail() {
                   )}
                 </div>
 
-                <div>
-                  <span className="text-xs text-muted-foreground block mb-1 font-medium">Curriculum Track</span>
-                  <span className="text-foreground font-medium text-sm block">
-                    {student.studentClass?.includes('ICSE')
-                      ? 'CISCE / ICSE Board'
-                      : student.studentClass?.includes('CBSE')
-                      ? 'CBSE Central Board'
-                      : student.studentClass?.includes('State')
-                      ? 'State Secondary Board'
-                      : 'Comprehensive Curriculum'}
-                  </span>
-                </div>
+                <StudentBoard recordId={studentRecordId} />
               </div>
 
               {isEditing && (

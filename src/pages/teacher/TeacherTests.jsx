@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Copy, Eye, KeyRound, Link2, Lock, MessageCircle, Plus, Printer, RefreshCw, Trash2 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { CalendarClock, Copy, Eye, KeyRound, Link2, Lock, MessageCircle, Plus, Printer, RefreshCw, Trash2 } from 'lucide-react'
 import { Badge, Button, Card } from '@/components/ui'
+import { useAuth } from '@/hooks/useAuth'
 import { FormRow, Modal, Notice } from '@/pages/admin/adminUi'
 import { printQuestionPaper } from '@/pages/admin/printQuestionPaper'
 import { inputCls, useLoad } from '@/pages/admin/useLoad'
@@ -23,6 +25,7 @@ const readConfirmedIds = () => {
 
 const isOnlineTest = (t) => ['online', 'digital'].includes(String(t?.mode || '').toLowerCase())
 const modeLabel = (t) => (isOnlineTest(t) ? 'Online' : 'Offline')
+const hasSubmission = (t) => isOnlineTest(t) && t.onlineTest?.submissionStatus === 'submitted'
 const earningAmount = (t) => {
   if (typeof t?.teacherEarning === 'number') return t.teacherEarning
   return isOnlineTest(t) ? 9.8 : 79.2
@@ -39,6 +42,15 @@ export default function TeacherTests() {
   const [open, setOpen] = useState(null)
   const [evalOpen, setEvalOpen] = useState(null)
   const [success, setSuccess] = useState('')
+  const { user, switchActiveRole } = useAuth()
+  const navigate = useNavigate()
+
+  // A teacher who is also an Assessment Manager can assign tests: that screen lives under the other role.
+  const assignAsManager = () => {
+    switchActiveRole('assessment_manager')
+    // After the role change has redirected out of the teacher routes, otherwise that redirect wins.
+    setTimeout(() => navigate('/admin/tests/assign'), 0)
+  }
 
   const allRows = useMemo(() => data?.docs || [], [data])
 
@@ -70,7 +82,10 @@ export default function TeacherTests() {
           <h1 className="page__title">Entry tests</h1>
           <p className="page__description">Offline &amp; online assessment tests allocated to you. Confirm a test to move it to Confirmed and enter results.</p>
         </div>
-        <div className="page__action"><Button variant="outline" onClick={reload}><RefreshCw size={16} style={{ marginRight: 8 }} />Refresh</Button></div>
+        <div className="page__action" style={{ display: 'flex', gap: 8 }}>
+          {user?.roles?.includes('assessment_manager') && <Button onClick={assignAsManager}><CalendarClock size={16} style={{ marginRight: 8 }} />Assign test</Button>}
+          <Button variant="outline" onClick={reload}><RefreshCw size={16} style={{ marginRight: 8 }} />Refresh</Button>
+        </div>
       </header>
 
       <Notice success={success} onClose={() => setSuccess('')} />
@@ -171,7 +186,7 @@ export default function TeacherTests() {
                       {tab === 'pending' ? (
                         <Button size="sm" variant="primary" onClick={() => confirmTest(t)}>Confirm</Button>
                       ) : (
-                        <Button size="sm" variant={t.canEnterResult ? 'primary' : 'outline'} onClick={() => setOpen(t)}>{actionLabel(t)}</Button>
+                        <Button size="sm" variant={t.canEnterResult ? 'primary' : 'outline'} onClick={() => (hasSubmission(t) && t.canEnterResult ? setEvalOpen(t) : setOpen(t))}>{hasSubmission(t) && t.canEnterResult ? 'Evaluate answers' : actionLabel(t)}</Button>
                       )}
                     </div>
                   </td>
@@ -191,7 +206,7 @@ export default function TeacherTests() {
           onEnterResult={() => {
             const t = detail
             setDetail(null)
-            if (isOnlineTest(t) && t.onlineTest?.submissionStatus === 'submitted') setEvalOpen(t)
+            if (hasSubmission(t)) setEvalOpen(t)
             else setOpen(t)
           }}
           onReload={(updatedLink) => {
@@ -256,7 +271,7 @@ function TestDetailModal({ test, confirmed, onClose, onConfirm, onEnterResult, o
 
   const handleWhatsApp = () => {
     if (!testUrl) return
-    const msg = `Namaste ${test.student?.name || ''},\nYour Wellfind Academic Online Assessment Test is ready.\n\nTest Link: ${testUrl}\nRegistered Mobile: ${test.student?.phoneNumber || ''}\n4-Digit Access PIN: ${ot.accessPin || ''}\n\nNote: This link can only be submitted once.`
+    const msg = `Namaste ${test.student?.name || ''},\nYour Wellfind Academic Online Assessment Test is ready.\n\nTest Time: ${fmtWhen(test.scheduledAt)}\nTest Link: ${testUrl}\nRegistered Mobile: ${test.student?.phoneNumber || ''}\n4-Digit Access PIN: ${ot.accessPin || ''}\n\nNote: The test opens only at the test time and can be submitted once.`
     const url = waPhone
       ? `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`
       : `https://wa.me/?text=${encodeURIComponent(msg)}`
@@ -295,6 +310,7 @@ function TestDetailModal({ test, confirmed, onClose, onConfirm, onEnterResult, o
               <span>{test.earningCredited ? (test.testerPayoutStatus === 'paid' ? 'Paid out' : 'Credited — settles with monthly payout') : 'Credited after completing test'}</span>
             </div>
             <div style={rowStyle}><span style={{ color: '#64748b' }}>Date &amp; Time</span><strong>{fmtWhen(test.scheduledAt)}</strong></div>
+            {online && ot.window && <div style={rowStyle}><span style={{ color: '#64748b' }}>Link closes</span><strong>{fmtWhen(ot.window.endsAt)} ({ot.window.durationMinutes} min)</strong></div>}
             {online ? (
               <div style={rowStyle}><span style={{ color: '#64748b' }}>Session Note</span><strong>{test.schedulingNote || 'Share secure link & PIN with student'}</strong></div>
             ) : (
@@ -504,14 +520,25 @@ function OnlineEvaluationModal({ test, onClose, onSaved }) {
   const locked = test.status === 'report_ready'
 
   const [marksMap, setMarksMap] = useState(() => ({ ...(ot.subjectiveMarks || {}) }))
+  const [result, setResult] = useState(() => ({
+    iqScore: asText(test.report?.iqScore), creativityScore: asText(test.report?.creativityScore),
+    academicScore: asText(test.report?.academicScore), recommendation: test.report?.recommendation || '',
+  }))
+  const setField = (k) => (e) => setResult((prev) => ({ ...prev, [k]: e.target.value }))
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
 
   const save = async (submit) => {
+    if (submit && (MAIN_SCORES.some(([k]) => result[k] === '') || !result.recommendation.trim())) {
+      return setErr('Enter all three scores and the guidance before finishing the report.')
+    }
+    if (submit && !window.confirm('Submit this result? It cannot be changed afterwards.')) return
+    const report = { recommendation: result.recommendation }
+    for (const [k] of MAIN_SCORES) if (result[k] !== '') report[k] = Number(result[k])
     setBusy(true)
     setErr('')
     try {
-      await evaluateOnlineTest(test.id, { subjectiveMarks: marksMap, submit })
+      await evaluateOnlineTest(test.id, { subjectiveMarks: marksMap, report, submit })
       onSaved(submit ? 'Online test evaluated & report finalized. Your earning is credited!' : 'Evaluation draft saved.')
     } catch (e) {
       setErr(e?.message || 'Failed to save evaluation.')
@@ -536,7 +563,7 @@ function OnlineEvaluationModal({ test, onClose, onSaved }) {
           {ot.totalScore != null && <span>Total Score: <b>{ot.totalScore} / {ot.maxScore || paper.totalMarks}</b></span>}
         </div>
 
-        <div style={{ maxHeight: 420, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ maxHeight: '40vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
           {sections.map((sec, sIdx) => (
             <div key={sIdx} style={{ border: '1px solid #e2e8f0', borderRadius: 10, padding: 14 }}>
               <div style={{ fontWeight: 700, fontSize: 13.5, marginBottom: 10 }}>{sec.title}</div>
@@ -604,6 +631,19 @@ function OnlineEvaluationModal({ test, onClose, onSaved }) {
             </div>
           ))}
         </div>
+
+        {!locked && (
+          <>
+            <div className="wf-grid-2" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+              {MAIN_SCORES.map(([k, label]) => (
+                <FormRow key={k} label={`${label} (0-100)`}><input type="number" min="0" max="100" step="any" className={inputCls} value={result[k]} onChange={setField(k)} /></FormRow>
+              ))}
+            </div>
+            <FormRow label="Guidance for the teacher" hint="Needed to finish the report.">
+              <textarea className={inputCls} rows={2} maxLength={2000} value={result.recommendation} onChange={setField('recommendation')} />
+            </FormRow>
+          </>
+        )}
 
         <div className="wf-formfoot" style={{ justifyContent: 'flex-end', gap: 8 }}>
           <Button type="button" variant="outline" onClick={onClose}>Close</Button>

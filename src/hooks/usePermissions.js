@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { useAuth } from '@/hooks/useAuth'
-import { ROLE_GRANTS } from '@/services/roles'
+import { grantsFor } from '@/services/roles'
 
 /** `can('students')` = may view; `can('students', 'write')` = may change. Strictly scoped to activeRole. */
 export function usePermissions() {
@@ -22,7 +22,7 @@ export function usePermissions() {
       }
 
       // Strictly derive permissions for the currently active staff role
-      const grants = ROLE_GRANTS[currentRole]
+      const grants = grantsFor(currentRole, user.roles || [])
       if (grants) {
         const have = grants[module]
         if (!have) return false

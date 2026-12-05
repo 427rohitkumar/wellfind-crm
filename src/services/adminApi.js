@@ -75,6 +75,9 @@ export const createEnquiryTest = (body) => call('/api/admin/enquiry-tests', json
 export const updateEnquiryTest = (id, body) => call(`/api/admin/enquiry-tests/${id}`, json('PATCH', body))
 export const createTestPaymentLink = (id) => call(`/api/admin/enquiry-tests/${id}/payment-link`, json('POST'))
 export const listTesters = () => call('/api/admin/enquiry-tests/testers')
+export const listAssignCandidates = (params) => call(`/api/admin/enquiry-tests/assign${qs(params)}`)
+export const assignTest = (body) => call('/api/admin/enquiry-tests/assign', json('POST', body))
+export const createOnlineTestLink = (id) => call(`/api/admin/enquiry-tests/${id}/online-link`, json('POST'))
 export const listAcademicTests = (params) => call(`/api/admin/academic-tests${qs(params)}`)
 
 /* ----------------------- Students (operational) ----------------------- */

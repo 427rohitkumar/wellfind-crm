@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Plus, Save, Trash2 } from 'lucide-react'
 import { Badge, Button, Card } from '@/components/ui'
+import { Link } from 'react-router-dom'
+import TestRecordModal from './TestRecordModal'
 import { FormRow, Modal, Notice } from '@/pages/admin/adminUi'
 import { inputCls, useLoad } from '@/pages/admin/useLoad'
 import {
@@ -267,7 +269,7 @@ export function WorkTab({ id, detail, onChanged }) {
 
   return (
     <Card>
-      <div className="wf-cardhead"><h3><ClipboardList size={18} />Assignments &amp; tests</h3>{detail.canRecord && <Button size="sm" onClick={() => setModal({ type: 'new' })}><Plus size={14} style={{ marginRight: 6 }} />Give work</Button>}</div>
+      <div className="wf-cardhead"><h3><ClipboardList size={18} />Assignments &amp; tests</h3><div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><Link to={`/teacher/test-papers?tab=results&student=${id}`} style={{ fontSize: 13 }}>Test history</Link>{detail.canRecord && <Button size="sm" onClick={() => setModal({ type: 'new' })}><Plus size={14} style={{ marginRight: 6 }} />Give work</Button>}</div></div>
       <div className="wf-testpad" style={{ paddingBottom: 0 }}><Notice {...msg} onClose={() => setMsg({ error: '', success: '' })} /></div>
       <div className="wf-table-wrap">
         <table className="wf-table">
@@ -282,11 +284,12 @@ export function WorkTab({ id, detail, onChanged }) {
                 <td style={{ whiteSpace: 'nowrap' }}>{w.kind === 'test' ? (TEST_TYPE[w.period] || 'Class test') : 'Assignment'}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>{w.dueDate ? new Date(w.dueDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '—'}</td>
                 <td><Badge size="sm" variant={WORK_TONE[w.status]}>{WORK_STATUS[w.status]}</Badge></td>
-                <td>{w.marks != null ? <b>{w.marks}{w.maxMarks ? ` / ${w.maxMarks}` : ''}</b> : <span className="wf-muted">—</span>}</td>
+                <td>{w.marks != null ? <><b>{w.marks}{w.maxMarks ? ` / ${w.maxMarks}` : ''}</b>{w.percentage != null && <div className="wf-cell-sub">{w.percentage}%</div>}</> : <span className="wf-muted">—</span>}</td>
                 <td>
                   <div className="wf-actions" style={{ justifyContent: 'flex-end' }}>
-                    {detail.canRecord && w.status === 'assigned' && <Button size="sm" variant="outline" onClick={() => quick(w, { status: 'submitted' }, 'Marked as submitted.')}>Submitted</Button>}
-                    {detail.canRecord && ['assigned', 'submitted', 'graded'].includes(w.status) && <Button size="sm" onClick={() => setModal({ type: 'grade', item: w })}>{w.status === 'graded' ? 'Edit marks' : 'Grade'}</Button>}
+                    {w.onlineSubmitted && <Button size="sm" variant="outline" onClick={() => setModal({ type: 'answers', item: w })}>Answers</Button>}
+                    {detail.canRecord && !w.onlineSubmitted && w.status === 'assigned' && <Button size="sm" variant="outline" onClick={() => quick(w, { status: 'submitted' }, 'Marked as submitted.')}>Submitted</Button>}
+                    {detail.canRecord && !w.onlineSubmitted && ['assigned', 'submitted', 'graded'].includes(w.status) && <Button size="sm" onClick={() => setModal({ type: 'grade', item: w })}>{w.status === 'graded' ? 'Edit marks' : 'Grade'}</Button>}
                     {detail.canRecord && <Button size="sm" variant="danger" onClick={() => remove(w)} title="Delete"><Trash2 size={14} /></Button>}
                   </div>
                 </td>
@@ -296,6 +299,7 @@ export function WorkTab({ id, detail, onChanged }) {
         </table>
       </div>
       {modal?.type === 'new' && <NewWorkModal id={id} onClose={() => setModal(null)} onDone={() => done('Added.')} />}
+      {modal?.type === 'answers' && <TestRecordModal workId={modal.item.id} onClose={() => setModal(null)} onSaved={done} />}
       {modal?.type === 'grade' && <GradeModal id={id} item={modal.item} onClose={() => setModal(null)} onDone={() => done('Marks saved.')} />}
     </Card>
   )

@@ -26,6 +26,14 @@ export const ROLE_GRANTS = {
   support_executive: { dashboard: 'write', student_inquiries: 'read', students: 'read', teacher_inquiries: 'read', teachers: 'read', tests: 'read', allocation: 'read' },
 }
 
+/** Grants of the active role, given every role the user holds. Mirrors grantForRole in the API. */
+export function grantsFor(role, assigned = []) {
+  const grants = ROLE_GRANTS[role]
+  // An Assessment Manager who is also a teacher may assign and schedule tests.
+  if (role === 'assessment_manager' && assigned.includes('teacher')) return { ...grants, tests: 'write' }
+  return grants
+}
+
 export const ROLE_LABELS = {
   super_admin: 'Super Admin',
   assessment_manager: 'Assessment Manager',

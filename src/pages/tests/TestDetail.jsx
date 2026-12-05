@@ -14,6 +14,8 @@ import {
 } from '@/services/adminApi'
 import { listQuestionPapers } from '@/services/questionPaperService'
 import { ModeBadge } from './Tests'
+import OnlineTestPanel from './OnlineTestPanel'
+import { usePermissions } from '@/hooks/usePermissions'
 import { PAY_VARIANT, STATUS_VARIANT, fmtWhen } from './testShared'
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -61,9 +63,10 @@ function ScoreCard({ label, icon: Icon, score, level }) {
 export default function TestDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { can } = usePermissions()
   const { data: t, setData, error, loading } = useLoad(() => getEnquiryTest(id), [id])
   const testers = useLoad(() => listTesters(), [])
-  const papers = useLoad(() => listQuestionPapers({ status: 'published' }), [])
+  const papers = useLoad(() => listQuestionPapers({ status: 'published', testCategory: 'growth_checkup' }), [])
 
   const [msg, setMsg] = useState({ ok: '', err: '' })
   const [busy, setBusy] = useState('')
@@ -320,14 +323,13 @@ export default function TestDetail() {
           {/* Digital quiz / physical tester panel */}
           {!locked && (
             <Card>
-              <div className="wf-cardhead"><h3>{physical ? <UserCheck size={18} /> : <Globe size={18} />}{physical ? 'Teacher visit' : 'Online quiz'}</h3></div>
+              <div className="wf-cardhead"><h3>{physical ? <UserCheck size={18} /> : <Globe size={18} />}{physical ? 'Teacher visit' : 'Online test'}</h3></div>
               <div className="wf-testpad">
                 {physical ? (
                   <p className="wf-muted" style={{ margin: 0 }}>The allocated teacher visits the student at the address below, takes the test on paper and enters the result from the teacher dashboard.</p>
                 ) : (
                   <>
-                    <p className="wf-muted" style={{ margin: 0 }}>The student takes a self-run quiz online. The quiz module (question bank, timer and automatic scoring) is the next phase; until then, enter the scores by hand after the student finishes.</p>
-                    <div className="wf-lock"><Lock size={16} />Quiz link and automatic scoring are not available yet.</div>
+                    <OnlineTestPanel test={t} canWrite={can('tests', 'write')} onChanged={async () => setData(await getEnquiryTest(t.id))} />
                   </>
                 )}
                 {!physical && t.status === 'scheduled' && (

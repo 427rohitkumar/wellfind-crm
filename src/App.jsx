@@ -22,6 +22,7 @@ const Teachers = lazy(() => import('./pages/teachers/Teachers'))
 const TeacherDetail = lazy(() => import('./pages/teachers/TeacherDetail'))
 const Tests = lazy(() => import('./pages/tests/Tests'))
 const TestDetail = lazy(() => import('./pages/tests/TestDetail'))
+const AssignTest = lazy(() => import('./pages/tests/AssignTest'))
 const AdminCourses = lazy(() => import('./pages/courses/AdminCourses'))
 const AdminCreateCourse = lazy(() => import('./pages/courses/AdminCreateCourse'))
 const AdminCourseAnalytics = lazy(() => import('./pages/courses/AdminCourseAnalytics'))
@@ -47,6 +48,7 @@ const TeacherStudentDetail = lazy(() => import('./pages/teacher/TeacherStudentDe
 const TeacherFees = lazy(() => import('./pages/teacher/TeacherFees'))
 const TeacherHistory = lazy(() => import('./pages/teacher/TeacherHistory'))
 const TeacherTests = lazy(() => import('./pages/teacher/TeacherTests'))
+const TeacherTestPapers = lazy(() => import('./pages/teacher/TeacherTestPapers'))
 const TeacherStudyMaterials = lazy(() => import('./pages/teacher/TeacherStudyMaterials'))
 const TeacherProfile = lazy(() => import('./pages/teacher/TeacherProfile'))
 
@@ -61,6 +63,7 @@ import Login from './pages/auth/Login'
 const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword'))
 const AssessmentManagerDashboard = lazy(() => import('./pages/admin/AssessmentManagerDashboard'))
 const QuestionPapers = lazy(() => import('./pages/admin/QuestionPapers'))
+const SyllabusChapters = lazy(() => import('./pages/admin/SyllabusChapters'))
 const QuestionPaperEditor = lazy(() => import('./pages/admin/QuestionPaperEditor'))
 const ContentManagerDashboard = lazy(() => import('./pages/admin/ContentManagerDashboard'))
 const StudyMaterials = lazy(() => import('./pages/admin/StudyMaterials'))
@@ -106,6 +109,7 @@ function App() {
           <Route path="admin/assessment-dashboard" element={G('question_papers', <AssessmentManagerDashboard />)} />
           <Route path="admin/question-papers" element={G('question_papers', <QuestionPapers />)} />
           <Route path="admin/question-papers/create" element={G('question_papers', <QuestionPaperEditor />)} />
+          <Route path="admin/question-papers/syllabus" element={G('question_papers', <SyllabusChapters />)} />
           <Route path="admin/question-papers/:id/edit" element={G('question_papers', <QuestionPaperEditor />)} />
           <Route path="admin/course-dashboard" element={G('courses', <CourseManagerDashboard />)} />
           <Route path="admin/content-dashboard" element={G('study_materials', <ContentManagerDashboard />)} />
@@ -125,6 +129,7 @@ function App() {
           <Route path="admin/courses/analytics" element={G('courses', <AdminCourseAnalytics />)} />
           <Route path="admin/courses/categories" element={G('courses', <AdminCourseCategories />)} />
           <Route path="admin/tests" element={G('tests', <Tests />)} />
+          <Route path="admin/tests/assign" element={G('tests', <AssignTest />)} />
           <Route path="admin/tests/:id" element={G('tests', <TestDetail />)} />
           <Route path="admin/allocation" element={G('allocation', <Allocations />)} />
           <Route path="admin/allocation-legacy" element={G('allocation', <Allocation />)} />
@@ -179,6 +184,9 @@ function App() {
             <Route path="teacher/fees" element={<TeacherFees />} />
             <Route path="teacher/history" element={<TeacherHistory />} />
             <Route path="teacher/tests" element={<TeacherTests />} />
+            <Route path="teacher/test-papers" element={<TeacherTestPapers />} />
+            <Route path="teacher/test-papers/create" element={<QuestionPaperEditor key="teacher-new" teacher />} />
+            <Route path="teacher/test-papers/:id/edit" element={<QuestionPaperEditor key="teacher-edit" teacher />} />
             <Route path="teacher/study-materials" element={<TeacherStudyMaterials />} />
             <Route path="teacher/profile" element={<TeacherProfile />} />
           </Route>

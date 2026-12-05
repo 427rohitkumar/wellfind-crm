@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { CalendarClock, CheckCircle2, ClipboardCheck, Eye, FileText, Globe, IndianRupee, MapPin, Phone, RefreshCw, Search, SkipForward } from 'lucide-react'
 import { Alert, Badge, Button, Card } from '@/components/ui'
 import { TableLoader } from '@/components/ui/Loaders'
 import { LEVEL_LABEL, TEST_MODES, TEST_STATUS_LABEL, listEnquiryTests } from '@/services/adminApi'
 import { useLoad, inputCls } from '@/pages/admin/useLoad'
+import { usePermissions } from '@/hooks/usePermissions'
 import { Pager } from '@/pages/admin/adminUi'
 import { Stat } from '@/pages/payouts/payoutShared'
 
@@ -23,6 +24,8 @@ export function ModeBadge({ mode }) {
 
 /** Tests: students / parents who asked for the assessment test. Skipped tests never show up here. */
 export default function Tests() {
+  const navigate = useNavigate()
+  const { can } = usePermissions()
   const [tab, setTab] = useState('entry')
   const [status, setStatus] = useState('')
   const [mode, setMode] = useState('')
@@ -47,8 +50,9 @@ export default function Tests() {
             Entry tests measure a new student’s ability before teaching starts. Academic tests are the weekly and monthly tests teachers record afterwards.
           </p>
         </div>
-        <div className="page__action">
+        <div className="page__action" style={{ display: 'flex', gap: 8 }}>
           <Button variant="outline" onClick={reload}><RefreshCw size={16} style={{ marginRight: 8 }} />Refresh</Button>
+          {can('tests', 'write') && <Button onClick={() => navigate('/admin/tests/assign')}><CalendarClock size={16} style={{ marginRight: 8 }} />Assign test</Button>}
         </div>
       </header>
 

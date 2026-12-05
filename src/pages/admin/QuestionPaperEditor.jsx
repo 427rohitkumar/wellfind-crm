@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, CheckSquare, ChevronLeft, Eye, FileText, Plus, Printer, Save, Sparkles, Trash2 } from 'lucide-react'
 import { Badge, Button, Card, CardBody, CardHeader } from '@/components/ui'
 import { PageLoader } from '@/components/ui/Loaders'
@@ -7,23 +7,22 @@ import RichTextEditor from '@/components/ui/RichTextEditor'
 import { FormRow, Modal, Notice } from '@/pages/admin/adminUi'
 import { inputCls } from '@/pages/admin/useLoad'
 import {
+  createMyPaper,
   createQuestionPaper,
   getQuestionPaper,
+  listMyPapers,
+  updateMyPaper,
   updateQuestionPaper,
 } from '@/services/questionPaperService'
+import ChapterPicker from './ChapterPicker'
 import { OFFLINE_DEMO_PAPER } from './offlineSamplePaper'
+import PaperSuggestions from './PaperSuggestions'
+import { ACADEMIC_CLASSES, BOARDS, CATEGORY_OPTIONS, PAPER_TYPES, SUBJECT_SUGGESTIONS, TEST_CATEGORIES, TEST_TYPES, categoryInfo, categoryOf, currentSession, needsApproval, paperType, sessionOptions, statusInfo, subjectLine, testTypeLabel, typeInfo, writtenSections } from './paperMeta'
 import { printQuestionPaper } from './printQuestionPaper'
 
 const CLASS_OPTIONS = [
   'UKG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5',
   'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10', 'All Classes',
-]
-
-const CATEGORY_OPTIONS = [
-  { value: 'psychology', label: 'Psychology Test' },
-  { value: 'interest', label: 'Interest' },
-  { value: 'creativity', label: 'Creativity' },
-  { value: 'academic', label: 'Academic' },
 ]
 
 const OBJECTIVE_SUBTYPES = [
@@ -59,23 +58,59 @@ const defaultSections = () => [
   { category: 'academic', title: 'Section D: Academic Core Check', instructions: '', questions: [blankQuestion('objective')] },
 ]
 
-const blankForm = () => ({
-  code: '',
-  title: '',
-  studentClass: 'Class 7',
-  mode: 'physical',
-  status: 'draft',
-  durationMinutes: 45,
-  totalMarks: 100,
+const typedSection = (category) => ({
+  category,
+  title: `Section A: ${typeInfo(category).label}`,
   instructions: '',
-  sections: defaultSections(),
+  questions: [blankQuestion(category === 'creativity' ? 'subjective' : 'objective')],
 })
+
+const sectionsForType = (type) => (type === 'combined' ? defaultSections() : [typedSection(type)])
+
+const academicSection = (index = 0) => ({
+  category: 'academic',
+  title: `Section ${String.fromCharCode(65 + index)}`,
+  instructions: '',
+  questions: [blankQuestion('objective')],
+})
+
+const blankForm = (testCategory = 'growth_checkup', type = 'combined') => {
+  const academic = testCategory === 'academic'
+  return {
+    testCategory,
+    testType: 'weekly',
+    academicSession: currentSession(),
+    code: '',
+    title: '',
+    studentClass: 'Class 7',
+    board: '',
+    subject: '',
+    chapters: [],
+    topic: '',
+    mode: 'physical',
+    status: 'draft',
+    durationMinutes: academic ? 30 : 45,
+    // Empty for academic papers: the total then follows the questions.
+    totalMarks: academic ? '' : 100,
+    instructions: '',
+    paperType: type,
+    sections: academic ? [academicSection()] : sectionsForType(type),
+  }
+}
 
 function docToForm(doc) {
   return {
+    testCategory: categoryOf(doc),
+    testType: doc.testType || 'weekly',
+    academicSession: doc.academicSession || currentSession(),
     code: doc.code || '',
     title: doc.title || '',
     studentClass: doc.studentClass || 'Class 7',
+    board: doc.board || '',
+    subject: doc.subject || '',
+    chapters: (doc.chapters || []).map((c) => (typeof c === 'object' ? c.id : c)),
+    topic: doc.topic || '',
+    paperType: paperType(doc),
     mode: doc.mode || 'physical',
     status: doc.status || 'draft',
     durationMinutes: Number(doc.durationMinutes || 45),
@@ -113,12 +148,34 @@ function docToForm(doc) {
   }
 }
 
-export default function QuestionPaperEditor() {
+const copyOf = (doc) => ({ ...docToForm(doc), code: '', title: `${doc.title} (copy)`.slice(0, 160), status: 'draft' })
+
+/** The teacher has no single-paper endpoint: their list already carries every paper in full. */
+async function loadOwnPaper(id) {
+  const res = await listMyPapers()
+  const doc = res?.docs?.find((p) => String(p.id) === String(id) && p.mine)
+  if (!doc) throw new Error('Question paper not found.')
+  return { doc }
+}
+
+/** `teacher`: a teacher writing their own paper; the server decides if it needs approval. */
+export default function QuestionPaperEditor({ teacher = false }) {
+  const listPath = teacher ? '/teacher/test-papers' : '/admin/question-papers'
+  const { state: routeState } = useLocation()
   const { id } = useParams()
   const isEdit = Boolean(id)
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
 
-  const [form, setForm] = useState(blankForm)
+  const [reviewNote, setReviewNote] = useState('')
+  const [form, setForm] = useState(() => {
+    // "Make a copy" starts a new paper from an existing one.
+    if (routeState?.copy) return copyOf(routeState.copy)
+    const asked = searchParams.get('type')
+    const wanted = searchParams.get('category') || (teacher ? 'academic' : 'growth_checkup')
+    const category = wanted === 'academic' ? 'academic' : 'growth_checkup'
+    return blankForm(category, PAPER_TYPES.some((t) => t.value === asked) ? asked : 'combined')
+  })
   const [loading, setLoading] = useState(isEdit)
   const [saving, setSaving] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
@@ -127,11 +184,14 @@ export default function QuestionPaperEditor() {
   useEffect(() => {
     if (!isEdit) return undefined
     let active = true
-    getQuestionPaper(id)
+    ;(teacher ? loadOwnPaper(id) : getQuestionPaper(id))
       .then((res) => {
         if (!active) return
         const doc = res?.doc || res
-        if (doc) setForm(docToForm(doc))
+        if (doc) {
+          setForm(docToForm(doc))
+          setReviewNote(doc.status === 'rejected' ? doc.reviewNote || '' : '')
+        }
       })
       .catch((err) => {
         if (active) setMsg({ error: err?.message || 'Failed to load question paper.', success: '' })
@@ -140,7 +200,7 @@ export default function QuestionPaperEditor() {
         if (active) setLoading(false)
       })
     return () => { active = false }
-  }, [id, isEdit])
+  }, [id, isEdit, teacher])
 
   const summary = useMemo(() => {
     let totalQuestions = 0
@@ -160,7 +220,9 @@ export default function QuestionPaperEditor() {
     return { totalQuestions, objectiveCount, subjectiveCount, calculatedMarks }
   }, [form.sections])
 
-  const isOfflineOnly = form.mode === 'physical'
+  const isAcademic = form.testCategory === 'academic'
+  // Academic papers are written in class, but the teacher still needs the answer key.
+  const isOfflineOnly = !isAcademic && form.mode === 'physical'
 
   const updateSection = (sIdx, patch) => {
     setForm((prev) => {
@@ -180,28 +242,82 @@ export default function QuestionPaperEditor() {
     })
   }
 
+  // Switching type never throws away a written question: those sections move to the chosen category.
+  const changeType = (type) => {
+    setForm((prev) => {
+      const written = writtenSections(prev.sections)
+      if (type !== 'combined') {
+        const sections = written.length ? written.map((s) => ({ ...s, category: type })) : [typedSection(type)]
+        return { ...prev, paperType: type, sections }
+      }
+      if (!written.length) return { ...prev, paperType: type, sections: defaultSections() }
+      const used = new Set(written.map((s) => s.category))
+      return { ...prev, paperType: type, sections: [...written, ...defaultSections().filter((s) => !used.has(s.category))] }
+    })
+  }
+
+  const inReview = !teacher && form.status === 'pending_review'
+  const isCombined = form.paperType === 'combined'
+  const newCategory = isCombined ? 'academic' : form.paperType
+
+  // Only offered before the first save. Written questions are carried over.
+  const changeCategory = (testCategory) => {
+    setForm((prev) => {
+      if (prev.testCategory === testCategory) return prev
+      const fresh = blankForm(testCategory)
+      const written = writtenSections(prev.sections)
+      const sections = written.length ? written.map((s) => ({ ...s, category: 'academic' })) : fresh.sections
+      return {
+        ...fresh,
+        code: prev.code,
+        title: prev.title,
+        instructions: prev.instructions,
+        studentClass: ACADEMIC_CLASSES.includes(prev.studentClass) ? prev.studentClass : fresh.studentClass,
+        paperType: testCategory === 'academic' || !written.length ? fresh.paperType : 'academic',
+        sections,
+      }
+    })
+  }
+
+  const addSection = () =>
+    setForm((prev) => ({
+      ...prev,
+      sections: [
+        ...prev.sections,
+        isAcademic
+          ? academicSection(prev.sections.length)
+          : { category: newCategory, title: `Section ${String.fromCharCode(65 + prev.sections.length)}: ${typeInfo(newCategory).label}`, instructions: '', questions: [blankQuestion('objective')] },
+      ],
+    }))
+
   const handleSave = async (overrideStatus) => {
     setSaving(true)
     setMsg({ error: '', success: '' })
     try {
       const code = form.code.trim().toUpperCase()
       const title = form.title.trim()
-      if (!code) throw new Error('Paper Code is required (e.g. WF-C7-01).')
+      if (!teacher && !code) throw new Error('Paper Code is required (e.g. WF-C7-01).')
       if (!title) throw new Error('Paper Title is required.')
+      if (isAcademic && !form.subject.trim()) throw new Error('Subject is required for an academic paper.')
+      if (isAcademic && overrideStatus === 'published' && !form.board) throw new Error('Choose the board of this paper.')
 
       const nextStatus = overrideStatus || form.status
       const payload = {
         code,
         title,
         studentClass: form.studentClass,
-        mode: form.mode,
+        testCategory: form.testCategory,
+        ...(isAcademic
+          ? { testType: form.testType, academicSession: form.academicSession, board: form.board, subject: form.subject.trim(), chapters: form.chapters, topic: form.topic.trim() }
+          : {}),
+        mode: isAcademic ? 'both' : form.mode,
         status: nextStatus,
         durationMinutes: Number(form.durationMinutes || 45),
         totalMarks: Number(form.totalMarks || summary.calculatedMarks || 100),
         instructions: form.instructions,
-        sections: form.sections.map((s) => ({
+        sections: (writtenSections(form.sections).length ? writtenSections(form.sections) : form.sections).map((s) => ({
           category: s.category,
-          title: s.title.trim() || s.category,
+          title: s.title.trim() || (isAcademic ? 'Section' : s.category),
           pattern: s.questions[0]?.subType || 'mixed',
           instructions: s.instructions.trim(),
           questions: s.questions
@@ -220,9 +336,20 @@ export default function QuestionPaperEditor() {
         })),
       }
 
+      if (teacher) {
+        const body = { ...payload, code: undefined, status: undefined, submit: overrideStatus === 'published' }
+        const res = isEdit ? await updateMyPaper(id, body) : await createMyPaper(body)
+        const saved = res.doc
+        const text = saved.status === 'pending_review'
+          ? `“${saved.title}” sent to the Assessment Manager for approval.`
+          : saved.status === 'published' ? `“${saved.title}” is ready. You can take the test now.` : `“${saved.title}” saved as a draft.`
+        navigate(listPath, { state: { success: text } })
+        return
+      }
+
       if (isEdit) {
         await updateQuestionPaper(id, payload)
-        setForm((prev) => ({ ...prev, status: nextStatus, code }))
+        setForm((prev) => ({ ...prev, status: nextStatus, code, paperType: paperType(payload) }))
         setMsg({ error: '', success: `Question paper ${code} updated.` })
       } else {
         const res = await createQuestionPaper(payload)
@@ -249,48 +376,84 @@ export default function QuestionPaperEditor() {
             <span className="breadcrumb__item">
               <button
                 type="button"
-                onClick={() => navigate('/admin/question-papers')}
+                onClick={() => navigate(listPath)}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'transparent', border: 0, cursor: 'pointer', color: '#475569', padding: 0, fontSize: 13 }}
               >
-                <ChevronLeft size={14} /> Question Papers
+                <ChevronLeft size={14} /> {teacher ? 'Test Papers' : 'Question Papers'}
               </button>
             </span>
             <span className="breadcrumb__item" aria-current="page">
               {isEdit ? form.code || `Paper #${id}` : 'Create Question Paper'}
             </span>
           </nav>
-          <h1 className="page__title">{isEdit ? `Edit Question Paper` : 'Create Question Paper'}</h1>
-          <p className="page__description">
-            Article-style section &amp; question studio for Psychology, Interest, Creativity, and Academic assessments.
-          </p>
+          <h1 className="page__title">{isEdit ? 'Edit' : 'Create'} {categoryInfo(form.testCategory).label} Paper</h1>
+          <p className="page__description">{categoryInfo(form.testCategory).desc}.</p>
         </div>
         <div className="page__action" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setForm(structuredClone(OFFLINE_DEMO_PAPER))
-              setMsg({ error: '', success: 'Offline demo question paper loaded (Class 7 · 4 sections · 18 questions). Review, Print Preview, or Save.' })
-            }}
-          >
-            <Sparkles size={15} style={{ marginRight: 6 }} />
-            Fill Offline Demo
-          </Button>
+          {!isAcademic && !teacher && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setForm({ ...blankForm('growth_checkup'), ...structuredClone(OFFLINE_DEMO_PAPER), paperType: 'combined' })
+                setMsg({ error: '', success: 'Offline demo question paper loaded (Class 7 · 4 sections · 18 questions). Review, Print Preview, or Save.' })
+              }}
+            >
+              <Sparkles size={15} style={{ marginRight: 6 }} />
+              Fill Offline Demo
+            </Button>
+          )}
           <Button type="button" variant="outline" onClick={() => setPreviewOpen(true)}>
             <Eye size={15} style={{ marginRight: 6 }} />
             Print Preview
           </Button>
-          <Button type="button" variant="outline" onClick={() => handleSave('draft')} loading={saving}>
-            Save Draft
+          <Button type="button" variant="outline" onClick={() => handleSave(inReview ? undefined : 'draft')} loading={saving}>
+            {inReview ? 'Save changes' : 'Save Draft'}
           </Button>
           <Button type="button" variant="primary" onClick={() => handleSave('published')} loading={saving}>
             <Save size={15} style={{ marginRight: 6 }} />
-            {isEdit ? 'Update & Publish' : 'Publish Paper'}
+            {teacher && needsApproval(form) ? 'Send for Approval' : inReview ? 'Approve & Publish' : isEdit ? 'Update & Publish' : 'Publish Paper'}
           </Button>
         </div>
       </header>
 
       <Notice error={msg.error} success={msg.success} onClose={() => setMsg({ error: '', success: '' })} />
+
+      {teacher && (
+        <p style={{ margin: '0 0 14px', padding: '10px 14px', borderRadius: 10, fontSize: 13, background: needsApproval(form) ? '#eff6ff' : '#f0fdf4', border: `1px solid ${needsApproval(form) ? '#bfdbfe' : '#bbf7d0'}` }}>
+          {needsApproval(form)
+            ? 'Half yearly and annual papers need the Assessment Manager’s approval. You can take the test after it is approved.'
+            : 'No approval needed. Publish it and take the test with your students. Only you see it until you send it to the library.'}
+        </p>
+      )}
+      {reviewNote && (
+        <p style={{ margin: '0 0 14px', padding: '10px 14px', borderRadius: 10, fontSize: 13, background: '#fef2f2', border: '1px solid #fecaca' }}>
+          <b>Sent back by the Assessment Manager:</b> {reviewNote}
+        </p>
+      )}
+
+      {teacher && !isEdit && <PaperSuggestions form={form} onCopy={(p) => { setForm(copyOf(p)); setMsg({ error: '', success: `Copied “${p.title}”. Change the questions and save it as your paper.` }) }} />}
+
+      {!isEdit && !teacher && (
+        <div role="radiogroup" aria-label="Paper category" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12, marginBottom: 16 }}>
+          {TEST_CATEGORIES.map((c) => {
+            const on = form.testCategory === c.value
+            return (
+              <button
+                key={c.value}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => changeCategory(c.value)}
+                style={{ textAlign: 'left', padding: '12px 16px', borderRadius: 12, cursor: 'pointer', background: on ? '#eff6ff' : '#fff', border: `2px solid ${on ? 'var(--color-primary)' : '#e2e8f0'}` }}
+              >
+                <div style={{ fontWeight: 700, fontSize: 14, color: '#0f172a' }}>{c.label}</div>
+                <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>{c.desc}</div>
+              </button>
+            )
+          })}
+        </div>
+      )}
 
       <div className="wf-portal-grid">
         {/* Left: WordPress / Article-style Main Editor */}
@@ -304,7 +467,7 @@ export default function QuestionPaperEditor() {
                 <input
                   className={inputCls}
                   style={{ fontSize: 18, fontWeight: 700, padding: '12px 14px', width: '100%' }}
-                  placeholder="e.g. Class 7 Comprehensive Baseline Assessment (2026)"
+                  placeholder={isAcademic ? 'e.g. Class 7 Maths Weekly Test: Fractions' : 'e.g. Class 7 Comprehensive Baseline Assessment (2026)'}
                   value={form.title}
                   onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
                 />
@@ -328,20 +491,7 @@ export default function QuestionPaperEditor() {
             <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
               Sections ({form.sections.length}) · {summary.totalQuestions} Questions
             </h2>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() =>
-                setForm((prev) => ({
-                  ...prev,
-                  sections: [
-                    ...prev.sections,
-                    { category: 'academic', title: `Section ${String.fromCharCode(65 + prev.sections.length)}: Academic`, instructions: '', questions: [blankQuestion('objective')] },
-                  ],
-                }))
-              }
-            >
+            <Button type="button" size="sm" variant="outline" onClick={addSection}>
               <Plus size={14} style={{ marginRight: 5 }} />Add Section
             </Button>
           </div>
@@ -350,20 +500,25 @@ export default function QuestionPaperEditor() {
             <Card key={sIdx}>
               <CardHeader style={{ padding: '14px 18px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', width: '100%' }}>
-                  <select
-                    className={inputCls}
-                    style={{ width: 165, fontWeight: 600 }}
-                    value={sec.category}
-                    onChange={(e) => updateSection(sIdx, { category: e.target.value })}
-                  >
-                    {CATEGORY_OPTIONS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-                  </select>
+                  {isAcademic ? null : isCombined ? (
+                    <select
+                      className={inputCls}
+                      style={{ width: 165, fontWeight: 600 }}
+                      value={sec.category}
+                      onChange={(e) => updateSection(sIdx, { category: e.target.value })}
+                      aria-label="Section category"
+                    >
+                      {CATEGORY_OPTIONS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                    </select>
+                  ) : (
+                    <Badge size="sm" variant={typeInfo(sec.category).variant}>{typeInfo(sec.category).label}</Badge>
+                  )}
                   <input
                     className={inputCls}
                     style={{ flex: '1 1 240px', fontWeight: 700 }}
                     value={sec.title}
                     onChange={(e) => updateSection(sIdx, { title: e.target.value })}
-                    placeholder="Section title (e.g. Section A: Psychology & IQ)"
+                    placeholder={isAcademic ? 'Section title (e.g. Section A: Short answers)' : 'Section title (e.g. Section A: Psychology & IQ)'}
                   />
                   {form.sections.length > 1 && (
                     <Button
@@ -652,37 +807,88 @@ export default function QuestionPaperEditor() {
               </div>
             </CardHeader>
             <CardBody style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <FormRow label="Paper Code *">
-                <input
-                  className={inputCls}
-                  value={form.code}
-                  onChange={(e) => setForm((prev) => ({ ...prev, code: e.target.value }))}
-                  placeholder="e.g. WF-C7-01"
-                />
-              </FormRow>
+              {!isAcademic && (
+                <FormRow label="Assessment Area *" hint={typeInfo(form.paperType).desc}>
+                  <select className={inputCls} value={form.paperType} onChange={(e) => changeType(e.target.value)}>
+                    {PAPER_TYPES.map((t) => <option key={t.value} value={t.value}>{t.value === 'combined' ? 'Combined (all areas)' : `Only ${t.label}`}</option>)}
+                  </select>
+                </FormRow>
+              )}
+              {!teacher && (
+                <FormRow label="Paper Code *">
+                  <input
+                    className={inputCls}
+                    value={form.code}
+                    onChange={(e) => setForm((prev) => ({ ...prev, code: e.target.value }))}
+                    placeholder="e.g. WF-C7-01"
+                  />
+                </FormRow>
+              )}
               <FormRow label="Class *">
                 <select
                   className={inputCls}
                   value={form.studentClass}
-                  onChange={(e) => setForm((prev) => ({ ...prev, studentClass: e.target.value }))}
+                  onChange={(e) => setForm((prev) => ({ ...prev, studentClass: e.target.value, chapters: [] }))}
                 >
-                  {CLASS_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
+                  {(isAcademic || teacher ? ACADEMIC_CLASSES : CLASS_OPTIONS).map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </FormRow>
-              <FormRow
-                label="Test Mode"
-                hint={isOfflineOnly ? 'Offline mode: clean printable options without auto-check keys.' : 'Online/Both mode: mark correct answers for auto-grading.'}
-              >
-                <select
-                  className={inputCls}
-                  value={form.mode}
-                  onChange={(e) => setForm((prev) => ({ ...prev, mode: e.target.value }))}
+              {isAcademic ? (
+                <>
+                  <FormRow label="Board *">
+                    <select className={inputCls} value={form.board} onChange={(e) => setForm((prev) => ({ ...prev, board: e.target.value, chapters: [] }))}>
+                      <option value="">Choose board</option>
+                      {BOARDS.map((b) => <option key={b} value={b}>{b}</option>)}
+                    </select>
+                  </FormRow>
+                  <FormRow label="Subject *">
+                    <input
+                      className={inputCls}
+                      list="paper-subjects"
+                      maxLength={60}
+                      value={form.subject}
+                      onChange={(e) => setForm((prev) => ({ ...prev, subject: e.target.value, chapters: [] }))}
+                      placeholder="e.g. Mathematics"
+                    />
+                    <datalist id="paper-subjects">{SUBJECT_SUGGESTIONS.map((x) => <option key={x} value={x} />)}</datalist>
+                  </FormRow>
+                  <ChapterPicker teacher={teacher} board={form.board} studentClass={form.studentClass} subject={form.subject} testType={form.testType} value={form.chapters} onChange={(chapters) => setForm((prev) => ({ ...prev, chapters }))} />
+                  <FormRow label="Topic note" hint="Optional. For example one topic inside the chapter.">
+                    <input
+                      className={inputCls}
+                      maxLength={120}
+                      value={form.topic}
+                      onChange={(e) => setForm((prev) => ({ ...prev, topic: e.target.value }))}
+                      placeholder="e.g. Fractions"
+                    />
+                  </FormRow>
+                  <FormRow label="Test Type *">
+                    <select className={inputCls} value={form.testType} onChange={(e) => setForm((prev) => ({ ...prev, testType: e.target.value }))}>
+                      {TEST_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                    </select>
+                  </FormRow>
+                  <FormRow label="Academic Session *">
+                    <select className={inputCls} value={form.academicSession} onChange={(e) => setForm((prev) => ({ ...prev, academicSession: e.target.value }))}>
+                      {[...new Set([...sessionOptions(), form.academicSession])].sort().map((x) => <option key={x} value={x}>{x}</option>)}
+                    </select>
+                  </FormRow>
+                </>
+              ) : (
+                <FormRow
+                  label="Test Mode"
+                  hint={isOfflineOnly ? 'Offline mode: clean printable options without auto-check keys.' : 'Online/Both mode: mark correct answers for auto-grading.'}
                 >
-                  <option value="physical">Offline (Printable Paper)</option>
-                  <option value="digital">Online (Google-Form Style)</option>
-                  <option value="both">Both (Offline &amp; Online)</option>
-                </select>
-              </FormRow>
+                  <select
+                    className={inputCls}
+                    value={form.mode}
+                    onChange={(e) => setForm((prev) => ({ ...prev, mode: e.target.value }))}
+                  >
+                    <option value="physical">Offline (Printable Paper)</option>
+                    <option value="digital">Online (Google-Form Style)</option>
+                    <option value="both">Both (Offline &amp; Online)</option>
+                  </select>
+                </FormRow>
+              )}
               <FormRow label="Duration (minutes)">
                 <input
                   type="number"
@@ -693,17 +899,18 @@ export default function QuestionPaperEditor() {
                   onChange={(e) => setForm((prev) => ({ ...prev, durationMinutes: e.target.value }))}
                 />
               </FormRow>
-              <FormRow label="Total Marks" hint={`Calculated from questions: ${summary.calculatedMarks} marks`}>
+              <FormRow label="Total Marks" hint={`Calculated from questions: ${summary.calculatedMarks} marks. Leave empty to use this.`}>
                 <input
                   type="number"
                   min="1"
                   max="500"
                   className={inputCls}
+                  placeholder={String(summary.calculatedMarks)}
                   value={form.totalMarks}
                   onChange={(e) => setForm((prev) => ({ ...prev, totalMarks: e.target.value }))}
                 />
               </FormRow>
-              <FormRow label="Publish Status">
+              {!teacher && <FormRow label="Publish Status">
                 <select
                   className={inputCls}
                   value={form.status}
@@ -712,8 +919,9 @@ export default function QuestionPaperEditor() {
                   <option value="draft">Draft</option>
                   <option value="published">Published (Ready to Assign)</option>
                   <option value="archived">Archived</option>
+                  {['pending_review', 'rejected'].includes(form.status) && <option value={form.status}>{statusInfo(form.status).label}</option>}
                 </select>
-              </FormRow>
+              </FormRow>}
             </CardBody>
           </Card>
 
@@ -738,7 +946,7 @@ export default function QuestionPaperEditor() {
                 <span className="wf-muted">Calculated Marks</span>
                 <strong>{summary.calculatedMarks}</strong>
               </div>
-              <Button type="button" variant="outline" className="w-full" style={{ marginTop: 6 }} onClick={() => navigate('/admin/question-papers')}>
+              <Button type="button" variant="outline" className="w-full" style={{ marginTop: 6 }} onClick={() => navigate(listPath)}>
                 <ArrowLeft size={14} style={{ marginRight: 6 }} />Back to List
               </Button>
             </CardBody>
@@ -761,12 +969,12 @@ export default function QuestionPaperEditor() {
                 </div>
                 <h2 style={{ margin: '4px 0 2px', fontSize: 18 }}>{form.title || 'Untitled Question Paper'}</h2>
                 <div style={{ fontSize: 12, color: '#475569' }}>
-                  Code: <b>{form.code || '—'}</b> · Class: <b>{form.studentClass}</b> · Mode: <b style={{ textTransform: 'capitalize' }}>{form.mode}</b>
+                  Code: <b>{form.code || '—'}</b> · Class: <b>{form.studentClass}</b>{isAcademic ? <>{subjectLine(form) && <> · <b>{subjectLine(form)}</b></>} · <b>{testTypeLabel(form.testType)} test</b> · Session <b>{form.academicSession}</b></> : <> · Mode: <b style={{ textTransform: 'capitalize' }}>{form.mode}</b></>}
                 </div>
               </div>
               <div style={{ textAlign: 'right', fontSize: 12 }}>
                 <div>Time: <b>{form.durationMinutes} mins</b></div>
-                <div>Max Marks: <b>{form.totalMarks}</b></div>
+                <div>Max Marks: <b>{form.totalMarks || summary.calculatedMarks}</b></div>
               </div>
             </div>
 
@@ -781,7 +989,7 @@ export default function QuestionPaperEditor() {
               <div key={sIdx} style={{ marginBottom: 18 }}>
                 <div style={{ fontWeight: 700, fontSize: 14, borderBottom: '1px solid #cbd5e1', paddingBottom: 4, marginBottom: 10, display: 'flex', justifyContent: 'space-between' }}>
                   <span>{sec.title}</span>
-                  <span style={{ fontSize: 11.5, color: '#64748b', textTransform: 'capitalize' }}>{sec.category}</span>
+                  {!isAcademic && <span style={{ fontSize: 11.5, color: '#64748b', textTransform: 'capitalize' }}>{sec.category}</span>}
                 </div>
                 {sec.instructions && <p style={{ fontSize: 12, color: '#475569', marginTop: 0 }}>{sec.instructions}</p>}
                 <ol style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 12, fontSize: 13 }}>
@@ -817,7 +1025,7 @@ export default function QuestionPaperEditor() {
             ))}
           </div>
           <div className="wf-formfoot" style={{ justifyContent: 'flex-end', gap: 8, marginTop: 12 }}>
-            <Button type="button" variant="outline" onClick={() => printQuestionPaper(form)}>
+            <Button type="button" variant="outline" onClick={() => printQuestionPaper({ ...form, totalMarks: form.totalMarks || summary.calculatedMarks })}>
               <Printer size={14} style={{ marginRight: 6 }} />Print Paper
             </Button>
             <Button type="button" variant="primary" onClick={() => setPreviewOpen(false)}>Close</Button>

@@ -136,6 +136,7 @@ function TeacherMenu() {
             items: [
               { to: '/teacher/students', label: 'My Students', icon: Users },
               { to: '/teacher/tests', label: 'Entry Tests', icon: ClipboardCheck, badge: testCount },
+              { to: '/teacher/test-papers', label: 'Test Papers', icon: FileText },
               { to: '/teacher/study-materials', label: 'Study Materials', icon: BookOpen },
               { to: '/teacher/history', label: 'Allocation History', icon: History },
             ],
@@ -187,9 +188,13 @@ function TeacherMenu() {
 }
 
 function AssessmentManagerMenu() {
+  const { can } = usePermissions();
   const items = [
     { to: '/admin/assessment-dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/admin/question-papers', label: 'Question Papers', icon: ClipboardCheck, end: true },
+    { to: '/admin/question-papers/syllabus', label: 'Chapters', icon: BookOpen, end: true },
+    ...(can('tests') ? [{ to: '/admin/tests', label: 'Check-up Tests', icon: ClipboardCheck, end: true }] : []),
+    ...(can('tests', 'write') ? [{ to: '/admin/tests/assign', label: 'Book Check-up', icon: PlusCircle }] : []),
   ];
   return (
     <nav className="sidebar__menu" aria-label="Assessment Manager menu">

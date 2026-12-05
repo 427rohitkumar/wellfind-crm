@@ -44,7 +44,7 @@ export function printQuestionPaper(paper) {
         <section class="sec">
           <div class="sec-head">
             <span>${esc(sec.title)}</span>
-            <span class="sec-cat">${esc(sec.category)}</span>
+            ${paper?.testCategory === 'academic' ? '' : `<span class="sec-cat">${esc(sec.category)}</span>`}
           </div>
           ${sec.instructions ? `<p class="sec-inst">${esc(sec.instructions)}</p>` : ''}
           <ol class="q-list">${qHtml}</ol>
@@ -90,7 +90,7 @@ export function printQuestionPaper(paper) {
     <div>
       <div class="brand">Wellfind Academic · Assessment Paper</div>
       <h1>${esc(paper?.title || 'Assessment Question Paper')}</h1>
-      <div class="meta">Code: <b>${esc(paper?.code || '—')}</b> · Class: <b>${esc(paper?.studentClass || '—')}</b> · Mode: <b>${paper?.mode === 'physical' ? 'Offline' : paper?.mode === 'digital' ? 'Online' : 'Offline / Online'}</b></div>
+      <div class="meta">Code: <b>${esc(paper?.code || '—')}</b> · Class: <b>${esc(paper?.studentClass || '—')}</b>${paper?.subject ? ` · Subject: <b>${esc(paper.subject)}</b>` : ''}${paper?.topic ? ` · Topic: <b>${esc(paper.topic)}</b>` : ''}${paper?.testCategory === 'academic' ? (paper.academicSession ? ` · Session: <b>${esc(paper.academicSession)}</b>` : '') : ` · Mode: <b>${paper?.mode === 'physical' ? 'Offline' : paper?.mode === 'digital' ? 'Online' : 'Offline / Online'}</b>`}</div>
     </div>
     <div class="meta-right">
       <div>Time: <b>${Number(paper?.durationMinutes || 45)} mins</b></div>
