@@ -1,111 +1,29 @@
-/**
- * Shared metadata and initial catalog for Academic Content Manager (Study Materials).
- */
+/** Shared choices and labels of the study material screens. Nursery, LKG and UKG material is added later. */
+/** Classes a Content Manager can be given (Users screen). */
+export const CLASS_OPTIONS = ['Nursery', 'LKG', 'UKG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10']
 
-export const BOARD_OPTIONS = [
-  { key: 'CBSE', label: 'CBSE', badge: 'info', desc: 'NCERT-aligned chapter notes, worksheets & revision guides' },
-  { key: 'ICSE', label: 'ICSE', badge: 'primary', desc: 'Detailed ICSE syllabus notes & structured practice sets' },
-  { key: 'Bihar Board', label: 'Bihar Board (BSEB)', badge: 'warning', desc: 'Bilingual Hindi/English board-focused study materials' },
-  { key: 'Wellfind Kids', label: 'Wellfind Kids', badge: 'success', desc: 'Nursery, LKG & UKG phonics, activity sheets & basics' },
-]
+export const STUDY_BOARDS = ['CBSE', 'ICSE', 'Bihar Board']
 
-export const CLASS_OPTIONS = [
-  'Nursery',
-  'LKG',
-  'UKG',
-  'Class 1',
-  'Class 2',
-  'Class 3',
-  'Class 4',
-  'Class 5',
-  'Class 6',
-  'Class 7',
-  'Class 8',
-  'Class 9',
-  'Class 10',
-]
+export const STUDY_CLASSES = CLASS_OPTIONS.slice(3)
 
-export const CONTENT_TYPES = ['Chapter Notes', 'Worksheet', 'Formula Sheet', 'Revision Guide', 'Activity Pack']
+export const CONTENT_TYPES = ['Chapter Notes', 'Worksheet', 'Formula Sheet', 'Revision Guide', 'Activity Pack', 'Video Lesson']
 
-export const INITIAL_STUDY_MATERIALS = [
-  {
-    id: 'SM-101',
-    title: 'Real Numbers — Complete Chapter Notes & Examples',
-    board: 'CBSE',
-    studentClass: 'Class 10',
-    subject: 'Mathematics',
-    contentType: 'Chapter Notes',
-    status: 'published',
-    updatedAt: '2026-12-04',
-  },
-  {
-    id: 'SM-102',
-    title: 'Chemical Reactions & Equations — Quick Revision Sheet',
-    board: 'CBSE',
-    studentClass: 'Class 10',
-    subject: 'Science',
-    contentType: 'Revision Guide',
-    status: 'published',
-    updatedAt: '2026-12-03',
-  },
-  {
-    id: 'SM-103',
-    title: 'Fractions & Decimals — Practice Worksheet Set A',
-    board: 'ICSE',
-    studentClass: 'Class 6',
-    subject: 'Mathematics',
-    contentType: 'Worksheet',
-    status: 'published',
-    updatedAt: '2026-12-02',
-  },
-  {
-    id: 'SM-104',
-    title: 'Light, Reflection & Refraction — Formula & Ray Diagrams',
-    board: 'ICSE',
-    studentClass: 'Class 8',
-    subject: 'Physics',
-    contentType: 'Formula Sheet',
-    status: 'draft',
-    updatedAt: '2026-12-04',
-  },
-  {
-    id: 'SM-105',
-    title: 'Trigonometry Basics — Hindi & English Medium Notes',
-    board: 'Bihar Board',
-    studentClass: 'Class 10',
-    subject: 'Mathematics',
-    contentType: 'Chapter Notes',
-    status: 'published',
-    updatedAt: '2026-12-01',
-  },
-  {
-    id: 'SM-106',
-    title: 'English Grammar — Tenses & Sentence Building',
-    board: 'Bihar Board',
-    studentClass: 'Class 7',
-    subject: 'English',
-    contentType: 'Worksheet',
-    status: 'draft',
-    updatedAt: '2026-12-03',
-  },
-  {
-    id: 'SM-107',
-    title: 'Phonics A–Z Sound & Tracing Workbook',
-    board: 'Wellfind Kids',
-    studentClass: 'LKG',
-    subject: 'All-round learning',
-    contentType: 'Activity Pack',
-    status: 'published',
-    updatedAt: '2026-12-04',
-  },
-  {
-    id: 'SM-108',
-    title: 'Numbers 1–50 Counting & Matching Sheets',
-    board: 'Wellfind Kids',
-    studentClass: 'Nursery',
-    subject: 'All-round learning',
-    contentType: 'Activity Pack',
-    status: 'published',
-    updatedAt: '2026-12-02',
-  },
-]
+export const COURSE_CATEGORIES = ['Coding', 'Video Editing', 'Graphic Design', 'Digital Skills', 'Spoken English']
+
+export const STUDY_STATUS = {
+  draft: { label: 'Draft', variant: 'neutral' },
+  pending_review: { label: 'Pending review', variant: 'warning' },
+  published: { label: 'Published', variant: 'success' },
+  rejected: { label: 'Rejected', variant: 'danger' },
+}
+
+export const statusOf = (status) => STUDY_STATUS[status] || { label: status, variant: 'neutral' }
+
+export const placeLine = (doc) =>
+  (doc.track === 'course'
+    ? [doc.courseCategory, doc.courseName, doc.chapterNumber ? `Lesson ${doc.chapterNumber}` : null, doc.chapterTitle]
+    : [doc.board, doc.studentClass, doc.subject, doc.chapterNumber ? `Ch ${doc.chapterNumber}: ${doc.chapterTitle}` : doc.chapterTitle]
+  ).filter(Boolean).join(' · ')
+
+/** The website hides Nursery to UKG material for now. */
+export const isOnWebsite = (doc) => doc.status === 'published' && (doc.track === 'course' || STUDY_CLASSES.includes(doc.studentClass))

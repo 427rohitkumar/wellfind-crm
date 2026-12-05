@@ -67,6 +67,9 @@ const SyllabusChapters = lazy(() => import('./pages/admin/SyllabusChapters'))
 const QuestionPaperEditor = lazy(() => import('./pages/admin/QuestionPaperEditor'))
 const ContentManagerDashboard = lazy(() => import('./pages/admin/ContentManagerDashboard'))
 const StudyMaterials = lazy(() => import('./pages/admin/StudyMaterials'))
+const StudyMaterialEditor = lazy(() => import('./pages/admin/StudyMaterialEditor'))
+const StudyMaterialView = lazy(() => import('./pages/admin/StudyMaterialView'))
+const StudyChapters = lazy(() => import('./pages/admin/SyllabusChapters').then((m) => ({ default: m.StudyChapters })))
 
 // Error pages
 const Error403 = lazy(() => import('./pages/errors/Error403'))
@@ -114,6 +117,10 @@ function App() {
           <Route path="admin/course-dashboard" element={G('courses', <CourseManagerDashboard />)} />
           <Route path="admin/content-dashboard" element={G('study_materials', <ContentManagerDashboard />)} />
           <Route path="admin/study-materials" element={G('study_materials', <StudyMaterials />)} />
+          <Route path="admin/study-materials/new" element={G('study_materials', <StudyMaterialEditor key="new" />)} />
+          <Route path="admin/study-materials/chapters" element={G('study_materials', <StudyChapters />)} />
+          <Route path="admin/study-materials/:id" element={G('study_materials', <StudyMaterialView />)} />
+          <Route path="admin/study-materials/:id/edit" element={G('study_materials', <StudyMaterialEditor />)} />
           <Route path="admin/google-analytics" element={G('analytics', <WebsiteAnalytics />)} />
 
           <Route path="admin/inquiries" element={<RequireModule anyOf={['student_inquiries', 'teacher_inquiries']}><Inquiries /></RequireModule>} />
@@ -188,6 +195,9 @@ function App() {
             <Route path="teacher/test-papers/create" element={<QuestionPaperEditor key="teacher-new" teacher />} />
             <Route path="teacher/test-papers/:id/edit" element={<QuestionPaperEditor key="teacher-edit" teacher />} />
             <Route path="teacher/study-materials" element={<TeacherStudyMaterials />} />
+            <Route path="teacher/study-materials/new" element={<StudyMaterialEditor key="teacher-new" teacher />} />
+            <Route path="teacher/study-materials/:id" element={<StudyMaterialView teacher />} />
+            <Route path="teacher/study-materials/:id/edit" element={<StudyMaterialEditor key="teacher-edit" teacher />} />
             <Route path="teacher/profile" element={<TeacherProfile />} />
           </Route>
         </Route>

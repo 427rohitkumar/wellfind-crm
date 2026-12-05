@@ -1,4 +1,4 @@
-const WEB_BASE = (
+export const WEB_BASE = (
   import.meta.env.VITE_PUBLIC_WEB_URL ||
   (typeof window !== 'undefined' && window.location.hostname === 'localhost' ? 'http://localhost:3000' : 'https://wellfindacademic.com')
 ).replace(/\/+$/, '')

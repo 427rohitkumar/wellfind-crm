@@ -7,19 +7,42 @@ import { FormRow, Notice } from '@/pages/admin/adminUi'
 import { inputCls, useLoad } from '@/pages/admin/useLoad'
 import { usePermissions } from '@/hooks/usePermissions'
 import { addChapters, deleteChapter, listChapters, renameChapter } from '@/services/questionPaperService'
+import { addStudyChapters, deleteStudyChapter, listStudyChapters, renameStudyChapter } from '@/services/studyMaterialService'
 import { ACADEMIC_CLASSES, BOARDS, SUBJECT_SUGGESTIONS, subjectKey } from './paperMeta'
+import { STUDY_CLASSES } from './studyMaterialsData'
+
+const PAPERS = {
+  module: 'question_papers',
+  back: { to: '/admin/question-papers', label: 'Question Papers' },
+  intro: 'Keep the chapter list for each board, class and subject. Teachers pick from it, so papers stay arranged and are not written twice.',
+  classes: ACADEMIC_CLASSES,
+  api: { list: listChapters, add: addChapters, rename: renameChapter, remove: deleteChapter },
+}
+
+const STUDY = {
+  module: 'study_materials',
+  back: { to: '/admin/study-materials', label: 'Study Materials' },
+  intro: 'Keep the chapter list for each board, class and subject. It is shared with question papers, and study notes are arranged by it.',
+  classes: STUDY_CLASSES,
+  api: { list: listStudyChapters, add: addStudyChapters, rename: renameStudyChapter, remove: deleteStudyChapter },
+}
+
+export function StudyChapters() {
+  return <SyllabusChapters source={STUDY} />
+}
 
 /** The chapter list of every board, class and subject. Academic papers and the library are arranged by it. */
-export default function SyllabusChapters() {
+export default function SyllabusChapters({ source = PAPERS }) {
+  const { api } = source
   const { can } = usePermissions()
-  const canEdit = can('question_papers', 'write')
+  const canEdit = can(source.module, 'write')
   const [params, setParams] = useSearchParams()
   const board = params.get('board') || BOARDS[0]
   const studentClass = params.get('class') || 'Class 1'
   const subject = params.get('subject') || SUBJECT_SUGGESTIONS[0]
   const pick = (changes) => setParams({ board, class: studentClass, subject, ...changes }, { replace: true })
 
-  const { data, loading, error, reload } = useLoad(() => listChapters(), [])
+  const { data, loading, error, reload } = useLoad(() => api.list(), [source.module])
   const all = data?.docs || []
   const here = all.filter((c) => c.board === board && c.studentClass === studentClass && subjectKey(c.subject) === subjectKey(subject))
   const subjects = [...new Map([...SUBJECT_SUGGESTIONS, ...all.map((c) => c.subject)].map((s) => [subjectKey(s), s])).values()]
@@ -54,7 +77,7 @@ export default function SyllabusChapters() {
     e.preventDefault()
     const list = names.split('\n').map((n) => n.trim()).filter(Boolean)
     if (!list.length) return setMsg({ error: 'Write at least one chapter name.', success: '' })
-    const ok = await run(() => addChapters({ board, studentClass, subject, names: list }), (res) => `Added ${res.docs.length} chapter${res.docs.length === 1 ? '' : 's'}${res.skipped ? `, ${res.skipped} already in the list` : ''}.`)
+    const ok = await run(() => api.add({ board, studentClass, subject, names: list }), (res) => `Added ${res.docs.length} chapter${res.docs.length === 1 ? '' : 's'}${res.skipped ? `, ${res.skipped} already in the list` : ''}.`)
     if (ok) setNames('')
     return undefined
   }
@@ -64,10 +87,10 @@ export default function SyllabusChapters() {
       <header className="page__header">
         <div className="page__headline">
           <nav className="breadcrumb mb-2">
-            <span className="breadcrumb__item"><Link to="/admin/question-papers" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><ChevronLeft size={14} /> Question Papers</Link></span>
+            <span className="breadcrumb__item"><Link to={source.back.to} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><ChevronLeft size={14} /> {source.back.label}</Link></span>
           </nav>
           <h1 className="page__title">Chapters</h1>
-          <p className="page__description">Keep the chapter list for each board, class and subject. Teachers pick from it, so papers stay arranged and are not written twice.</p>
+          <p className="page__description">{source.intro}</p>
         </div>
       </header>
 
@@ -78,7 +101,7 @@ export default function SyllabusChapters() {
           {BOARDS.map((b) => <option key={b} value={b}>{b}</option>)}
         </select>
         <select className={inputCls} style={{ width: 140 }} aria-label="Class" value={studentClass} onChange={(e) => pick({ class: e.target.value })}>
-          {ACADEMIC_CLASSES.map((c) => <option key={c} value={c}>{c}</option>)}
+          {source.classes.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
         <input className={inputCls} style={{ width: 220 }} aria-label="Subject" list="chapter-subjects" maxLength={60} value={subject} onChange={(e) => pick({ subject: e.target.value })} />
         <datalist id="chapter-subjects">{subjects.map((s) => <option key={s} value={s} />)}</datalist>
@@ -94,7 +117,7 @@ export default function SyllabusChapters() {
               <div key={c.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '7px 0', borderBottom: '1px solid #f1f5f9' }}>
                 <span className="wf-muted" style={{ width: 24, fontSize: 12 }}>{i + 1}.</span>
                 {editing?.id === c.id ? (
-                  <form style={{ display: 'flex', gap: 6, flex: 1 }} onSubmit={async (e) => { e.preventDefault(); if (await run(() => renameChapter(c.id, editing.name), 'Chapter renamed.')) setEditing(null) }}>
+                  <form style={{ display: 'flex', gap: 6, flex: 1 }} onSubmit={async (e) => { e.preventDefault(); if (await run(() => api.rename(c.id, editing.name), 'Chapter renamed.')) setEditing(null) }}>
                     <input className={inputCls} aria-label="Chapter name" maxLength={120} autoFocus value={editing.name} onChange={(e) => setEditing({ id: c.id, name: e.target.value })} />
                     <Button size="sm" type="submit" aria-label="Save name" loading={busy}><Check size={14} /></Button>
                     <Button size="sm" type="button" variant="ghost" aria-label="Cancel" onClick={() => setEditing(null)}><X size={14} /></Button>
@@ -143,12 +166,11 @@ export default function SyllabusChapters() {
       <ConfirmModal
         open={Boolean(removing)}
         title="Delete chapter"
-        message={removing ? `Delete “${removing.name}”? A chapter used by a paper cannot be deleted.` : ''}
+        message={removing ? `Delete “${removing.name}”? A chapter used by a paper or study note cannot be deleted.` : ''}
         confirmLabel="Delete"
-        danger
         loading={busy}
-        onConfirm={async () => { await run(() => deleteChapter(removing.id), 'Chapter deleted.'); setRemoving(null) }}
-        onCancel={() => setRemoving(null)}
+        onConfirm={async () => { await run(() => api.remove(removing.id), 'Chapter deleted.'); setRemoving(null) }}
+        onClose={() => setRemoving(null)}
       />
     </div>
   )

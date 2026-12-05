@@ -246,7 +246,8 @@ function CourseManagerMenu() {
 function ContentManagerMenu() {
   const items = [
     { to: '/admin/content-dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true },
-    { to: '/admin/study-materials', label: 'Study Materials', icon: FileText },
+    { to: '/admin/study-materials', label: 'Study Materials', icon: FileText, end: true },
+    { to: '/admin/study-materials/chapters', label: 'Chapters', icon: BookOpen },
   ];
   return (
     <nav className="sidebar__menu" aria-label="Content Manager menu">

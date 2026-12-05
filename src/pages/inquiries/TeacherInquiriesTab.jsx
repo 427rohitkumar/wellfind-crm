@@ -1,6 +1,7 @@
-import { TableLoader, Spinner } from '@/components/ui/Loaders'
+import { TableLoader } from '@/components/ui/Loaders'
 import { Link, useNavigate } from 'react-router-dom'
 import {
+  Badge,
   Table, TableHead, TableBody, TableRow, TableCell, TableHeaderCell,
   TableSelectAll, TableSelectRow
 } from '@/components/ui'
@@ -8,8 +9,19 @@ import {
   Eye, Trash2, MapPin, Phone, Mail,
   AlertCircle, GraduationCap, Briefcase, Clock
 } from 'lucide-react'
-import { getTeacherStatusOptions } from '@/services/teacherEnquiryService'
+import { TEACHER_APPLICATION_STATUSES } from '@/services/teacherEnquiryService'
 import { useEnquiryCounts } from '@/context/EnquiryCountContext'
+
+const TEACHER_STATUS_MAP = Object.fromEntries(
+  TEACHER_APPLICATION_STATUSES.map((s) => [s.value, s]),
+)
+
+function getTeacherStatusMeta(status) {
+  const key = status || 'new'
+  if (TEACHER_STATUS_MAP[key]) return TEACHER_STATUS_MAP[key]
+  if (key === 'evaluation_completed') return { label: 'Evaluation Completed', variant: 'info' }
+  return { label: String(key).replace(/_/g, ' '), variant: 'neutral' }
+}
 
 const formatInquiryDateTime = (v) => {
   if (!v) return '—'
@@ -54,8 +66,6 @@ export function TeacherInquiriesTab({
   sortConfig,
   onSort,
   onDelete,
-  onQuickStatusChange,
-  updatingStatusId = null,
   selection,
 }) {
   const navigate = useNavigate()
@@ -92,6 +102,15 @@ export function TeacherInquiriesTab({
           </TableHeaderCell>
           <TableHeaderCell scope="col">Mobile Number</TableHeaderCell>
           <TableHeaderCell scope="col">Email</TableHeaderCell>
+          <TableHeaderCell
+            scope="col"
+            sortable
+            sortDirection={sortConfig.key === 'applicationStatus' ? sortConfig.direction : null}
+            onSort={() => onSort('applicationStatus')}
+            className="smart-table-col-status"
+          >
+            Status
+          </TableHeaderCell>
           <TableHeaderCell scope="col">Highest Qualification</TableHeaderCell>
           <TableHeaderCell scope="col">Experience</TableHeaderCell>
           <TableHeaderCell
@@ -110,15 +129,6 @@ export function TeacherInquiriesTab({
             onSort={() => onSort('teachingLocality')}
           >
             Locality
-          </TableHeaderCell>
-          <TableHeaderCell
-            scope="col"
-            sortable
-            sortDirection={sortConfig.key === 'applicationStatus' ? sortConfig.direction : null}
-            onSort={() => onSort('applicationStatus')}
-            className="smart-table-col-status"
-          >
-            Status
           </TableHeaderCell>
           <TableHeaderCell
             scope="col"
@@ -160,7 +170,6 @@ export function TeacherInquiriesTab({
           inquiries.map((enquiry) => {
             const rowSelected = isSelected(enquiry.id)
             const isUnread = isEnquiryUnread('teacher', enquiry)
-            const isUpdating = updatingStatusId === enquiry.id
 
             return (
               <TableRow
@@ -242,6 +251,18 @@ export function TeacherInquiriesTab({
                   )}
                 </TableCell>
 
+                {/* Status Badge (edit inside detail page) */}
+                <TableCell className="smart-table-col-status whitespace-nowrap">
+                  {(() => {
+                    const meta = getTeacherStatusMeta(enquiry.applicationStatus)
+                    return (
+                      <Badge size="sm" variant={meta.variant} dot>
+                        {meta.label}
+                      </Badge>
+                    )
+                  })()}
+                </TableCell>
+
                 {/* Highest Qualification */}
                 <TableCell>
                   <div className="flex items-center gap-1.5 text-xs text-foreground">
@@ -283,33 +304,6 @@ export function TeacherInquiriesTab({
                     <span className="truncate max-w-[150px]" title={enquiry.teachingLocality}>
                       {enquiry.teachingLocality}
                     </span>
-                  </div>
-                </TableCell>
-
-                {/* Quick Status Dropdown */}
-                <TableCell className="smart-table-col-status" onClick={(e) => e.stopPropagation()}>
-                  <div className="flex items-start gap-1.5">
-                    <select
-                      value={enquiry.applicationStatus || 'new'}
-                      data-status={enquiry.applicationStatus || 'new'}
-                      disabled={isUpdating}
-                      onChange={(e) => {
-                        const newStatus = e.target.value
-                        if (newStatus !== enquiry.applicationStatus) {
-                          onQuickStatusChange?.(enquiry, newStatus)
-                        }
-                      }}
-                      className="table-status-select"
-                      title={`Current status: ${enquiry.applicationStatus || 'new'}. Change status.`}
-                      aria-label={`Change status for teacher ${enquiry.id}`}
-                    >
-                      {getTeacherStatusOptions(enquiry.applicationStatus || 'new').map((statusItem) => (
-                        <option key={statusItem.value} value={statusItem.value}>
-                          {statusItem.label}
-                        </option>
-                      ))}
-                    </select>
-                    {isUpdating && <Spinner size={14} />}
                   </div>
                 </TableCell>
 
