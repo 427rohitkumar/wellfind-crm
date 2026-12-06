@@ -6,9 +6,15 @@ import { PageLoader } from '@/components/ui/Loaders'
 import { FormRow, Notice } from '@/pages/admin/adminUi'
 import { inputCls, useLoad } from '@/pages/admin/useLoad'
 import { addStudyChapters, createStudyMaterial, getStudyMaterial, listStudyChapters, listStudyMaterials, updateStudyMaterial } from '@/services/studyMaterialService'
+import { LinesField, QuestionsField, SeoFields } from './ArticleParts'
+import { toLines } from './articleData'
 import NoteEditor from './NoteEditor'
+import { WEB_BASE } from './openWebPreview'
 import { SUBJECT_SUGGESTIONS } from './paperMeta'
-import { CONTENT_TYPES, COURSE_CATEGORIES, STUDY_BOARDS, STUDY_CLASSES, statusOf } from './studyMaterialsData'
+import { ACCESS_LEVELS, CONTENT_TYPES, COURSE_CATEGORIES, STUDY_BOARDS, STUDY_CLASSES, statusOf } from './studyMaterialsData'
+
+/** Only the Content Manager sets these; the API ignores them from teachers. */
+const EDITOR_ONLY = ['access', 'urlSlug', 'metaTitle', 'metaDescription', 'focusKeyword', 'shareImage']
 
 const baseOf = (teacher) => (teacher ? '/teacher/study-materials' : '/admin/study-materials')
 
@@ -41,6 +47,16 @@ function EditorForm({ teacher, doc, allocated }) {
     chapterTitle: doc?.chapterTitle || '',
     contentType: doc?.contentType || 'Chapter Notes',
     summary: doc?.summary || '',
+    access: doc?.access || 'public',
+    intro: doc?.intro || '',
+    learnPoints: (doc?.learnPoints || []).join('\n'),
+    keyPoints: (doc?.keyPoints || []).join('\n'),
+    questions: doc?.questions || [],
+    urlSlug: doc?.urlSlug || '',
+    metaTitle: doc?.metaTitle || '',
+    metaDescription: doc?.metaDescription || '',
+    focusKeyword: doc?.focusKeyword || '',
+    shareImage: doc?.shareImage || '',
     body: doc?.body || '',
     videos: (doc?.videos || []).map((v) => ({ title: v.title, url: `https://youtu.be/${v.videoId}` })),
   }))
@@ -99,8 +115,12 @@ function EditorForm({ teacher, doc, allocated }) {
       chapterTitle: chosen ? chosen.name : form.chapterTitle.trim(),
       chapterNumber: form.chapterNumber === '' ? null : Number(form.chapterNumber),
       videos: form.videos.filter((v) => v.url.trim()),
+      learnPoints: toLines(form.learnPoints),
+      keyPoints: toLines(form.keyPoints),
+      questions: form.questions.filter((q) => q.text.trim() || q.options.some((o) => o.trim())),
       ...(action ? { action } : {}),
     }
+    if (teacher) for (const key of EDITOR_ONLY) delete body[key]
     try {
       const res = doc ? await updateStudyMaterial(doc.id, body) : await createStudyMaterial(body)
       setDirty(false)
@@ -225,10 +245,33 @@ function EditorForm({ teacher, doc, allocated }) {
             <textarea className={inputCls} style={{ height: 70, resize: 'vertical' }} maxLength={2000} value={form.summary} onChange={field('summary')} />
           </FormRow>
 
+          {!teacher && (
+            <div className="wf-field" role="group" aria-label="Who can read this note">
+              <span className="wf-field__label">Who can read it</span>
+              <div className="toggle-group" style={{ alignSelf: 'flex-start' }}>
+                {ACCESS_LEVELS.map(([key, label]) => (
+                  <button key={key} type="button" className="toggle" data-state={form.access === key ? 'active' : undefined} aria-pressed={form.access === key} onClick={() => change({ access: key })}>{label}</button>
+                ))}
+              </div>
+              <span className="wf-field__hint">
+                {form.access === 'private'
+                  ? 'Premium: kept off the website, search and sitemap. Wellfind students will read it in their own login later; teachers see it for their students.'
+                  : 'Anyone can read and print it on the website.'}
+              </span>
+            </div>
+          )}
+
+          <FormRow label="Introduction" hint="The opening paragraph of the article.">
+            <textarea className={inputCls} style={{ height: 80, resize: 'vertical' }} maxLength={2000} value={form.intro} onChange={field('intro')} />
+          </FormRow>
+          <LinesField label="What you will learn" hint="One point on each line." value={form.learnPoints} onChange={(learnPoints) => change({ learnPoints })} placeholder={'How light travels\nWhy shadows form'} />
+
           <div className="wf-field">
             <span className="wf-field__label">Note</span>
             <NoteEditor value={form.body} onChange={(body) => change({ body })} />
           </div>
+
+          <LinesField label="Key points" hint="The points to remember, shown after the note. One on each line." value={form.keyPoints} onChange={(keyPoints) => change({ keyPoints })} />
 
           <div className="wf-field" role="group" aria-label="Videos">
             <span className="wf-field__label">YouTube videos</span>
@@ -242,6 +285,10 @@ function EditorForm({ teacher, doc, allocated }) {
             ))}
             {form.videos.length < 20 && <div><Button size="sm" variant="outline" onClick={() => change({ videos: [...form.videos, { url: '', title: '' }] })}><Plus size={14} /> Add video</Button></div>}
           </div>
+
+          <QuestionsField value={form.questions} onChange={(questions) => change({ questions })} />
+
+          {!teacher && !course && <SeoFields form={form} change={change} doc={doc} webBase={WEB_BASE} />}
 
           <div className="wf-formfoot" style={{ flexWrap: 'wrap' }}>
             {published ? (

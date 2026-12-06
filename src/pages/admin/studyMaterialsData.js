@@ -8,6 +8,8 @@ export const STUDY_CLASSES = CLASS_OPTIONS.slice(3)
 
 export const CONTENT_TYPES = ['Chapter Notes', 'Worksheet', 'Formula Sheet', 'Revision Guide', 'Activity Pack', 'Video Lesson']
 
+export const ACCESS_LEVELS = [['public', 'Public (website)'], ['private', 'Private (Wellfind students)']]
+
 export const COURSE_CATEGORIES = ['Coding', 'Video Editing', 'Graphic Design', 'Digital Skills', 'Spoken English']
 
 export const STUDY_STATUS = {
@@ -26,4 +28,4 @@ export const placeLine = (doc) =>
   ).filter(Boolean).join(' · ')
 
 /** The website hides Nursery to UKG material for now. */
-export const isOnWebsite = (doc) => doc.status === 'published' && (doc.track === 'course' || STUDY_CLASSES.includes(doc.studentClass))
+export const isOnWebsite = (doc) => doc.status === 'published' && doc.access !== 'private' && (doc.track === 'course' || STUDY_CLASSES.includes(doc.studentClass))

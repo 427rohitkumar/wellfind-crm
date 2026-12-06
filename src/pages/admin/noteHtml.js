@@ -50,6 +50,16 @@ export const withoutApiImages = (html) => (API_BASE_URL ? String(html || '').rep
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
+const list = (title, items) => (items?.length ? `<h3>${title}</h3><ul>${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : '')
+
+/** Questions for the reader: answers and hints stay out of the printed page. */
+const questionList = (questions) =>
+  questions?.length
+    ? `<h3>Practice questions</h3><ol>${questions
+        .map((q) => `<li>${esc(q.text).replace(/\n/g, '<br>')}${q.type === 'mcq' ? `<ol type="a">${q.options.map((o) => `<li>${esc(o)}</li>`).join('')}</ol>` : ''}</li>`)
+        .join('')}</ol>`
+    : ''
+
 /** Prints one note on clean A4 pages (the browser's "Save as PDF" works from the same dialog). */
 export function printNote(doc, line) {
   const videos = (doc.videos || []).map((v) => `<li>${esc(v.title || 'Video')}: https://youtu.be/${esc(v.videoId)}</li>`).join('')
@@ -72,8 +82,12 @@ export function printNote(doc, line) {
   </style></head><body>
     <div class="brand">Wellfind Academic · ${esc(doc.contentType)}</div>
     <h1>${esc(doc.title)}</h1><div class="meta">${esc(line)}</div>
+    ${doc.intro ? `<p><b>${esc(doc.intro)}</b></p>` : ''}
+    ${list('What you will learn', doc.learnPoints)}
     ${withApiImages(doc.body)}
+    ${list('Key points', doc.keyPoints)}
     ${videos ? `<h3>Videos</h3><ul>${videos}</ul>` : ''}
+    ${questionList(doc.questions)}
   </body></html>`
 
   const frame = document.createElement('iframe')

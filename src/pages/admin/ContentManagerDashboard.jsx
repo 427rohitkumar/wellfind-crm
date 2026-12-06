@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { BookOpen, CheckCircle2, Clock, FileText, GraduationCap, Plus } from 'lucide-react'
+import { BookOpen, CheckCircle2, Clock, EyeOff, FileText, GraduationCap, Plus } from 'lucide-react'
 import { Badge, Button, Card } from '@/components/ui'
 import { Notice } from '@/pages/admin/adminUi'
 import { useLoad } from '@/pages/admin/useLoad'
@@ -50,6 +50,7 @@ export default function ContentManagerDashboard() {
         <Stat icon={FileText} label="All notes" value={value(data?.total)} note={`${value(data?.school)} school · ${value(data?.courses)} course`} tone="info" />
         <Stat icon={CheckCircle2} label="Published" value={value(data?.published)} note="Live on the website (Class 1–10 and courses)" tone="success" />
         <Stat icon={Clock} label="Pending review" value={value(data?.pendingCount)} note="Sent by teachers" tone="warning" />
+        <Stat icon={EyeOff} label="Private" value={value(data?.privateCount)} note="Premium, not on the website" tone="info" />
         <Stat icon={GraduationCap} label="Drafts" value={value(data?.drafts)} note="Not yet sent or published" tone="info" />
       </div>
 

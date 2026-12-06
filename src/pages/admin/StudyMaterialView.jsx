@@ -7,7 +7,8 @@ import { PageLoader } from '@/components/ui/Loaders'
 import { FormRow, Modal, Notice } from '@/pages/admin/adminUi'
 import { inputCls, useLoad } from '@/pages/admin/useLoad'
 import { deleteStudyMaterial, getStudyMaterial, updateStudyMaterial } from '@/services/studyMaterialService'
-import { printNote, withApiImages } from './noteHtml'
+import { ArticleBody, QuestionsView } from './ArticleParts'
+import { printNote } from './noteHtml'
 import { WEB_BASE } from './openWebPreview'
 import { isOnWebsite, placeLine, statusOf } from './studyMaterialsData'
 
@@ -70,12 +71,14 @@ export default function StudyMaterialView({ teacher = false }) {
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
             <Badge size="sm" variant={status.variant}>{status.label}</Badge>
             <Badge size="sm" variant="neutral">{doc.contentType}</Badge>
+            {doc.access === 'private' && <Badge size="sm" variant="info">Private · Wellfind students</Badge>}
+            {doc.readingMinutes && <span className="wf-muted">{doc.readingMinutes} min read</span>}
             <span className="wf-muted">by {doc.createdByName}{doc.reviewedByName ? ` · reviewed by ${doc.reviewedByName}` : ''}</span>
           </div>
         </div>
         <div className="page__action" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           <Button variant="outline" onClick={() => printNote(doc, placeLine(doc))}><Printer size={15} /> Print / PDF</Button>
-          {isOnWebsite(doc) && <Button as="a" variant="outline" href={`${WEB_BASE}/study-material/read/${doc.slug}`} target="_blank" rel="noreferrer"><ExternalLink size={15} /> Website page</Button>}
+          {isOnWebsite(doc) && <Button as="a" variant="outline" href={`${WEB_BASE}${doc.webPath || `/study-material/read/${doc.slug}`}`} target="_blank" rel="noreferrer"><ExternalLink size={15} /> Website page</Button>}
           {doc.canEdit && <Button variant="outline" onClick={() => navigate(`${base}/${doc.id}/edit`)}><Edit3 size={15} /> Edit</Button>}
           {teacher && doc.canEdit && doc.status === 'draft' && <Button disabled={busy} onClick={() => act({ action: 'submit' }, 'Sent for review.')}><Send size={15} /> Submit for review</Button>}
           {doc.canApprove && <Button disabled={busy} onClick={() => act({ action: 'approve' }, 'Published.')}><CheckCircle2 size={15} /> {doc.status === 'pending_review' ? 'Approve & publish' : 'Publish'}</Button>}
@@ -91,14 +94,14 @@ export default function StudyMaterialView({ teacher = false }) {
       <Card>
         <div style={{ padding: '22px 24px', maxWidth: 860 }}>
           {doc.summary && <p className="wf-muted" style={{ marginTop: 0 }}>{doc.summary}</p>}
-          {/* The API rebuilds note HTML from an allow list before it is saved and when it is returned. */}
-          {doc.body ? <div className="wf-article" dangerouslySetInnerHTML={{ __html: withApiImages(doc.body) }} /> : <p className="wf-muted">No text in this note.</p>}
+          <ArticleBody doc={doc} />
           {(doc.videos || []).map((v, i) => (
             <figure key={`${v.videoId}-${i}`} style={{ margin: '18px 0 0' }}>
               <iframe className="wf-note-video" src={`https://www.youtube-nocookie.com/embed/${v.videoId}`} title={v.title || `Video ${i + 1}`} allow="accelerometer; encrypted-media; picture-in-picture" allowFullScreen />
               {v.title && <figcaption className="wf-muted">{v.title}</figcaption>}
             </figure>
           ))}
+          <QuestionsView questions={doc.questions} />
           {doc.attachmentUrl && <p style={{ marginBottom: 0 }}><a href={doc.attachmentUrl} target="_blank" rel="noreferrer">Old attached link</a> <span className="wf-muted">(not shown on the website)</span></p>}
         </div>
       </Card>

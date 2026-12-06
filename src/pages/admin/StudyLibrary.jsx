@@ -37,6 +37,7 @@ export default function StudyLibrary({ base, fixed = {}, course = false, showSta
   const query = {
     ...(course ? { courseCategory: get('category') } : { board: get('board'), studentClass: get('class'), subject: get('subject') }),
     contentType: get('type'),
+    access: showStatus ? get('access') : '',
     search: get('search'),
     status: showStatus ? get('status') : '',
     page,
@@ -85,6 +86,13 @@ export default function StudyLibrary({ base, fixed = {}, course = false, showSta
           </>
         )}
         {select('type', 'All types', CONTENT_TYPES)}
+        {showStatus && (
+          <select className={inputCls} style={{ width: 'auto', minWidth: 140 }} aria-label="Who can read" value={get('access')} onChange={(e) => set({ access: e.target.value })}>
+            <option value="">Public and private</option>
+            <option value="public">Public only</option>
+            <option value="private">Private only</option>
+          </select>
+        )}
       </div>
 
       <Notice error={error} />
@@ -110,7 +118,10 @@ export default function StudyLibrary({ base, fixed = {}, course = false, showSta
                     <div className="wf-cell-sub">{placeLine(d)} · by {d.createdByName}</div>
                   </TableCell>
                   <TableCell>{d.contentType}{d.videoCount ? ` · ${d.videoCount} video${d.videoCount > 1 ? 's' : ''}` : ''}</TableCell>
-                  <TableCell><Badge size="sm" variant={statusOf(d.status).variant}>{statusOf(d.status).label}</Badge></TableCell>
+                  <TableCell>
+                    <Badge size="sm" variant={statusOf(d.status).variant}>{statusOf(d.status).label}</Badge>
+                    {d.access === 'private' && <Badge size="sm" variant="info" style={{ marginLeft: 6 }}>Private</Badge>}
+                  </TableCell>
                   <TableCell align="end">
                     <div className="wf-actions">
                       <Button size="sm" variant="outline" onClick={() => navigate(`${base}/${d.id}`)}>{d.canReject ? 'Review' : 'View'}</Button>

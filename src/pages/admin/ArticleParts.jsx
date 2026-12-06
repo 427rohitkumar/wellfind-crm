@@ -1,0 +1,164 @@
+import { useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2 } from 'lucide-react'
+import { Button } from '@/components/ui'
+import { FormRow } from '@/pages/admin/adminUi'
+import { inputCls } from '@/pages/admin/useLoad'
+import { uploadStudyImage } from '@/services/studyMaterialService'
+import { MAX_QUESTIONS, QUESTION_TYPES, blankQuestion, toLines } from './articleData'
+import { withApiImages } from './noteHtml'
+
+/** One point on each line. */
+export function LinesField({ label, hint, value, onChange, placeholder, max = 12 }) {
+  const count = toLines(value).length
+  return (
+    <FormRow label={label} hint={`${hint} ${count}/${max}`}>
+      <textarea className={inputCls} style={{ height: 96, resize: 'vertical' }} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+    </FormRow>
+  )
+}
+
+/** Practice questions at the end of the note: plain list, no marks. */
+export function QuestionsField({ value, onChange }) {
+  const set = (i, changes) => onChange(value.map((q, n) => (n === i ? { ...q, ...changes } : q)))
+  const move = (i, step) => {
+    const next = [...value]
+    const [item] = next.splice(i, 1)
+    next.splice(i + step, 0, item)
+    onChange(next)
+  }
+  const setType = (i, type) => set(i, { type, options: type === 'mcq' ? (value[i].options.length ? value[i].options : ['', '', '', '']) : [] })
+  const setOption = (i, o, text) => set(i, { options: value[i].options.map((x, n) => (n === o ? text : x)) })
+
+  return (
+    <div className="wf-field" role="group" aria-label="Practice questions">
+      <span className="wf-field__label">Practice questions</span>
+      <span className="wf-field__hint">Shown as a plain list at the end of the article. Students do not tick or score them. The answer and hint are optional; the answer opens only when the reader asks for it. {value.length}/{MAX_QUESTIONS}</span>
+      {value.map((q, i) => (
+        <div key={i} className="wf-question">
+          <div className="wf-question__head">
+            <strong>Q{i + 1}</strong>
+            <select className={inputCls} style={{ width: 'auto' }} aria-label={`Question ${i + 1} type`} value={q.type} onChange={(e) => setType(i, e.target.value)}>
+              {QUESTION_TYPES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+            <span style={{ flex: 1 }} />
+            <Button size="sm" variant="ghost" aria-label={`Move question ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={14} /></Button>
+            <Button size="sm" variant="ghost" aria-label={`Move question ${i + 1} down`} disabled={i === value.length - 1} onClick={() => move(i, 1)}><ArrowDown size={14} /></Button>
+            <Button size="sm" variant="ghost" aria-label={`Remove question ${i + 1}`} onClick={() => onChange(value.filter((_, n) => n !== i))}><Trash2 size={14} /></Button>
+          </div>
+          <textarea className={inputCls} style={{ height: q.type === 'long' ? 90 : 64, resize: 'vertical' }} maxLength={1500} aria-label={`Question ${i + 1}`} value={q.text} onChange={(e) => set(i, { text: e.target.value })} placeholder="Write the question" />
+          {q.type === 'mcq' && (
+            <div className="wf-question__options">
+              {q.options.map((o, n) => (
+                <div key={n} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <span className="wf-muted" style={{ width: 18 }}>{String.fromCharCode(97 + n)}.</span>
+                  <input className={inputCls} maxLength={300} aria-label={`Question ${i + 1} option ${n + 1}`} value={o} onChange={(e) => setOption(i, n, e.target.value)} />
+                  {q.options.length > 2 && <Button size="sm" variant="ghost" aria-label={`Remove option ${n + 1} of question ${i + 1}`} onClick={() => set(i, { options: q.options.filter((_, x) => x !== n) })}><Trash2 size={13} /></Button>}
+                </div>
+              ))}
+              {q.options.length < 6 && <div><Button size="sm" variant="ghost" onClick={() => set(i, { options: [...q.options, ''] })}><Plus size={13} /> Add option</Button></div>}
+            </div>
+          )}
+          <div className="wf-fields">
+            <input className={inputCls} maxLength={1500} aria-label={`Question ${i + 1} answer`} value={q.answer} onChange={(e) => set(i, { answer: e.target.value })} placeholder="Answer (optional)" />
+            <input className={inputCls} maxLength={600} aria-label={`Question ${i + 1} hint`} value={q.hint} onChange={(e) => set(i, { hint: e.target.value })} placeholder="Hint (optional)" />
+          </div>
+        </div>
+      ))}
+      {value.length < MAX_QUESTIONS && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Button size="sm" variant="outline" onClick={() => onChange([...value, blankQuestion('mcq')])}><Plus size={14} /> Multiple choice</Button>
+          <Button size="sm" variant="outline" onClick={() => onChange([...value, blankQuestion('short')])}><Plus size={14} /> Short answer</Button>
+          <Button size="sm" variant="outline" onClick={() => onChange([...value, blankQuestion('long')])}><Plus size={14} /> Long answer</Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Web address and search fields, for the Content Manager. */
+export function SeoFields({ form, change, doc, webBase }) {
+  const picker = useRef(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const upload = async (file) => {
+    if (!file) return
+    setBusy(true)
+    setError('')
+    try {
+      change({ shareImage: (await uploadStudyImage(file)).url })
+    } catch (e) {
+      setError(e.message || 'Could not upload the picture.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="wf-field" role="group" aria-label="Search and sharing">
+      <span className="wf-field__label">Search and sharing</span>
+      <span className="wf-field__hint">Optional. Empty fields use the title, summary and website logo.</span>
+      <div className="wf-fields">
+        <FormRow label="Web address" hint={doc?.webPath ? `Now: ${webBase}${doc.webPath}` : 'Last part of the address, for example chapter-3-light. Empty makes it from the chapter.'}>
+          <input className={inputCls} maxLength={90} value={form.urlSlug} onChange={(e) => change({ urlSlug: e.target.value })} placeholder="chapter-3-light-and-shadows" />
+        </FormRow>
+        <FormRow label="Focus keyword">
+          <input className={inputCls} maxLength={80} value={form.focusKeyword} onChange={(e) => change({ focusKeyword: e.target.value })} placeholder="e.g. class 6 science light notes" />
+        </FormRow>
+      </div>
+      <FormRow label="Search title" hint={`${form.metaTitle.length}/60 letters is best.`}>
+        <input className={inputCls} maxLength={120} value={form.metaTitle} onChange={(e) => change({ metaTitle: e.target.value })} />
+      </FormRow>
+      <FormRow label="Search description" hint={`${form.metaDescription.length}/160 letters is best.`}>
+        <textarea className={inputCls} style={{ height: 64, resize: 'vertical' }} maxLength={320} value={form.metaDescription} onChange={(e) => change({ metaDescription: e.target.value })} />
+      </FormRow>
+      <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+        {form.shareImage && <img src={withApiImages(form.shareImage)} alt="Share picture" style={{ height: 64, borderRadius: 6 }} />}
+        <Button size="sm" variant="outline" loading={busy} onClick={() => picker.current.click()}><ImagePlus size={14} /> {form.shareImage ? 'Change share picture' : 'Add share picture'}</Button>
+        {form.shareImage && <Button size="sm" variant="ghost" onClick={() => change({ shareImage: '' })}>Remove</Button>}
+        <input ref={picker} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { upload(e.target.files[0]); e.target.value = '' }} />
+      </div>
+      {error && <span role="alert" className="wf-field__hint" style={{ color: '#b91c1c' }}>{error}</span>}
+    </div>
+  )
+}
+
+/** The article parts of a note as a reader sees them, in the review page. */
+export function ArticleBody({ doc }) {
+  return (
+    <>
+      {doc.intro && <p style={{ fontSize: 16 }}>{doc.intro}</p>}
+      {doc.learnPoints?.length > 0 && (
+        <div className="wf-article-box">
+          <strong>What you will learn</strong>
+          <ul>{doc.learnPoints.map((p, i) => <li key={i}>{p}</li>)}</ul>
+        </div>
+      )}
+      {/* The API rebuilds note HTML from an allow list before it is saved and when it is returned. */}
+      {doc.body ? <div className="wf-article" dangerouslySetInnerHTML={{ __html: withApiImages(doc.body) }} /> : <p className="wf-muted">No text in this note.</p>}
+      {doc.keyPoints?.length > 0 && (
+        <div className="wf-article-box">
+          <strong>Key points</strong>
+          <ul>{doc.keyPoints.map((p, i) => <li key={i}>{p}</li>)}</ul>
+        </div>
+      )}
+    </>
+  )
+}
+
+export function QuestionsView({ questions }) {
+  if (!questions?.length) return null
+  return (
+    <section style={{ marginTop: 22 }} aria-label="Practice questions">
+      <h3 style={{ margin: '0 0 8px' }}>Practice questions</h3>
+      <ol className="wf-qlist">
+        {questions.map((q, i) => (
+          <li key={i}>
+            <div>{q.text}</div>
+            {q.type === 'mcq' && <ol type="a" className="wf-qoptions">{q.options.map((o, n) => <li key={n}>{o}</li>)}</ol>}
+            {q.hint && <div className="wf-muted">Hint: {q.hint}</div>}
+            {q.answer && <div className="wf-muted"><b>Answer:</b> {q.answer}</div>}
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
