@@ -18,9 +18,7 @@ import ConfirmModal from '@/components/ui/ConfirmModal'
 import { useAuth } from '@/hooks/useAuth'
 import { Notice } from '@/pages/admin/adminUi'
 import { inputCls } from '@/pages/admin/useLoad'
-import { apiRequest, getAuthToken } from '@/services/apiClient'
-
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3004').replace(/\/+$/, '')
+import { API_BASE_URL, apiRequest, getAuthToken } from '@/services/apiClient'
 
 function fmtBytes(bytes) {
   const n = Number(bytes || 0)
@@ -359,8 +357,11 @@ function DbBackupsTab() {
     setDownloadingFile(filename)
     try {
       const token = getAuthToken()
-      const res = await fetch(`${API_BASE}/api/admin/db-backups/${encodeURIComponent(filename)}/download`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      const headers = token ? { Authorization: `Bearer ${token}` } : {}
+      const activeRole = localStorage.getItem('wellfind_active_role')
+      if (token && activeRole) headers['X-Active-Role'] = activeRole
+      const res = await fetch(`${API_BASE_URL}/api/admin/db-backups/${encodeURIComponent(filename)}/download`, {
+        headers,
       })
       if (!res.ok) throw new Error(`Download failed (${res.status})`)
       const blob = await res.blob()
