@@ -268,6 +268,8 @@ export const createTuitionPaymentLink = (allocationId, body = {}) =>
   call(`/api/admin/allocations/${allocationId}/tuition-payment-link`, json('POST', body))
 export const recordManualTuitionPayment = (allocationId, body) =>
   call(`/api/admin/allocations/${allocationId}/tuition-payment-manual`, json('POST', body))
+export const sendTuitionFeeReminder = (allocationId, body = {}) =>
+  call(`/api/admin/allocations/${allocationId}/tuition-reminder`, json('POST', body))
 export const listTeacherPayouts = (params) => call(`/api/admin/payments/payouts${qs(params)}`)
 export const recordTeacherPayout = (body) => call('/api/admin/payments/payouts', json('POST', body))
 export const undoTeacherPayout = (id) => call(`/api/admin/payments/payouts/${id}`, { method: 'DELETE' })

@@ -196,19 +196,14 @@ export async function updateTeacher(id, updatedFields) {
 }
 
 /**
- * Delete a teacher record.
+ * Permanently delete a teacher record and all linked data (Super Admin only).
  */
 export async function deleteTeacher(id) {
-  try {
-    await apiRequest(`/api/teachers/${id}`, {
-      method: 'DELETE',
-    })
-  } catch {
-    // Local fallback
-  }
-
+  const res = await apiRequest(`/api/teachers/${id}`, {
+    method: 'DELETE',
+  })
   sessionTeachers = sessionTeachers.filter((t) => String(t.id) !== String(id))
-  return true
+  return res
 }
 
 /**

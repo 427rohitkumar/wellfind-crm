@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import {
-  Banknote, CheckCircle2, Clock, Copy, ExternalLink, IndianRupee,
-  Link2, Mail, MessageCircle, Percent, QrCode, RefreshCw, Search, Users, X,
+  Banknote, Bell, CheckCircle2, Clock, Copy, ExternalLink, IndianRupee,
+  Link2, Mail, MessageCircle, Percent, Printer, QrCode, Receipt, RefreshCw, Search, Users, X,
 } from 'lucide-react'
 import { Badge, Button, Card } from '@/components/ui'
 import { TableLoader } from '@/components/ui/Loaders'
 import {
   createTuitionPaymentLink, getFinanceSummary, getPaymentStats,
-  inr, labelize, recordManualTuitionPayment,
+  inr, labelize, recordManualTuitionPayment, sendTuitionFeeReminder,
 } from '@/services/adminApi'
 import { inputCls, useLoad } from '@/pages/admin/useLoad'
 import { FormRow, Modal, Notice, StatusBadge } from '@/pages/admin/adminUi'
@@ -301,14 +301,22 @@ export default function StudentPayments() {
                       </td>
                       <td className="num">
                         {r.paymentStatus === 'paid' ? (
-                          <span className="wf-muted" style={{ fontSize: 12 }}>
-                            <CheckCircle2 size={14} style={{ display: 'inline', marginRight: 4, color: 'var(--color-success)' }} />
-                            {r.payment?.referenceNumber ? `Ref: ${r.payment.referenceNumber}` : 'Done'}
-                          </span>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                            <span className="wf-muted" style={{ fontSize: 12 }}>
+                              <CheckCircle2 size={14} style={{ display: 'inline', marginRight: 4, color: 'var(--color-success)' }} />
+                              {r.payment?.receiptNumber || (r.payment?.referenceNumber ? `Ref: ${r.payment.referenceNumber}` : 'Done')}
+                            </span>
+                            <Button size="sm" variant="outline" onClick={() => setModal({ type: 'receipt', row: r })}>
+                              <Receipt size={13} style={{ marginRight: 4 }} /> Receipt
+                            </Button>
+                          </div>
                         ) : r.monthlyFee > 0 ? (
                           <div style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end' }}>
                             <Button size="sm" variant="outline" onClick={() => setModal({ type: 'link', row: r })}>
                               <Link2 size={13} style={{ marginRight: 4 }} /> Link / QR
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => setModal({ type: 'reminder', row: r })}>
+                              <Bell size={13} style={{ marginRight: 4 }} /> Remind
                             </Button>
                             <Button size="sm" variant="outline" onClick={() => setModal({ type: 'cash', row: r })}>
                               <Banknote size={13} style={{ marginRight: 4 }} /> Cash
@@ -352,6 +360,21 @@ export default function StudentPayments() {
       {(modal?.type === 'cash' || modal?.type === 'direct_qr') && (
         <ManualPaymentModal
           mode={modal.type}
+          row={modal.row}
+          month={month}
+          onClose={() => setModal(null)}
+          onDone={(msg) => { setModal(null); setBanner(msg); refresh() }}
+        />
+      )}
+      {modal?.type === 'receipt' && (
+        <ReceiptModal
+          row={modal.row}
+          month={month}
+          onClose={() => setModal(null)}
+        />
+      )}
+      {modal?.type === 'reminder' && (
+        <ReminderModal
           row={modal.row}
           month={month}
           onClose={() => setModal(null)}
@@ -548,6 +571,148 @@ function ManualPaymentModal({ mode, row, month, onClose, onDone }) {
           <CheckCircle2 size={14} style={{ marginRight: 6 }} /> Confirm &amp; Mark Paid
         </Button>
       </div>
+    </Modal>
+  )
+}
+
+function ReceiptModal({ row, month, onClose }) {
+  const [copied, setCopied] = useState(false)
+  const p = row.payment || {}
+  const publicBase = (import.meta.env.VITE_PUBLIC_WEB_URL || 'https://wellfindacademic.com').replace(/\/+$/, '')
+  const receiptUrl = p.paymentToken ? `${publicBase}/pay/tuition/${p.paymentToken}` : ''
+  const paidDate = p.paidAt ? new Date(p.paidAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'
+  const waMsg = [
+    `Namaste ${row.parentName || 'Parent'},`,
+    `Thank you! Wellfind Academic tuition fee payment receipt (${p.receiptNumber || 'Confirmed'}) for *${row.studentName}* (${month}) of *${inr(p.amount ?? row.monthlyFee)}* is ready.`,
+    receiptUrl ? `View / Download Receipt: ${receiptUrl}` : '',
+  ].filter(Boolean).join('\n')
+  const waDigits = String(row.parentPhone || '').replace(/\D/g, '')
+  const waPhone = waDigits.length === 10 ? `91${waDigits}` : waDigits
+  const waUrl = waPhone ? `https://wa.me/${waPhone}?text=${encodeURIComponent(waMsg)}` : `https://wa.me/?text=${encodeURIComponent(waMsg)}`
+
+  const copyUrl = async () => {
+    if (!receiptUrl) return
+    await navigator.clipboard?.writeText(receiptUrl).catch(() => {})
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  return (
+    <Modal title="Official Tuition Fee Receipt" onClose={onClose}>
+      <div style={{ border: '1px solid var(--color-border)', borderRadius: 10, padding: 16, background: 'var(--color-surface-2)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-muted-foreground)' }}>Wellfind Academic</div>
+            <div style={{ fontSize: 16, fontWeight: 700 }}>{p.receiptNumber || 'Payment Receipt'}</div>
+          </div>
+          <Badge variant="success">PAID</Badge>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, fontSize: 13 }}>
+          <div><span className="wf-muted">Invoice No:</span><br /><b>{p.invoiceNumber || row.invoiceNumber || '—'}</b></div>
+          <div><span className="wf-muted">Billing Month:</span><br /><b>{month}</b></div>
+          <div><span className="wf-muted">Student:</span><br /><b>{row.studentName} ({row.studentClass})</b></div>
+          <div><span className="wf-muted">Parent:</span><br /><b>{row.parentName || '—'}</b></div>
+          <div><span className="wf-muted">Subject &amp; Teacher:</span><br /><b>{row.subject} · {row.teacherName}</b></div>
+          <div><span className="wf-muted">Paid On:</span><br /><b>{paidDate}</b></div>
+          <div><span className="wf-muted">Channel / Mode:</span><br /><b>{CHANNEL_LABEL[p.collectionChannel] || p.method || 'Verified'}</b></div>
+          <div><span className="wf-muted">Reference / UTR:</span><br /><b>{p.referenceNumber || '—'}</b></div>
+        </div>
+        <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ fontWeight: 600 }}>Total Amount Paid</span>
+          <span style={{ fontSize: 20, fontWeight: 800 }}>{inr(p.amount ?? row.monthlyFee)}</span>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
+        <Button size="sm" variant="primary" onClick={() => window.print()}>
+          <Printer size={14} style={{ marginRight: 5 }} /> Print / PDF
+        </Button>
+        <Button size="sm" variant="success" onClick={() => window.open(waUrl, '_blank', 'noopener,noreferrer')}>
+          <MessageCircle size={14} style={{ marginRight: 5 }} /> Share on WhatsApp
+        </Button>
+        {receiptUrl && (
+          <>
+            <Button size="sm" variant="outline" onClick={copyUrl}>
+              <Copy size={14} style={{ marginRight: 5 }} /> {copied ? 'Copied!' : 'Copy Link'}
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => window.open(receiptUrl, '_blank', 'noopener,noreferrer')}>
+              <ExternalLink size={14} style={{ marginRight: 5 }} /> Open Public Receipt
+            </Button>
+          </>
+        )}
+      </div>
+      <div className="wf-formfoot" style={{ marginTop: 14 }}>
+        <Button variant="outline" onClick={onClose}>Close</Button>
+      </div>
+    </Modal>
+  )
+}
+
+function ReminderModal({ row, month, onClose, onDone }) {
+  const [sendEmail, setSendEmail] = useState(Boolean(row.parentEmail))
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [resData, setResData] = useState(null)
+
+  const triggerReminder = async () => {
+    setBusy(true); setErr('')
+    try {
+      const res = await sendTuitionFeeReminder(row.id, { billingMonth: month, sendEmail })
+      setResData(res?.data || res)
+    } catch (e) {
+      setErr(e.message || 'Could not send fee reminder.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title={`Send Fee Reminder — ${row.studentName}`} subtitle={`${row.subject} · ${month}`} onClose={onClose}>
+      {err && <Notice error={err} onClose={() => setErr('')} />}
+      {!resData ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ padding: 12, borderRadius: 8, background: 'var(--color-surface-2)', fontSize: 13 }}>
+            <b>Pending Fee:</b> {inr(row.monthlyFee)} · <b>Invoice:</b> {row.invoiceNumber || '—'}
+          </div>
+          {row.parentEmail ? (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
+              <input type="checkbox" checked={sendEmail} onChange={(e) => setSendEmail(e.target.checked)} />
+              Also email reminder to parent ({row.parentEmail})
+            </label>
+          ) : (
+            <p className="wf-muted" style={{ fontSize: 12, margin: 0 }}>
+              No parent email on file; a WhatsApp reminder message with payment link will be prepared.
+            </p>
+          )}
+          <div className="wf-formfoot" style={{ marginTop: 8 }}>
+            <Button variant="outline" onClick={onClose}>Cancel</Button>
+            <Button variant="primary" loading={busy} onClick={triggerReminder}>
+              <Bell size={14} style={{ marginRight: 6 }} /> Prepare &amp; Send Reminder
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <Notice
+            success={
+              resData.emailSent
+                ? `Reminder email sent to ${resData.parentEmail}!`
+                : 'Reminder message & payment link ready.'
+            }
+          />
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <Button size="sm" variant="success" onClick={() => window.open(resData.whatsappUrl, '_blank', 'noopener,noreferrer')}>
+              <MessageCircle size={14} style={{ marginRight: 5 }} /> Send WhatsApp Reminder
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => window.open(resData.paymentUrl, '_blank', 'noopener,noreferrer')}>
+              <ExternalLink size={14} style={{ marginRight: 5 }} /> Open Payment Link
+            </Button>
+          </div>
+          <div className="wf-formfoot" style={{ marginTop: 8 }}>
+            <Button variant="primary" onClick={() => onDone(`Fee reminder prepared for ${row.studentName} (${month}).`)}>Done</Button>
+          </div>
+        </div>
+      )}
     </Modal>
   )
 }

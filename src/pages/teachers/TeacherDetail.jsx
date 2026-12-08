@@ -1,4 +1,5 @@
 import { Alert } from '@/components/ui/Alert'
+import ConfirmModal from '@/components/ui/ConfirmModal'
 import TestRecordToggle from '@/components/ui/TestRecordToggle'
 import { PageLoader, Spinner } from '@/components/ui/Loaders'
 import { useState, useEffect, useCallback } from 'react'
@@ -7,8 +8,9 @@ import {
   Card, CardHeader, CardBody,
   Button, Badge
 } from '@/components/ui'
-import { ArrowLeft, ChevronLeft, User, Users, Phone, Mail, MapPin, Clock, DollarSign, GraduationCap, Briefcase, FileText, Shield, AlertCircle, Calendar, Edit, Save, X, Loader2, Download, Check, ShieldCheck, Info, Landmark, Smartphone, QrCode, Copy } from 'lucide-react'
-import { getTeacherById, updateTeacher, downloadTeacherDocument } from '@/services/teacherService'
+import { ArrowLeft, ChevronLeft, User, Users, Phone, Mail, MapPin, Clock, DollarSign, GraduationCap, Briefcase, FileText, Shield, AlertCircle, Calendar, Edit, Save, X, Loader2, Download, Check, ShieldCheck, Info, Landmark, Smartphone, QrCode, Copy, Trash2 } from 'lucide-react'
+import { getTeacherById, updateTeacher, deleteTeacher, downloadTeacherDocument } from '@/services/teacherService'
+import { usePermissions } from '@/hooks/usePermissions'
 import { getTeacherPayoutSettings } from '@/services/adminApi'
 import TeacherFeedbackCard from './TeacherFeedbackCard'
 import TestModeFeeModal from './TestModeFeeModal'
@@ -96,6 +98,8 @@ const parseSubjects = (val) =>
 export default function TeacherDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { currentRole } = usePermissions()
+  const isSuperAdmin = currentRole === 'super_admin'
 
   const [teacher, setTeacher] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -123,6 +127,8 @@ export default function TeacherDetail() {
   const [saveError, setSaveError] = useState('')
   const [downloadingDoc, setDownloadingDoc] = useState(null)
   const [testFeeModalOpen, setTestFeeModalOpen] = useState(false)
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [deletingTeacher, setDeletingTeacher] = useState(false)
   const [savingTestFee, setSavingTestFee] = useState(false)
 
   const loadTeacher = useCallback(async () => {
@@ -781,6 +787,16 @@ export default function TeacherDetail() {
               }}>
                 <Edit size={15} className="mr-1.5" /> Edit Teacher
               </Button>
+              {isSuperAdmin && (
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => setDeleteConfirmOpen(true)}
+                  disabled={deletingTeacher}
+                >
+                  <Trash2 size={15} className="mr-1.5" /> Delete Permanently
+                </Button>
+              )}
             </>
           ) : (
             <>
@@ -1238,20 +1254,55 @@ export default function TeacherDetail() {
                 </div>
               )}
               {teacher.registrationFee?.isTestModePayment && !teacher.registrationFee?.deductedAmount && (
-                <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] leading-snug">
+                <div
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 8,
+                    background: '#fffbeb',
+                    border: '1px solid #fcd34d',
+                    color: '#92400e',
+                    fontSize: 12,
+                    lineHeight: 1.45,
+                  }}
+                >
                   <b>Test-Mode Payment Active:</b> Marked temporary for system checking. ₹{(teacher.registrationFee?.amount ?? 1000).toLocaleString('en-IN')} will be deducted once on 1st tuition payout.
                 </div>
               )}
               {!teacher.registrationFee?.isTestModePayment && teacher.registrationPaymentMeta?.mode === 'test' && !teacher.registrationFee?.deductedAmount && (
-                <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-[11px] leading-snug">
+                <div
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 8,
+                    background: '#fffbeb',
+                    border: '1px solid #fcd34d',
+                    color: '#92400e',
+                    fontSize: 12,
+                    lineHeight: 1.45,
+                  }}
+                >
                   <b>Test Gateway Detected:</b> This payment used Razorpay Test Mode (no real money). Click below to mark for 1st payout deduction.
                 </div>
               )}
               {teacher.registrationFee?.status === 'paid' && !teacher.registrationFee?.deductedAmount && (
                 <Button
                   size="sm"
-                  variant={teacher.registrationFee?.isTestModePayment ? 'outline' : 'warning'}
+                  variant={teacher.registrationFee?.isTestModePayment ? 'outline' : 'primary'}
                   className="w-full"
+                  style={
+                    teacher.registrationFee?.isTestModePayment
+                      ? {
+                          width: '100%',
+                          background: '#fffbeb',
+                          color: '#92400e',
+                          borderColor: '#f59e0b',
+                        }
+                      : {
+                          width: '100%',
+                          background: '#d97706',
+                          color: '#ffffff',
+                          borderColor: '#b45309',
+                        }
+                  }
                   onClick={() => setTestFeeModalOpen(true)}
                 >
                   {teacher.registrationFee?.isTestModePayment
@@ -1463,6 +1514,35 @@ export default function TeacherDetail() {
           setSaveError(err.message || 'Could not update registration fee mode.')
         } finally {
           setSavingTestFee(false)
+        }
+      }}
+    />
+  )}
+  {isSuperAdmin && (
+    <ConfirmModal
+      open={deleteConfirmOpen}
+      title="Permanently Delete Teacher?"
+      variant="danger"
+      confirmLabel="Yes, Delete Permanently"
+      cancelLabel="Cancel"
+      loading={deletingTeacher}
+      message={`This will permanently hard-delete ${teacher?.name || 'this teacher'} and ALL associated records (profile, enquiries, allocations, payouts, financial transactions, feedback, payments, documents, and teacher user account). This action cannot be undone.`}
+      onClose={() => {
+        if (!deletingTeacher) setDeleteConfirmOpen(false)
+      }}
+      onConfirm={async () => {
+        if (!teacher?.id) return
+        setDeletingTeacher(true)
+        setSaveError('')
+        try {
+          await deleteTeacher(teacher.id)
+          setDeleteConfirmOpen(false)
+          navigate('/admin/teachers', { replace: true })
+        } catch (err) {
+          setSaveError(err.message || 'Could not permanently delete teacher.')
+          setDeleteConfirmOpen(false)
+        } finally {
+          setDeletingTeacher(false)
         }
       }}
     />

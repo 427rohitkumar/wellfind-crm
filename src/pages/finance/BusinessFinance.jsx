@@ -143,7 +143,7 @@ export default function BusinessFinance() {
 
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--color-muted-foreground)', cursor: 'pointer' }}>
             <input type="checkbox" checked={includeTest} onChange={(e) => setIncludeTest(e.target.checked)} />
-            Include Razorpay Test
+            Include Razorpay Test (Simulation)
           </label>
 
           {period !== 'this_month' && (
