@@ -216,29 +216,55 @@ export function SeoFields({ form, change, doc, webBase }) {
 
 const isRichCodeHtml = (html) => /<style[\s>]|<script[\s>]|<!doctype\b|<html\b/i.test(String(html || ''))
 
+const IFRAME_RESPONSIVE_STYLE = `<style data-wf-frame-reset>html,body{max-width:100%!important;overflow-x:hidden!important;box-sizing:border-box;margin:0;padding:8px 4px;}img,video,svg,canvas{max-width:100%!important;height:auto!important;}pre,table{max-width:100%!important;overflow-x:auto!important;}</style>`
+
+function injectFrameReset(rawHtml) {
+  const html = withApiImages(rawHtml)
+  if (/<\/head>/i.test(html)) return html.replace(/<\/head>/i, `${IFRAME_RESPONSIVE_STYLE}</head>`)
+  return `${IFRAME_RESPONSIVE_STYLE}${html}`
+}
+
 function AutoHeightHtmlFrame({ html }) {
   const [height, setHeight] = useState(420)
-  const measure = (iframe) => {
+  const cleanupRef = useRef(null)
+
+  const attachAutoResize = (iframe) => {
+    cleanupRef.current?.()
     try {
       const doc = iframe?.contentDocument
       if (!doc) return
-      const h = Math.max(doc.documentElement?.scrollHeight || 0, doc.body?.scrollHeight || 0, 260)
-      setHeight(h + 16)
+      const measure = () => {
+        const h = Math.max(doc.documentElement?.scrollHeight || 0, doc.body?.scrollHeight || 0, 200)
+        setHeight(h + 12)
+      }
+      measure()
+      const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+      if (ro && doc.body) ro.observe(doc.body)
+      if (ro && doc.documentElement) ro.observe(doc.documentElement)
+      const imgs = Array.from(doc.images || [])
+      imgs.forEach((img) => {
+        if (!img.complete) img.addEventListener('load', measure, { once: true })
+      })
+      const t1 = setTimeout(measure, 200)
+      const t2 = setTimeout(measure, 800)
+      cleanupRef.current = () => {
+        ro?.disconnect()
+        clearTimeout(t1)
+        clearTimeout(t2)
+      }
     } catch {
       /* ignore cross-origin */
     }
   }
+
   return (
     <iframe
       title="Lesson HTML content"
       sandbox="allow-scripts allow-same-origin"
-      srcDoc={withApiImages(html)}
-      onLoad={(e) => {
-        const el = e.currentTarget
-        measure(el)
-        setTimeout(() => measure(el), 150)
-      }}
-      style={{ width: '100%', height, border: 0, display: 'block', background: '#fff', borderRadius: 8 }}
+      scrolling="no"
+      srcDoc={injectFrameReset(html)}
+      onLoad={(e) => attachAutoResize(e.currentTarget)}
+      style={{ width: '100%', height, border: 0, display: 'block', background: '#fff', borderRadius: 8, overflow: 'hidden' }}
     />
   )
 }
