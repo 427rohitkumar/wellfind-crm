@@ -3,6 +3,7 @@
  * `cleanPastedHtml` applies the same idea to pasted text so the editor shows what will be saved.
  */
 import { API_BASE_URL } from '@/services/apiClient'
+import { highlightCodeHtml } from './codeHighlight'
 
 const KEEP = new Set(['P', 'BR', 'HR', 'H2', 'H3', 'H4', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'SUP', 'SUB', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'PRE', 'CODE', 'DIV', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD', 'FIGURE', 'FIGCAPTION', 'A', 'IMG', 'MARK'])
 const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'SVG', 'META', 'LINK', 'TITLE'])
@@ -72,7 +73,15 @@ export function printNote(doc, line) {
     table { border-collapse: collapse; width: 100% } td, th { border: 1px solid #888; padding: 5px 7px; vertical-align: top }
     img { max-width: 100%; height: auto } img, tr, blockquote { break-inside: avoid }
     blockquote { margin: 10px 0; padding-left: 12px; border-left: 3px solid #999 }
-    pre { white-space: pre-wrap; border: 1px solid #bbb; border-radius: 4px; padding: 8px 10px; font-size: 10pt } code { font-family: Consolas, monospace }
+    pre { white-space: pre-wrap; background: #f8fafc; color: #0f172a; border: 1px solid #cbd5e1; border-left: 3.5px solid #0284c7; border-radius: 6px; padding: 10px 12px; font-size: 9.8pt; line-height: 1.55; -webkit-print-color-adjust: exact; print-color-adjust: exact }
+    pre *, code { font-family: Consolas, ui-monospace, monospace; -webkit-print-color-adjust: exact; print-color-adjust: exact }
+    .wf-tok-comment { color: #64748b; font-style: italic }
+    .wf-tok-pp { color: #be185d; font-weight: 600 }
+    .wf-tok-str { color: #15803d }
+    .wf-tok-kw { color: #7e22ce; font-weight: 600 }
+    .wf-tok-type { color: #0369a1; font-weight: 600 }
+    .wf-tok-fn { color: #b45309; font-weight: 600 }
+    .wf-tok-num { color: #c2410c }
     p:empty::before { content: '\\00a0' } td p, th p { margin: 0 } li p { margin: 0 0 3px } hr { border: 0; border-top: 1px solid #999 }
     mark { color: inherit; -webkit-print-color-adjust: exact; print-color-adjust: exact }
     ul[data-type="taskList"] { list-style: none; padding-left: 4px } li[data-type="taskItem"] { display: flex; gap: 8px }
@@ -84,7 +93,7 @@ export function printNote(doc, line) {
     <h1>${esc(doc.title)}</h1><div class="meta">${esc(line)}</div>
     ${doc.intro ? `<p><b>${esc(doc.intro)}</b></p>` : ''}
     ${list('What you will learn', doc.learnPoints)}
-    ${withApiImages(doc.body)}
+    ${highlightCodeHtml(withApiImages(doc.body))}
     ${list('Key points', doc.keyPoints)}
     ${videos ? `<h3>Videos</h3><ul>${videos}</ul>` : ''}
     ${questionList(doc.questions)}

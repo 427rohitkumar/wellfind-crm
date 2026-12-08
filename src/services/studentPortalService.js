@@ -1,69 +1,5 @@
 import { apiRequest, getAuthUser } from './apiClient'
-
-/**
- * Initial sample data for Student Portal online courses and offline tuitions.
- * Can be fetched from backend API or updated in real-time.
- */
-const SAMPLE_STUDENT_COURSES = [
-  {
-    id: 'course-ai-video-editing',
-    title: 'AI Video Editing & Viral Content Masterclass',
-    category: 'AI & Video Editing',
-    skillLevel: 'Beginner to Intermediate',
-    instructor: 'Aditya Verma & Creative Studio',
-    platform: 'Sailvam AI',
-    lmsUrl: 'http://sailvam.tech/',
-    thumbnailUrl: '',
-    duration: 'Lifetime Access',
-    validityEnd: '2099-12-31',
-    amountPaid: 1999,
-    paymentStatus: 'paid',
-    paymentMethod: 'Razorpay UPI',
-    enrolledAt: '2026-11-01',
-    progress: 74,
-    totalLessons: 24,
-    completedLessons: 18,
-    status: 'active',
-    toolsCovered: ['Premiere Pro', 'CapCut Desktop', 'Runway Gen-2', 'ElevenLabs'],
-    syllabus: [
-      { chapter: 'Module 1: Workspace Setup & Fast Cut Editing', status: 'completed' },
-      { chapter: 'Module 2: 3-Second Viral Hook Architecture & Pacing', status: 'completed' },
-      { chapter: 'Module 3: AI Footage Generation with Runway Gen-2', status: 'completed' },
-      { chapter: 'Module 4: ElevenLabs Multilingual Voice Synthesis', status: 'in_progress' },
-      { chapter: 'Module 5: Kinetic Typography & Auto-Captions', status: 'upcoming' },
-      { chapter: 'Module 6: Freelance Client Pitching & Upwork Blueprint', status: 'upcoming' },
-    ],
-  },
-  {
-    id: 'course-c-programming',
-    title: 'C Programming & Logic Building: From Scratch to Systems',
-    category: 'Coding & Programming',
-    skillLevel: 'Beginner (No Prior Coding)',
-    instructor: 'Er. Rakesh Sharma',
-    platform: 'Sailvam AI',
-    lmsUrl: 'http://sailvam.tech/',
-    thumbnailUrl: '',
-    duration: 'Lifetime Access',
-    validityEnd: '2099-12-31',
-    amountPaid: 1299,
-    paymentStatus: 'paid',
-    paymentMethod: 'Razorpay NetBanking',
-    enrolledAt: '2026-11-10',
-    progress: 52,
-    totalLessons: 28,
-    completedLessons: 15,
-    status: 'active',
-    toolsCovered: ['VS Code', 'GCC Compiler', 'Terminal', 'GDB'],
-    syllabus: [
-      { chapter: 'Module 1: Setting up VS Code, GCC & Compiling C', status: 'completed' },
-      { chapter: 'Module 2: Variables, Data Types & RAM Memory Storage', status: 'completed' },
-      { chapter: 'Module 3: Conditionals, Loops & Pattern Building', status: 'in_progress' },
-      { chapter: 'Module 4: Functions & Call Stack Architecture', status: 'upcoming' },
-      { chapter: 'Module 5: Demystifying Pointers, Addresses & Dereferencing', status: 'upcoming' },
-      { chapter: 'Module 6: Dynamic Memory Allocation (malloc, free)', status: 'upcoming' },
-    ],
-  },
-]
+import { loadRazorpayCheckout } from './teacherPortalService'
 
 const SAMPLE_STUDENT_TUITION = {
   hasAllocation: true,
@@ -99,9 +35,6 @@ const SAMPLE_STUDENT_TUITION = {
   ],
 }
 
-/**
- * Fetch the logged-in student's profile & details
- */
 export async function getStudentProfile() {
   const user = getAuthUser()
   try {
@@ -111,10 +44,10 @@ export async function getStudentProfile() {
         id: res.user.id,
         email: res.user.email,
         name: res.user.name || res.user.fullName || (user?.email ? user.email.split('@')[0] : 'Student'),
-        phone: res.user.phone || '+91 98765 43210',
-        studentClass: 'Class 10',
-        school: 'Delhi Public School',
-        locality: 'Salt Lake, Sector 2',
+        phone: res.user.phone || '',
+        studentClass: res.user.studentClass || 'Skill Learner',
+        school: res.user.school || '',
+        locality: res.user.locality || '',
         role: res.user.role || 'student',
       }
     }
@@ -122,28 +55,91 @@ export async function getStudentProfile() {
     // fallback gracefully
   }
   return {
-    id: user?.id || 'sample-student',
-    email: user?.email || 'student@wellfind.academy',
+    id: user?.id || 'student',
+    email: user?.email || '',
     name: user?.name || (user?.email ? user.email.split('@')[0] : 'Student'),
-    phone: '+91 98765 43210',
-    studentClass: 'Class 10',
-    school: 'Delhi Public School',
-    locality: 'Salt Lake, Sector 2',
+    phone: '',
+    studentClass: 'Skill Learner',
+    school: '',
+    locality: '',
     role: 'student',
   }
 }
 
 /**
- * Fetch online courses purchased by the student
+ * Fetch student's purchased skill courses (with unlocked Content Manager lessons) + available catalog.
  */
+export async function getStudentCoursesData() {
+  const res = await apiRequest('/api/student/courses')
+  return {
+    enrolled: res?.data?.enrolled || [],
+    catalog: res?.data?.catalog || [],
+  }
+}
+
 export async function getStudentEnrolledCourses() {
-  // Can be wired to Payload collection 'student-courses' or 'payments'
-  return SAMPLE_STUDENT_COURSES
+  const { enrolled } = await getStudentCoursesData()
+  return enrolled
 }
 
 /**
- * Fetch offline 1-to-1 tuition details & attendance log
+ * Initiate Razorpay checkout for a skill course and verify payment on completion.
  */
+export async function buySkillCourseWithRazorpay(courseId, { onSuccess, onError, onDone }) {
+  try {
+    const orderRes = await apiRequest(`/api/student/courses/${encodeURIComponent(courseId)}/order`, {
+      method: 'POST',
+    })
+    const order = orderRes?.data
+    if (!order) throw new Error('Could not initialize checkout.')
+
+    if (order.freeEnrolled) {
+      onSuccess?.('Course activated! Content is now unlocked on your dashboard.')
+      onDone?.()
+      return
+    }
+
+    const Razorpay = await loadRazorpayCheckout()
+    await new Promise((resolve) => {
+      const rzp = new Razorpay({
+        key: order.keyId,
+        order_id: order.orderId,
+        amount: order.amountPaise,
+        currency: order.currency,
+        name: order.name,
+        description: order.description,
+        image: 'https://wellfindacademic.com/icon-logo-wellfind-blue.png',
+        prefill: order.prefill,
+        theme: { color: '#101D36', backdrop_color: '#35D0BA' },
+        modal: { ondismiss: () => resolve() },
+        handler: async (result) => {
+          try {
+            const verifyRes = await apiRequest(`/api/student/courses/${encodeURIComponent(courseId)}/verify`, {
+              method: 'POST',
+              body: JSON.stringify(result),
+            })
+            if (verifyRes?.data?.settled) {
+              onSuccess?.('Payment verified! Your course content is now unlocked.')
+            } else {
+              onError?.('Payment confirmation is pending. Refresh shortly.')
+            }
+          } catch (err) {
+            onError?.(err.message || 'Could not verify payment.')
+          } finally {
+            resolve()
+          }
+        },
+      })
+      rzp.on('payment.failed', (resp) => onError?.(resp?.error?.description || 'Payment failed. Please try again.'))
+      rzp.open()
+    })
+  } catch (err) {
+    onError?.(err.message || 'Could not start course checkout.')
+  } finally {
+    onDone?.()
+  }
+}
+
 export async function getStudentTuitionDetails() {
   return SAMPLE_STUDENT_TUITION
 }

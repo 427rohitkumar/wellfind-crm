@@ -2,7 +2,11 @@
  * What a study note may contain. Every format added here must also be allowed by the API
  * (`wellfind-api/src/lib/studyContent.ts`) and styled on the website, or it is lost on save.
  */
+import { Extension } from '@tiptap/core'
+import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import StarterKit from '@tiptap/starter-kit'
+import { findCodeTokens } from './codeHighlight'
 import Highlight from '@tiptap/extension-highlight'
 import Image from '@tiptap/extension-image'
 import Subscript from '@tiptap/extension-subscript'
@@ -31,6 +35,38 @@ const NoteImage = Image.extend({
   },
 })
 
+function buildCodeDecorations(doc) {
+  const decorations = []
+  doc.descendants((node, pos) => {
+    if (node.type.name !== 'codeBlock') return
+    const base = pos + 1
+    for (const { start, end, cls } of findCodeTokens(node.textContent)) {
+      decorations.push(Decoration.inline(base + start, base + end, { class: cls }))
+    }
+  })
+  return DecorationSet.create(doc, decorations)
+}
+
+const CodeHighlight = Extension.create({
+  name: 'codeHighlight',
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: new PluginKey('codeHighlight'),
+        state: {
+          init: (_, { doc }) => buildCodeDecorations(doc),
+          apply: (tr, set) => (tr.docChanged ? buildCodeDecorations(tr.doc) : set),
+        },
+        props: {
+          decorations(state) {
+            return this.getState(state)
+          },
+        },
+      }),
+    ]
+  },
+})
+
 export const noteExtensions = [
   StarterKit.configure({
     heading: { levels: [2, 3, 4] },
@@ -46,6 +82,7 @@ export const noteExtensions = [
   TaskItem.configure({ nested: true }),
   TableKit.configure({ table: { resizable: false } }),
   NoteImage,
+  CodeHighlight,
   Placeholder.configure({ placeholder: 'Write the note here, or paste it from your document…' }),
   CharacterCount,
 ]

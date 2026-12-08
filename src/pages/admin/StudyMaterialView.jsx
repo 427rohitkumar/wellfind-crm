@@ -27,8 +27,21 @@ export default function StudyMaterialView({ teacher = false }) {
   const [removing, setRemoving] = useState(false)
   const doc = data?.doc
 
+  const backTarget = teacher
+    ? '/teacher/study-materials'
+    : doc?.track === 'course'
+      ? (doc.courseName
+          ? `/admin/study-courses/manage?courseName=${encodeURIComponent(doc.courseName)}`
+          : '/admin/study-courses')
+      : '/admin/study-books'
+  const backLabel = teacher
+    ? 'Study Materials'
+    : doc?.track === 'course'
+      ? (doc.courseName || 'Course Material')
+      : 'Books'
+
   if (loading) return <PageLoader label="Loading note…" />
-  if (!doc) return <div className="page__section"><Notice error={error || 'Study material not found.'} /><Link to={base}>Back to Study Materials</Link></div>
+  if (!doc) return <div className="page__section"><Notice error={error || 'Study material not found.'} /><Link to={teacher ? '/teacher/study-materials' : '/admin/study-courses'}>Back to Course Material</Link></div>
 
   const act = async (body, success) => {
     setBusy(true)
@@ -49,7 +62,7 @@ export default function StudyMaterialView({ teacher = false }) {
     setBusy(true)
     try {
       await deleteStudyMaterial(doc.id)
-      navigate(base, { replace: true })
+      navigate(backTarget, { replace: true })
     } catch (e) {
       setMsg({ error: e.message || 'Could not delete.', success: '' })
       setRemoving(false)
@@ -64,7 +77,7 @@ export default function StudyMaterialView({ teacher = false }) {
       <header className="page__header">
         <div className="page__headline">
           <nav className="breadcrumb mb-2">
-            <span className="breadcrumb__item"><Link to={base} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><ChevronLeft size={14} /> Study Materials</Link></span>
+            <span className="breadcrumb__item"><Link to={backTarget} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><ChevronLeft size={14} /> {backLabel}</Link></span>
           </nav>
           <h1 className="page__title">{doc.title}</h1>
           <p className="page__description">{placeLine(doc)}</p>

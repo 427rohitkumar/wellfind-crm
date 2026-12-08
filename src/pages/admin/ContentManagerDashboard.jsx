@@ -38,7 +38,7 @@ export default function ContentManagerDashboard() {
           <p className="page__description">Write, review and publish study material for school classes and online courses.</p>
         </div>
         <div className="page__action" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <Button variant="outline" onClick={() => navigate(LIST)}><BookOpen size={15} /> Study Materials</Button>
+          <Button variant="outline" onClick={() => navigate('/admin/study-books')}><BookOpen size={15} /> Books</Button>
           <Button onClick={() => navigate(`${LIST}/new`)}><Plus size={15} /> New note</Button>
         </div>
       </header>
@@ -59,7 +59,7 @@ export default function ContentManagerDashboard() {
           <Card>
             <div className="wf-cardhead">
               <h3>Waiting for review ({data.pendingCount})</h3>
-              <Link to={`${LIST}?status=pending_review`}>See the school notes waiting</Link>
+              <Link to="/admin/study-books">See books</Link>
             </div>
             <div style={{ padding: '4px 18px 12px' }}>
               {data.pending.map((d) => (
@@ -74,9 +74,9 @@ export default function ContentManagerDashboard() {
             </div>
           </Card>
         )}
-        <Coverage title="School notes by class (published / all)" rows={data?.byClass} to={(n) => `${LIST}?class=${encodeURIComponent(n)}`} empty="No school note yet." />
-        <Coverage title="School notes by board" rows={data?.byBoard} to={(n) => `${LIST}?board=${encodeURIComponent(n)}`} empty="No school note yet." />
-        <Coverage title="Online courses" rows={data?.byCourse} to={(n) => `${LIST}?track=course&search=${encodeURIComponent(n)}`} empty="No course lesson yet." />
+        <Coverage title="School notes by class (published / all)" rows={data?.byClass} to={() => '/admin/study-books'} empty="No school note yet." />
+        <Coverage title="School notes by board" rows={data?.byBoard} to={() => '/admin/study-books'} empty="No school note yet." />
+        <Coverage title="Online courses" rows={data?.byCourse} to={() => '/admin/study-courses'} empty="No course lesson yet." />
       </div>
     </div>
   )

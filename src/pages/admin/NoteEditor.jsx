@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import {
-  AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Code, Eraser, Highlighter, ImagePlus, IndentDecrease, IndentIncrease,
+  AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Code, Eraser, Eye, FileCode2, FileText, Highlighter, ImagePlus, IndentDecrease, IndentIncrease,
   Italic, Link2, List, ListChecks, ListOrdered, Maximize2, Minimize2, Minus, Omega, Palette, Quote, Redo2, SquareCode,
-  Strikethrough, Subscript, Superscript, Table2, Underline, Undo2,
+  Strikethrough, Subscript, Superscript, Table2, Underline, Undo2, Upload,
 } from 'lucide-react'
 import { Button } from '@/components/ui'
 import { inputCls } from '@/pages/admin/useLoad'
 import { uploadStudyImage } from '@/services/studyMaterialService'
+import CodeSyntaxEditor from './CodeSyntaxEditor'
 import { apiImageUrl, cleanPastedHtml, withApiImages, withoutApiImages } from './noteHtml'
 import { HIGHLIGHTS, IMAGE_SIZES, SYMBOLS, TEXT_COLORS, noteExtensions } from './noteExtensions'
 
@@ -53,6 +54,9 @@ export default function NoteEditor({ value = '', onChange }) {
   const changed = useRef(onChange)
   const uploader = useRef(null)
   const fileInput = useRef(null)
+  const htmlFileInput = useRef(null)
+  const [mode, setMode] = useState(() => (/<style[\s>]|<script[\s>]|<!doctype/i.test(value) ? 'code' : 'rich'))
+  const [showCodePreview, setShowCodePreview] = useState(false)
   const [panel, setPanel] = useState(null)
   const [link, setLink] = useState('')
   const [full, setFull] = useState(false)
@@ -168,9 +172,113 @@ export default function NoteEditor({ value = '', onChange }) {
     </div>
   )
 
+  const switchMode = (nextMode) => {
+    if (nextMode === mode) return
+    if (nextMode === 'rich' && editor) {
+      last.current = value
+      editor.commands.setContent(withApiImages(value), { emitUpdate: false })
+    }
+    setShowCodePreview(false)
+    setMode(nextMode)
+  }
+
+  const handleCodeChange = (nextCode) => {
+    last.current = nextCode
+    changed.current(nextCode)
+  }
+
+  const handleHtmlFileUpload = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const text = await file.text()
+    handleCodeChange(text)
+  }
+
   return (
     <div className={`wf-note-editor${full ? ' is-full' : ''}`}>
-      <div className="wf-note-head">
+      {/* Mode Switcher Tabs: Rich Text vs HTML/CSS/JS Code */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 8,
+          padding: '8px 12px',
+          borderBottom: '1px solid var(--color-border)',
+          background: 'var(--color-surface-2)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }} role="tablist" aria-label="Editor mode">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'rich'}
+            onClick={() => switchMode('rich')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '6px 12px',
+              borderRadius: 8,
+              fontSize: 12.5,
+              fontWeight: 600,
+              cursor: 'pointer',
+              border: mode === 'rich' ? '1.5px solid var(--color-primary)' : '1px solid var(--color-border)',
+              background: mode === 'rich' ? 'var(--color-surface, #fff)' : 'transparent',
+              color: mode === 'rich' ? 'var(--color-primary)' : 'var(--color-muted-foreground)',
+            }}
+          >
+            <FileText size={14} /> Rich Text (Normal)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'code'}
+            onClick={() => switchMode('code')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '6px 12px',
+              borderRadius: 8,
+              fontSize: 12.5,
+              fontWeight: 600,
+              cursor: 'pointer',
+              border: mode === 'code' ? '1.5px solid var(--color-primary)' : '1px solid var(--color-border)',
+              background: mode === 'code' ? 'var(--color-surface, #fff)' : 'transparent',
+              color: mode === 'code' ? 'var(--color-primary)' : 'var(--color-muted-foreground)',
+            }}
+          >
+            <FileCode2 size={14} /> HTML / CSS / JS Code
+          </button>
+        </div>
+
+        {mode === 'code' && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <input ref={htmlFileInput} type="file" accept=".html,.htm,text/html" hidden onChange={handleHtmlFileUpload} />
+            <Button type="button" size="xs" variant="outline" onClick={() => htmlFileInput.current?.click()}>
+              <Upload size={13} style={{ marginRight: 5 }} /> Import .html File
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              variant={showCodePreview ? 'primary' : 'outline'}
+              onClick={() => setShowCodePreview((p) => !p)}
+            >
+              <Eye size={13} style={{ marginRight: 5 }} /> {showCodePreview ? 'Edit Code' : 'Live Preview'}
+            </Button>
+            <Tool title={full ? 'Leave full screen' : 'Full screen'} on={full} onUse={() => setFull(!full)}>
+              {full ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            </Tool>
+          </div>
+        )}
+      </div>
+
+      {mode === 'rich' ? (
+        <>
+          <div className="wf-note-head">
         <div className="wf-note-toolbar">
           <Tool title="Undo" off={!state.undo} onUse={() => run((c) => c.undo())}><Undo2 size={14} /></Tool>
           <Tool title="Redo" off={!state.redo} onUse={() => run((c) => c.redo())}><Redo2 size={14} /></Tool>
@@ -255,11 +363,35 @@ export default function NoteEditor({ value = '', onChange }) {
         )}
         {error && <p role="alert" className="wf-note-error">{error}</p>}
       </div>
-      <EditorContent editor={editor} className="wf-note-body" />
-      <div className="wf-note-foot">
-        <span role="status">{busy > 0 ? 'Uploading picture…' : 'You can also paste or drop pictures into the note.'}</span>
-        <span>{state.words} words</span>
-      </div>
+          <EditorContent editor={editor} className="wf-note-body" />
+          <div className="wf-note-foot">
+            <span role="status">{busy > 0 ? 'Uploading picture…' : 'You can also paste or drop pictures into the note.'}</span>
+            <span>{state.words} words</span>
+          </div>
+        </>
+      ) : (
+        <>
+          {showCodePreview ? (
+            <iframe
+              title="HTML/CSS/JS Preview"
+              sandbox="allow-scripts"
+              srcDoc={value || '<p style="font-family:sans-serif;color:#64748b;padding:16px;">No HTML/CSS/JS code yet.</p>'}
+              style={{ width: '100%', minHeight: 340, border: 0, background: '#fff' }}
+            />
+          ) : (
+            <CodeSyntaxEditor
+              ariaLabel="Combined HTML, CSS, and JS code"
+              value={value}
+              onChange={handleCodeChange}
+              placeholder={'Paste combined HTML, <style>CSS</style>, and <script>JS</script> code here, or click "Import .html File"...'}
+            />
+          )}
+          <div className="wf-note-foot">
+            <span>Combined HTML + &lt;style&gt; CSS + &lt;script&gt; JS mode (saved directly without stripping tags).</span>
+            <span>{value ? value.length.toLocaleString('en-IN') : 0} chars</span>
+          </div>
+        </>
+      )}
     </div>
   )
 }

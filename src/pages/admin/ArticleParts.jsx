@@ -4,8 +4,91 @@ import { Button } from '@/components/ui'
 import { FormRow } from '@/pages/admin/adminUi'
 import { inputCls } from '@/pages/admin/useLoad'
 import { uploadStudyImage } from '@/services/studyMaterialService'
-import { MAX_QUESTIONS, QUESTION_TYPES, blankQuestion, toLines } from './articleData'
+import { MAX_QUESTIONS, MAX_SECTIONS, QUESTION_TYPES, blankQuestion, blankSection, splitHtmlIntoSections, toLines } from './articleData'
+import { highlightCodeHtml } from './codeHighlight'
+import NoteEditor from './NoteEditor'
 import { withApiImages } from './noteHtml'
+
+/** Slide-by-slide sections builder inside one module/lesson. */
+export function SectionsField({ value, bodyHtml, onChange }) {
+  const sections = Array.isArray(value) ? value : []
+  const set = (i, patch) => onChange(sections.map((s, n) => (n === i ? { ...s, ...patch } : s)))
+  const move = (i, step) => {
+    const next = [...sections]
+    const [item] = next.splice(i, 1)
+    next.splice(i + step, 0, item)
+    onChange(next)
+  }
+  const canSplitBody = sections.length === 0 && Boolean(String(bodyHtml || '').trim())
+
+  return (
+    <div className="wf-field" role="group" aria-label="Module sections">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <div>
+          <span className="wf-field__label">Module Sections (Slides)</span>
+          <span className="wf-field__hint" style={{ display: 'block' }}>
+            Divide this module into focused topic slides. Each section shows as its own slide with Next / Previous navigation. {sections.length}/{MAX_SECTIONS}
+          </span>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {canSplitBody && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                const split = splitHtmlIntoSections(bodyHtml)
+                if (split.length > 0) onChange(split)
+              }}
+            >
+              Split current note into sections
+            </Button>
+          )}
+          {sections.length < MAX_SECTIONS && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                if (sections.length === 0 && String(bodyHtml || '').trim()) {
+                  const existing = splitHtmlIntoSections(bodyHtml)
+                  onChange([...existing, blankSection(existing.length + 1)])
+                } else {
+                  onChange([...sections, blankSection(sections.length + 1)])
+                }
+              }}
+            >
+              <Plus size={14} /> Add section
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {sections.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 10 }}>
+          {sections.map((sec, i) => (
+            <div key={sec.id || i} className="wf-question" style={{ padding: 14 }}>
+              <div className="wf-question__head" style={{ marginBottom: 10 }}>
+                <strong>Section {i + 1}</strong>
+                <input
+                  className={inputCls}
+                  style={{ flex: '1 1 220px', width: 'auto' }}
+                  maxLength={200}
+                  aria-label={`Section ${i + 1} title`}
+                  value={sec.title}
+                  onChange={(e) => set(i, { title: e.target.value })}
+                  placeholder="Section / Topic title (e.g. What is C?)"
+                />
+                <Button size="sm" variant="ghost" aria-label={`Move section ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={14} /></Button>
+                <Button size="sm" variant="ghost" aria-label={`Move section ${i + 1} down`} disabled={i === sections.length - 1} onClick={() => move(i, 1)}><ArrowDown size={14} /></Button>
+                <Button size="sm" variant="ghost" aria-label={`Remove section ${i + 1}`} onClick={() => onChange(sections.filter((_, n) => n !== i))}><Trash2 size={14} /></Button>
+              </div>
+              <NoteEditor value={sec.body || ''} onChange={(body) => set(i, { body })} />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 /** One point on each line. */
 export function LinesField({ label, hint, value, onChange, placeholder, max = 12 }) {
@@ -133,7 +216,7 @@ export function ArticleBody({ doc }) {
         </div>
       )}
       {/* The API rebuilds note HTML from an allow list before it is saved and when it is returned. */}
-      {doc.body ? <div className="wf-article" dangerouslySetInnerHTML={{ __html: withApiImages(doc.body) }} /> : <p className="wf-muted">No text in this note.</p>}
+      {doc.body ? <div className="wf-article" dangerouslySetInnerHTML={{ __html: highlightCodeHtml(withApiImages(doc.body)) }} /> : <p className="wf-muted">No text in this note.</p>}
       {doc.keyPoints?.length > 0 && (
         <div className="wf-article-box">
           <strong>Key points</strong>
@@ -144,11 +227,11 @@ export function ArticleBody({ doc }) {
   )
 }
 
-export function QuestionsView({ questions }) {
+export function QuestionsView({ questions, title = 'Practice questions' }) {
   if (!questions?.length) return null
   return (
     <section style={{ marginTop: 22 }} aria-label="Practice questions">
-      <h3 style={{ margin: '0 0 8px' }}>Practice questions</h3>
+      <h3 style={{ margin: '0 0 8px' }}>{title}</h3>
       <ol className="wf-qlist">
         {questions.map((q, i) => (
           <li key={i}>

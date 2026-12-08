@@ -6,7 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { usePermissions } from '@/hooks/usePermissions';
 import { getMyApplication, listMyAllocations } from '@/services/teacherPortalService';
 import { listMyTests } from '@/services/teachingService';
-import { BarChart3, History, Inbox, ClipboardCheck, ClipboardList, Mail, GitBranch, IndianRupee, Landmark, LayoutDashboard, MessageSquare, ShieldCheck, Terminal, UserRound, Users, Wallet, BookOpen, PlusCircle, TrendingUp, Layers, FileText } from 'lucide-react';
+import { BarChart3, History, Inbox, ClipboardCheck, ClipboardList, Mail, GitBranch, IndianRupee, Landmark, LayoutDashboard, MessageSquare, ShieldCheck, Terminal, UserRound, Users, Wallet, BookOpen, PlusCircle, TrendingUp, Layers, FileText, GraduationCap } from 'lucide-react';
 import { clsx } from 'clsx';
 import { InstallPwaButton } from './InstallPwaButton';
 
@@ -137,7 +137,8 @@ function TeacherMenu() {
               { to: '/teacher/students', label: 'My Students', icon: Users },
               { to: '/teacher/tests', label: 'Entry Tests', icon: ClipboardCheck, badge: testCount },
               { to: '/teacher/test-papers', label: 'Test Papers', icon: FileText },
-              { to: '/teacher/study-materials', label: 'Study Materials', icon: BookOpen },
+              { to: '/teacher/study-books', label: 'Class Books', icon: BookOpen },
+              { to: '/teacher/study-materials', label: 'Study Materials', icon: FileText },
               { to: '/teacher/history', label: 'Allocation History', icon: History },
             ],
           },
@@ -221,6 +222,7 @@ function CourseManagerMenu() {
     { to: '/admin/courses', label: 'All Courses', icon: BookOpen, end: true },
     { to: '/admin/courses/create', label: 'Create Skill Course', icon: PlusCircle },
     { to: '/admin/courses/analytics', label: 'Sales & Analytics', icon: TrendingUp },
+    { to: '/admin/courses/students', label: 'Students', icon: Users },
     { to: '/admin/courses/categories', label: 'Categories', icon: Layers },
     { to: '/admin/profile', label: 'My Profile', icon: UserRound },
   ];
@@ -246,8 +248,8 @@ function CourseManagerMenu() {
 function ContentManagerMenu() {
   const items = [
     { to: '/admin/content-dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true },
-    { to: '/admin/study-materials', label: 'Study Materials', icon: FileText, end: true },
-    { to: '/admin/study-materials/chapters', label: 'Chapters', icon: BookOpen },
+    { to: '/admin/study-books', label: 'Books', icon: BookOpen },
+    { to: '/admin/study-courses', label: 'Course Material', icon: GraduationCap },
   ];
   return (
     <nav className="sidebar__menu" aria-label="Content Manager menu">
@@ -459,6 +461,24 @@ export function Sidebar() {
                 <NavLink to="/admin/tests" className="sidebar__button" role="menuitem" title="Tests">
                   <ClipboardCheck className="sidebar__icon" />
                   <span>Tests</span>
+                </NavLink>
+              </li>
+              )}
+
+              {can('study_materials') && (
+              <li className="sidebar__item" role="none">
+                <NavLink to="/admin/study-books" className="sidebar__button" role="menuitem" title="Study Books">
+                  <BookOpen className="sidebar__icon" />
+                  <span>Study Books</span>
+                </NavLink>
+              </li>
+              )}
+
+              {can('study_materials') && (
+              <li className="sidebar__item" role="none">
+                <NavLink to="/admin/study-courses" className="sidebar__button" role="menuitem" title="Course Material">
+                  <GraduationCap className="sidebar__icon" />
+                  <span>Course Material</span>
                 </NavLink>
               </li>
               )}

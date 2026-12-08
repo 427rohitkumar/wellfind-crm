@@ -10,15 +10,14 @@ import {
   Sparkles,
   ArrowRight,
   Eye,
-  CheckCircle2,
-  Clock3,
-  Video,
   BarChart3,
-  GraduationCap,
   ExternalLink,
+  UserPlus,
 } from 'lucide-react'
 import { Card, CardHeader, CardBody, Button, Badge } from '@/components/ui'
-import { getCourses, getCategories } from './coursesService'
+import { fetchCourses, getCategories } from './coursesService'
+import { CourseDetailModal } from './CourseDetailModal'
+import { CourseEnrollmentModal } from './CourseEnrollmentModal'
 import { CourseLandingModal } from './CourseLandingModal'
 import { useAuth } from '@/hooks/useAuth'
 
@@ -26,12 +25,17 @@ export default function CourseManagerDashboard() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const [courses, setCourses] = useState([])
-  const [categories, setCategories] = useState([])
+  const [categories] = useState(() => getCategories())
   const [previewCourse, setPreviewCourse] = useState(null)
+  const [materialCourseId, setMaterialCourseId] = useState(null)
+  const [showEnrollModal, setShowEnrollModal] = useState(false)
 
   useEffect(() => {
-    setCourses(getCourses())
-    setCategories(getCategories())
+    let active = true
+    fetchCourses()
+      .then((docs) => { if (active) setCourses(docs || []) })
+      .catch(() => {})
+    return () => { active = false }
   }, [])
 
   // Calculations
@@ -66,6 +70,9 @@ export default function CourseManagerDashboard() {
           </Button>
           <Button variant="outline" onClick={() => navigate('/admin/courses/analytics')}>
             <TrendingUp size={16} style={{ marginRight: 6 }} /> Sales & Analytics
+          </Button>
+          <Button variant="outline" onClick={() => setShowEnrollModal(true)}>
+            <UserPlus size={16} style={{ marginRight: 6 }} /> Enroll / Payment Link
           </Button>
           <Button variant="primary" onClick={() => navigate('/admin/courses/create')}>
             <Plus size={16} style={{ marginRight: 6 }} /> Create Skill Course
@@ -250,7 +257,7 @@ export default function CourseManagerDashboard() {
                                   {c.title}
                                 </strong>
                                 <small style={{ color: 'var(--color-muted-foreground)' }}>
-                                  {c.modules?.length || 0} modules · {c.skillLevel || 'Beginner'}
+                                  {c.studyCourseName ? `Material: ${c.studyCourseName} (${c.linkedLessonCount || 0})` : 'No material linked'} · {c.skillLevel || 'Beginner'}
                                 </small>
                               </div>
                             </div>
@@ -278,6 +285,14 @@ export default function CourseManagerDashboard() {
                             <div className="wf-actions" style={{ justifyContent: 'flex-end' }}>
                               <Button
                                 size="sm"
+                                variant="primary"
+                                onClick={() => setMaterialCourseId(c.id)}
+                                title="Inspect Allocated Course Material"
+                              >
+                                <BookOpen size={13} style={{ marginRight: 4 }} /> Material
+                              </Button>
+                              <Button
+                                size="sm"
                                 variant="outline"
                                 onClick={() => setPreviewCourse(c)}
                                 title="Preview Landing Page"
@@ -287,7 +302,7 @@ export default function CourseManagerDashboard() {
                               <Button
                                 size="sm"
                                 variant="outline"
-                                onClick={() => navigate(`/admin/courses/create?edit=${c.id}`)}
+                                onClick={() => navigate('/admin/courses/create', { state: { editCourse: c } })}
                                 title="Edit Course"
                               >
                                 Edit
@@ -381,6 +396,23 @@ export default function CourseManagerDashboard() {
           </Card>
         </div>
       </div>
+
+      {showEnrollModal && (
+        <CourseEnrollmentModal
+          onClose={() => setShowEnrollModal(false)}
+          onSuccess={() => {
+            fetchCourses().then((docs) => setCourses(docs || [])).catch(() => {})
+          }}
+        />
+      )}
+
+      {materialCourseId && (
+        <CourseDetailModal
+          courseId={materialCourseId}
+          initialTab="material"
+          onClose={() => setMaterialCourseId(null)}
+        />
+      )}
 
       {/* Preview Modal if user clicks Eye */}
       {previewCourse && (

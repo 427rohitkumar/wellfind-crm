@@ -26,6 +26,7 @@ const AssignTest = lazy(() => import('./pages/tests/AssignTest'))
 const AdminCourses = lazy(() => import('./pages/courses/AdminCourses'))
 const AdminCreateCourse = lazy(() => import('./pages/courses/AdminCreateCourse'))
 const AdminCourseAnalytics = lazy(() => import('./pages/courses/AdminCourseAnalytics'))
+const AdminCourseStudents = lazy(() => import('./pages/courses/AdminCourseStudents'))
 const AdminCourseCategories = lazy(() => import('./pages/courses/AdminCourseCategories'))
 const Allocation = lazy(() => import('./pages/allocation/Allocation'))
 const Allocations = lazy(() => import('./pages/admin/Allocations'))
@@ -66,10 +67,14 @@ const QuestionPapers = lazy(() => import('./pages/admin/QuestionPapers'))
 const SyllabusChapters = lazy(() => import('./pages/admin/SyllabusChapters'))
 const QuestionPaperEditor = lazy(() => import('./pages/admin/QuestionPaperEditor'))
 const ContentManagerDashboard = lazy(() => import('./pages/admin/ContentManagerDashboard'))
-const StudyMaterials = lazy(() => import('./pages/admin/StudyMaterials'))
+const StudyBooks = lazy(() => import('./pages/admin/StudyBooks'))
+const StudyBookManage = lazy(() => import('./pages/admin/StudyBookManage'))
+const StudyBookReader = lazy(() => import('./pages/admin/StudyBookReader'))
+const StudyCourses = lazy(() => import('./pages/admin/StudyCourses'))
+const StudyCourseManage = lazy(() => import('./pages/admin/StudyCourseManage'))
+const StudyCourseReader = lazy(() => import('./pages/admin/StudyCourseReader'))
 const StudyMaterialEditor = lazy(() => import('./pages/admin/StudyMaterialEditor'))
 const StudyMaterialView = lazy(() => import('./pages/admin/StudyMaterialView'))
-const StudyChapters = lazy(() => import('./pages/admin/SyllabusChapters').then((m) => ({ default: m.StudyChapters })))
 
 // Error pages
 const Error403 = lazy(() => import('./pages/errors/Error403'))
@@ -116,9 +121,13 @@ function App() {
           <Route path="admin/question-papers/:id/edit" element={G('question_papers', <QuestionPaperEditor />)} />
           <Route path="admin/course-dashboard" element={G('courses', <CourseManagerDashboard />)} />
           <Route path="admin/content-dashboard" element={G('study_materials', <ContentManagerDashboard />)} />
-          <Route path="admin/study-materials" element={G('study_materials', <StudyMaterials />)} />
+          <Route path="admin/study-books" element={G('study_materials', <StudyBooks />)} />
+          <Route path="admin/study-books/book" element={G('study_materials', <StudyBookManage />)} />
+          <Route path="admin/study-books/read" element={G('study_materials', <StudyBookReader />)} />
+          <Route path="admin/study-courses" element={G('study_materials', <StudyCourses />)} />
+          <Route path="admin/study-courses/manage" element={G('study_materials', <StudyCourseManage />)} />
+          <Route path="admin/study-courses/read" element={G('study_materials', <StudyCourseReader />)} />
           <Route path="admin/study-materials/new" element={G('study_materials', <StudyMaterialEditor key="new" />)} />
-          <Route path="admin/study-materials/chapters" element={G('study_materials', <StudyChapters />)} />
           <Route path="admin/study-materials/:id" element={G('study_materials', <StudyMaterialView />)} />
           <Route path="admin/study-materials/:id/edit" element={G('study_materials', <StudyMaterialEditor />)} />
           <Route path="admin/google-analytics" element={G('analytics', <WebsiteAnalytics />)} />
@@ -134,6 +143,7 @@ function App() {
           <Route path="admin/courses" element={G('courses', <AdminCourses />)} />
           <Route path="admin/courses/create" element={G('courses', <AdminCreateCourse />)} />
           <Route path="admin/courses/analytics" element={G('courses', <AdminCourseAnalytics />)} />
+          <Route path="admin/courses/students" element={G('courses', <AdminCourseStudents />)} />
           <Route path="admin/courses/categories" element={G('courses', <AdminCourseCategories />)} />
           <Route path="admin/tests" element={G('tests', <Tests />)} />
           <Route path="admin/tests/assign" element={G('tests', <AssignTest />)} />
@@ -194,6 +204,8 @@ function App() {
             <Route path="teacher/test-papers" element={<TeacherTestPapers />} />
             <Route path="teacher/test-papers/create" element={<QuestionPaperEditor key="teacher-new" teacher />} />
             <Route path="teacher/test-papers/:id/edit" element={<QuestionPaperEditor key="teacher-edit" teacher />} />
+            <Route path="teacher/study-books" element={<StudyBooks teacher />} />
+            <Route path="teacher/study-books/read" element={<StudyBookReader teacher />} />
             <Route path="teacher/study-materials" element={<TeacherStudyMaterials />} />
             <Route path="teacher/study-materials/new" element={<StudyMaterialEditor key="teacher-new" teacher />} />
             <Route path="teacher/study-materials/:id" element={<StudyMaterialView teacher />} />

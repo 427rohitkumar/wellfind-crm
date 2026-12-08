@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { PageLoader } from '@/components/ui/Loaders'
 import { Link } from 'react-router-dom'
 import {
-  ArrowRight, CheckCircle2, ClipboardCheck, FileText, GraduationCap, IndianRupee, RefreshCw,
+  ArrowRight, CheckCircle2, ClipboardCheck, FileText, GraduationCap, IndianRupee, Link2, RefreshCw,
   Upload, UserRound, Users, Wallet,
 } from 'lucide-react'
 import { Button, Card } from '@/components/ui'
+import { CourseEnrollmentModal } from '@/pages/courses/CourseEnrollmentModal'
 import { useAuth } from '@/hooks/useAuth'
 import { Notice } from '@/pages/admin/adminUi'
 import { useLoad } from '@/pages/admin/useLoad'
@@ -45,6 +46,7 @@ export default function TeacherDashboard() {
   const { user } = useAuth()
   const { data: app, loading, error, reload } = useLoad(getMyApplication, [])
   const [spinning, setSpinning] = useState(false)
+  const [showCourseLinkModal, setShowCourseLinkModal] = useState(false)
 
   const handleRefresh = () => {
     setSpinning(true)
@@ -93,7 +95,10 @@ export default function TeacherDashboard() {
           <h1 className="page__title">Welcome, {name}</h1>
           <p className="page__description">{app ? `${app.primarySubject} · ${app.teachingLocality}` : 'Wellfind Academic Teacher Portal'}</p>
         </div>
-        <div className="page__action">
+        <div className="page__action" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Button variant="primary" onClick={() => setShowCourseLinkModal(true)}>
+            <Link2 size={16} style={{ marginRight: 6 }} />Course Payment Link
+          </Button>
           <Button variant="outline" onClick={handleRefresh} disabled={loading || spinning}>
             <RefreshCw size={16} className={loading || spinning ? 'wf-spin' : ''} style={{ marginRight: 8 }} />Refresh
           </Button>
@@ -194,6 +199,9 @@ export default function TeacherDashboard() {
             </div>
           )}
         </>
+      )}
+      {showCourseLinkModal && (
+        <CourseEnrollmentModal onClose={() => setShowCourseLinkModal(false)} />
       )}
     </div>
   )

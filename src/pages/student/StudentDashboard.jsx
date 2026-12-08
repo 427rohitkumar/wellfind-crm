@@ -2,19 +2,13 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
   BookOpen,
-  CheckCircle2,
-  Clock,
   ExternalLink,
-  GraduationCap,
   IndianRupee,
   PlayCircle,
   RefreshCw,
   Sparkles,
   TrendingUp,
-  UserCheck,
   Users,
-  Video,
-  AlertCircle,
   Calendar,
 } from 'lucide-react'
 import { Button, Card, Badge } from '@/components/ui'
@@ -52,7 +46,23 @@ export default function StudentDashboard() {
   }
 
   useEffect(() => {
-    loadData()
+    let active = true
+    Promise.all([
+      getStudentProfile(),
+      getStudentEnrolledCourses(),
+      getStudentTuitionDetails(),
+    ])
+      .then(([prof, crs, tui]) => {
+        if (!active) return
+        setProfile(prof)
+        setCourses(crs)
+        setTuition(tui)
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
   }, [])
 
   if (loading) {
@@ -198,92 +208,87 @@ export default function StudentDashboard() {
           </Link>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 16 }}>
-          {courses.map((course) => (
-            <Card key={course.id} style={{ display: 'flex', flexDirection: 'column', padding: 20 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-                <div>
-                  <Badge variant="outline" size="xs" style={{ marginBottom: 8 }}>{course.classLevel}</Badge>
-                  <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 6px', color: 'var(--color-foreground)' }}>
-                    {course.title}
-                  </h3>
-                  <div style={{ fontSize: 12, color: 'var(--color-muted-foreground)', display: 'flex', gap: 12 }}>
-                    <span>Instructor: <b>{course.instructor}</b></span>
-                    <span>•</span>
-                    <span>Platform: <b>{course.platform}</b></span>
+        {courses.length === 0 ? (
+          <Card style={{ padding: 28, textAlign: 'center' }}>
+            <BookOpen size={34} style={{ margin: '0 auto 10px', color: 'var(--color-muted-foreground)' }} />
+            <h3 style={{ margin: '0 0 6px' }}>No purchased skill courses yet</h3>
+            <p style={{ fontSize: 13, color: 'var(--color-muted-foreground)', margin: '0 0 14px' }}>
+              Explore available skill courses and enroll via Razorpay to unlock lessons here.
+            </p>
+            <Link to="/student/courses" style={{ textDecoration: 'none' }}>
+              <Button variant="primary" size="sm">Browse Skill Courses</Button>
+            </Link>
+          </Card>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 16 }}>
+            {courses.map((enr) => {
+              const c = enr.course || {}
+              const expText = enr.expiresAt
+                ? new Date(enr.expiresAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+                : 'Lifetime Access'
+              const purText = enr.purchasedAt
+                ? new Date(enr.purchasedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+                : '—'
+              return (
+                <Card key={enr.id} style={{ display: 'flex', flexDirection: 'column', padding: 20 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                    <div>
+                      <Badge variant="outline" size="xs" style={{ marginBottom: 8 }}>{c.category || 'Skill Course'}</Badge>
+                      <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 6px', color: 'var(--color-foreground)' }}>
+                        {c.title || enr.courseTitle}
+                      </h3>
+                      <div style={{ fontSize: 12, color: 'var(--color-muted-foreground)', display: 'flex', gap: 12 }}>
+                        <span>Instructor: <b>{c.instructorName || 'Wellfind Faculty'}</b></span>
+                        <span>•</span>
+                        <span><b>{enr.totalLessons || 0}</b> lessons</span>
+                      </div>
+                    </div>
+                    <Badge variant={enr.isExpired ? 'danger' : 'success'} size="sm">
+                      {enr.isExpired ? 'Expired' : 'Active'}
+                    </Badge>
                   </div>
-                </div>
-                <Badge variant="success" size="sm">Active</Badge>
-              </div>
 
-              {/* Course Meta Info */}
-              <div
-                style={{
-                  background: 'var(--color-surface-2)',
-                  borderRadius: 8,
-                  padding: '10px 14px',
-                  margin: '16px 0',
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(2, 1fr)',
-                  gap: 10,
-                  fontSize: 12,
-                }}
-              >
-                <div>
-                  <span style={{ color: 'var(--color-muted-foreground)', display: 'block' }}>Validity & Duration</span>
-                  <b style={{ color: 'var(--color-foreground)' }}>{course.duration}</b>
-                  <span style={{ fontSize: 11, color: 'var(--color-muted-foreground)' }}>Till {course.validityEnd}</span>
-                </div>
-                <div>
-                  <span style={{ color: 'var(--color-muted-foreground)', display: 'block' }}>Fee Paid</span>
-                  <b style={{ color: 'var(--color-foreground)' }}>₹{course.amountPaid?.toLocaleString('en-IN')}</b>
-                  <span style={{ fontSize: 11, color: 'var(--color-success)' }}>{course.paymentMethod}</span>
-                </div>
-              </div>
-
-              {/* Progress Bar */}
-              <div style={{ marginTop: 'auto' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <span style={{ fontSize: 12, fontWeight: 600 }}>Course Progress</span>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-primary)' }}>
-                    {course.progress}% ({course.completedLessons}/{course.totalLessons} lessons)
-                  </span>
-                </div>
-                <div
-                  style={{
-                    width: '100%',
-                    height: 8,
-                    background: 'var(--color-border)',
-                    borderRadius: 999,
-                    overflow: 'hidden',
-                    marginBottom: 16,
-                  }}
-                >
                   <div
                     style={{
-                      width: `${course.progress}%`,
-                      height: '100%',
-                      background: 'var(--color-primary)',
-                      borderRadius: 999,
-                      transition: 'width 0.3s ease',
+                      background: 'var(--color-surface-2)',
+                      borderRadius: 8,
+                      padding: '10px 14px',
+                      margin: '16px 0',
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(2, 1fr)',
+                      gap: 10,
+                      fontSize: 12,
                     }}
-                  />
-                </div>
+                  >
+                    <div>
+                      <span style={{ color: 'var(--color-muted-foreground)', display: 'block' }}>Purchased & Expiry</span>
+                      <b style={{ color: 'var(--color-foreground)' }}>{enr.durationLabel}</b>
+                      <div style={{ fontSize: 11, color: enr.isExpired ? '#dc2626' : 'var(--color-muted-foreground)' }}>
+                        Bought {purText} · Exp {expText}
+                      </div>
+                    </div>
+                    <div>
+                      <span style={{ color: 'var(--color-muted-foreground)', display: 'block' }}>Fee Paid</span>
+                      <b style={{ color: 'var(--color-foreground)' }}>₹{(enr.amountPaid || 0).toLocaleString('en-IN')}</b>
+                      <div style={{ fontSize: 11, color: 'var(--color-success)' }}>
+                        {enr.paymentGateway === 'razorpay' ? 'Razorpay' : 'Direct'}
+                      </div>
+                    </div>
+                  </div>
 
-                <a
-                  href={course.lmsUrl || 'http://sailvam.tech/'}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ textDecoration: 'none', display: 'block' }}
-                >
-                  <Button variant="primary" style={{ width: '100%', justifyContent: 'center' }}>
-                    <PlayCircle size={16} style={{ marginRight: 8 }} /> Resume on Sailvam AI
-                  </Button>
-                </a>
-              </div>
-            </Card>
-          ))}
-        </div>
+                  <div style={{ marginTop: 'auto' }}>
+                    <Link to="/student/courses" style={{ textDecoration: 'none', display: 'block' }}>
+                      <Button variant="primary" style={{ width: '100%', justifyContent: 'center' }}>
+                        <PlayCircle size={16} style={{ marginRight: 8 }} />
+                        {enr.isExpired ? 'Renew Plan to Unlock' : `Open Course Content (${enr.totalLessons || 0} Lessons)`}
+                      </Button>
+                    </Link>
+                  </div>
+                </Card>
+              )
+            })}
+          </div>
+        )}
       </div>
 
       {/* Section 2: Offline Tuitions & Attendance Summary */}
