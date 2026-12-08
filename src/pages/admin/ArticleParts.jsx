@@ -8,6 +8,7 @@ import { MAX_QUESTIONS, MAX_SECTIONS, QUESTION_TYPES, blankQuestion, blankSectio
 import { highlightCodeHtml } from './codeHighlight'
 import NoteEditor from './NoteEditor'
 import { withApiImages } from './noteHtml'
+import { McqOptionInput, QuestionAnswerEditor, RichAnswerView } from './QuestionRichAnswer'
 
 /** Slide-by-slide sections builder inside one module/lesson. */
 export function SectionsField({ value, bodyHtml, onChange }) {
@@ -132,17 +133,26 @@ export function QuestionsField({ value, onChange }) {
           {q.type === 'mcq' && (
             <div className="wf-question__options">
               {q.options.map((o, n) => (
-                <div key={n} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <span className="wf-muted" style={{ width: 18 }}>{String.fromCharCode(97 + n)}.</span>
-                  <input className={inputCls} maxLength={300} aria-label={`Question ${i + 1} option ${n + 1}`} value={o} onChange={(e) => setOption(i, n, e.target.value)} />
-                  {q.options.length > 2 && <Button size="sm" variant="ghost" aria-label={`Remove option ${n + 1} of question ${i + 1}`} onClick={() => set(i, { options: q.options.filter((_, x) => x !== n) })}><Trash2 size={13} /></Button>}
-                </div>
+                <McqOptionInput
+                  key={n}
+                  value={o}
+                  index={i}
+                  optionIndex={n}
+                  canRemove={q.options.length > 2}
+                  onChange={(text) => setOption(i, n, text)}
+                  onRemove={() => set(i, { options: q.options.filter((_, x) => x !== n) })}
+                />
               ))}
               {q.options.length < 6 && <div><Button size="sm" variant="ghost" onClick={() => set(i, { options: [...q.options, ''] })}><Plus size={13} /> Add option</Button></div>}
             </div>
           )}
-          <div className="wf-fields">
-            <input className={inputCls} maxLength={1500} aria-label={`Question ${i + 1} answer`} value={q.answer} onChange={(e) => set(i, { answer: e.target.value })} placeholder="Answer (optional)" />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <QuestionAnswerEditor
+              value={q.answer}
+              questionType={q.type}
+              index={i}
+              onChange={(answer) => set(i, { answer })}
+            />
             <input className={inputCls} maxLength={600} aria-label={`Question ${i + 1} hint`} value={q.hint} onChange={(e) => set(i, { hint: e.target.value })} placeholder="Hint (optional)" />
           </div>
         </div>
@@ -236,9 +246,13 @@ export function QuestionsView({ questions, title = 'Practice questions' }) {
         {questions.map((q, i) => (
           <li key={i}>
             <div>{q.text}</div>
-            {q.type === 'mcq' && <ol type="a" className="wf-qoptions">{q.options.map((o, n) => <li key={n}>{o}</li>)}</ol>}
+            {q.type === 'mcq' && (
+              <ol type="a" className="wf-qoptions">
+                {q.options.map((o, n) => <li key={n}><RichAnswerView text={o} inline /></li>)}
+              </ol>
+            )}
             {q.hint && <div className="wf-muted">Hint: {q.hint}</div>}
-            {q.answer && <div className="wf-muted"><b>Answer:</b> {q.answer}</div>}
+            {q.answer && <div className="wf-muted"><b>Answer:</b> <RichAnswerView text={q.answer} /></div>}
           </li>
         ))}
       </ol>

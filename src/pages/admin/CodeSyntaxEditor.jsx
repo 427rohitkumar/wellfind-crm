@@ -163,15 +163,63 @@ function tokenizeHtmlCssJs(source) {
   return out
 }
 
+function tokenizeProgramming(code, keyPrefix = 'prog') {
+  const out = []
+  const re = /(\/\*[\s\S]*?\*\/|\/\/[^\n]*|#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b(?:auto|break|case|char|const|continue|default|do|double|else|enum|extern|float|for|goto|if|inline|int|long|register|restrict|return|short|signed|sizeof|static|struct|switch|typedef|union|unsigned|void|volatile|while|bool|true|false|null|nullptr|None|True|False|def|class|import|from|as|elif|pass|raise|try|except|finally|with|lambda|yield|async|await|let|var|function|new|typeof|instanceof|export|SELECT|FROM|WHERE|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|JOIN|ON|GROUP|BY|ORDER|LIMIT)\b|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][\w]*(?=\s*\())/g
+  let last = 0
+  let m
+  let idx = 0
+  while ((m = re.exec(code)) !== null) {
+    if (m.index > last) out.push(code.slice(last, m.index))
+    const tok = m[0]
+    const k = `${keyPrefix}-${idx++}`
+    if (tok.startsWith('/*') || tok.startsWith('//') || (tok.startsWith('#') && !/^#\s*(?:include|define|ifdef|ifndef|endif|pragma)\b/.test(tok))) {
+      out.push(span(k, tok, C.comment, true))
+    } else if (tok.startsWith('#')) {
+      out.push(span(k, tok, C.keyword))
+    } else if (tok.startsWith('"') || tok.startsWith("'") || tok.startsWith('`')) {
+      out.push(span(k, tok, C.string))
+    } else if (/^\d/.test(tok)) {
+      out.push(span(k, tok, C.number))
+    } else if (/^(?:auto|char|const|double|enum|extern|float|inline|int|long|register|restrict|short|signed|sizeof|static|struct|typedef|union|unsigned|void|volatile|bool|true|false|null|nullptr|None|True|False|let|var|function|class|def)$/.test(tok)) {
+      out.push(span(k, tok, C.decl))
+    } else if (/^(?:break|case|continue|default|do|else|for|goto|if|return|switch|while|import|from|as|elif|pass|raise|try|except|finally|with|lambda|yield|async|await|new|typeof|instanceof|export|SELECT|FROM|WHERE|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|JOIN|ON|GROUP|BY|ORDER|LIMIT)$/.test(tok)) {
+      out.push(span(k, tok, C.keyword))
+    } else {
+      out.push(span(k, tok, C.func))
+    }
+    last = re.lastIndex
+  }
+  if (last < code.length) out.push(code.slice(last))
+  return out
+}
+
+function highlightCodeSnippet(code, language = 'html') {
+  if (!code) return null
+  const lang = String(language || 'html').toLowerCase()
+  if (lang === 'html' || lang === 'xml' || lang === 'css' || lang === 'js' || lang === 'javascript') {
+    return lang === 'js' || lang === 'javascript' ? tokenizeJs(code, 'code') : tokenizeHtmlCssJs(code)
+  }
+  return tokenizeProgramming(code, 'code')
+}
+
 /**
- * VS Code Dark+ style syntax-highlighted HTML/CSS/JS code editor
+ * VS Code Dark+ style syntax-highlighted code editor
  * using a synchronized pre/code backdrop under a transparent textarea.
  */
-export default function CodeSyntaxEditor({ value, onChange, placeholder, ariaLabel }) {
+export default function CodeSyntaxEditor({
+  value,
+  onChange,
+  placeholder,
+  ariaLabel,
+  language = 'html',
+  minHeight = 360,
+  maxHeight = 560,
+}) {
   const preRef = useRef(null)
   const gutterRef = useRef(null)
 
-  const highlighted = useMemo(() => tokenizeHtmlCssJs(value || ''), [value])
+  const highlighted = useMemo(() => highlightCodeSnippet(value || '', language), [value, language])
   const lineCount = useMemo(() => Math.max(1, (value || '').split('\n').length), [value])
 
   const syncScroll = (e) => {
@@ -220,8 +268,8 @@ export default function CodeSyntaxEditor({ value, onChange, placeholder, ariaLab
         display: 'flex',
         position: 'relative',
         background: C.bg,
-        minHeight: 360,
-        maxHeight: 560,
+        minHeight,
+        maxHeight,
         overflow: 'hidden',
       }}
     >
@@ -250,7 +298,7 @@ export default function CodeSyntaxEditor({ value, onChange, placeholder, ariaLab
       </div>
 
       {/* Synchronized Highlight Backdrop + Transparent Textarea */}
-      <div style={{ position: 'relative', flex: 1, minWidth: 0, minHeight: 360 }}>
+      <div style={{ position: 'relative', flex: 1, minWidth: 0, minHeight }}>
         <pre
           ref={preRef}
           aria-hidden="true"
@@ -290,7 +338,7 @@ export default function CodeSyntaxEditor({ value, onChange, placeholder, ariaLab
             position: 'relative',
             width: '100%',
             height: '100%',
-            minHeight: 360,
+            minHeight,
             color: 'transparent',
             caretColor: '#AEAFAD',
             background: 'transparent',
