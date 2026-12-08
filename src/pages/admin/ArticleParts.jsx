@@ -214,6 +214,35 @@ export function SeoFields({ form, change, doc, webBase }) {
   )
 }
 
+const isRichCodeHtml = (html) => /<style[\s>]|<script[\s>]|<!doctype\b|<html\b/i.test(String(html || ''))
+
+function AutoHeightHtmlFrame({ html }) {
+  const [height, setHeight] = useState(420)
+  const measure = (iframe) => {
+    try {
+      const doc = iframe?.contentDocument
+      if (!doc) return
+      const h = Math.max(doc.documentElement?.scrollHeight || 0, doc.body?.scrollHeight || 0, 260)
+      setHeight(h + 16)
+    } catch {
+      /* ignore cross-origin */
+    }
+  }
+  return (
+    <iframe
+      title="Lesson HTML content"
+      sandbox="allow-scripts allow-same-origin"
+      srcDoc={withApiImages(html)}
+      onLoad={(e) => {
+        const el = e.currentTarget
+        measure(el)
+        setTimeout(() => measure(el), 150)
+      }}
+      style={{ width: '100%', height, border: 0, display: 'block', background: '#fff', borderRadius: 8 }}
+    />
+  )
+}
+
 /** The article parts of a note as a reader sees them, in the review page. */
 export function ArticleBody({ doc }) {
   return (
@@ -225,8 +254,15 @@ export function ArticleBody({ doc }) {
           <ul>{doc.learnPoints.map((p, i) => <li key={i}>{p}</li>)}</ul>
         </div>
       )}
-      {/* The API rebuilds note HTML from an allow list before it is saved and when it is returned. */}
-      {doc.body ? <div className="wf-article" dangerouslySetInnerHTML={{ __html: highlightCodeHtml(withApiImages(doc.body)) }} /> : <p className="wf-muted">No text in this note.</p>}
+      {doc.body ? (
+        isRichCodeHtml(doc.body) ? (
+          <AutoHeightHtmlFrame html={doc.body} />
+        ) : (
+          <div className="wf-article" dangerouslySetInnerHTML={{ __html: highlightCodeHtml(withApiImages(doc.body)) }} />
+        )
+      ) : (
+        <p className="wf-muted">No text in this note.</p>
+      )}
       {doc.keyPoints?.length > 0 && (
         <div className="wf-article-box">
           <strong>Key points</strong>

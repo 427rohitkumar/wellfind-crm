@@ -48,6 +48,8 @@ const readState = ({ editor }) => {
   }
 }
 
+const isHtmlCodeDocument = (raw) => /<style[\s>]|<script[\s>]|<!doctype\b|<html\b/i.test(String(raw || ''))
+
 /** Web note editor (TipTap). Pictures are uploaded first; the note keeps only their address. */
 export default function NoteEditor({ value = '', onChange }) {
   const last = useRef(value)
@@ -55,7 +57,7 @@ export default function NoteEditor({ value = '', onChange }) {
   const uploader = useRef(null)
   const fileInput = useRef(null)
   const htmlFileInput = useRef(null)
-  const [mode, setMode] = useState(() => (/<style[\s>]|<script[\s>]|<!doctype/i.test(value) ? 'code' : 'rich'))
+  const [mode, setMode] = useState(() => (isHtmlCodeDocument(value) ? 'code' : 'rich'))
   const [showCodePreview, setShowCodePreview] = useState(false)
   const [panel, setPanel] = useState(null)
   const [link, setLink] = useState('')
@@ -67,7 +69,7 @@ export default function NoteEditor({ value = '', onChange }) {
 
   const editor = useEditor({
     extensions: noteExtensions,
-    content: withApiImages(value),
+    content: isHtmlCodeDocument(value) ? '' : withApiImages(value),
     editorProps: {
       attributes: { class: 'wf-article wf-note-area', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Note text' },
       // Text copied inside the editor keeps its formatting; text from elsewhere is cleaned first.
@@ -88,6 +90,7 @@ export default function NoteEditor({ value = '', onChange }) {
       },
     },
     onUpdate: ({ editor: current }) => {
+      if (isHtmlCodeDocument(last.current)) return
       const next = current.isEmpty ? '' : withoutApiImages(current.getHTML())
       if (next === last.current) return
       last.current = next
@@ -95,10 +98,14 @@ export default function NoteEditor({ value = '', onChange }) {
     },
   })
 
-  // The saved note arrives after the editor is on screen.
+  // The saved note arrives after the editor is on screen, or section tabs switch.
   useEffect(() => {
     if (!editor || value === last.current) return
     last.current = value
+    if (isHtmlCodeDocument(value)) {
+      queueMicrotask(() => setMode('code'))
+      return
+    }
     editor.commands.setContent(withApiImages(value), { emitUpdate: false })
   }, [editor, value])
 
