@@ -87,6 +87,15 @@ export default function AdminCourses() {
     return matchesSearch && matchesMain && matchesCategory && matchesLevel && matchesStatus
   })
 
+  const hasActiveFilter = Boolean(search.trim() || mainCategoryFilter !== 'all' || categoryFilter !== 'all' || levelFilter !== 'all' || statusFilter !== 'all')
+  const resetFilters = () => {
+    setSearch('')
+    setMainCategoryFilter('all')
+    setCategoryFilter('all')
+    setLevelFilter('all')
+    setStatusFilter('all')
+  }
+
   if (loading) return <PageLoader label="Loading skill courses…" />
 
   return (
@@ -225,8 +234,15 @@ export default function AdminCourses() {
             </div>
           </div>
 
-          <div style={{ fontSize: 13, color: 'var(--color-muted-foreground)', whiteSpace: 'nowrap' }}>
-            Showing <b>{filteredCourses.length}</b> of {courses.length} courses
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, whiteSpace: 'nowrap' }}>
+            {hasActiveFilter && (
+              <Button size="xs" variant="ghost" onClick={resetFilters}>
+                <X size={13} style={{ marginRight: 4 }} /> Reset
+              </Button>
+            )}
+            <span style={{ fontSize: 13, color: 'var(--color-muted-foreground)' }}>
+              Showing <b>{filteredCourses.length}</b> of {courses.length} courses
+            </span>
           </div>
         </div>
       </Card>
@@ -247,8 +263,8 @@ export default function AdminCourses() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))',
-            gap: 20,
+            gridTemplateColumns: 'repeat(auto-fill, minmax(355px, 1fr))',
+            gap: 22,
           }}
         >
           {filteredCourses.map((c) => {
@@ -256,6 +272,10 @@ export default function AdminCourses() {
             const totalCount = c.analytics?.totalEnrolled || 0
             const expiredCount = c.analytics?.expiredStudents || 0
             const revenue = c.analytics?.totalRevenue || 0
+            const hasDiscount = Number(c.regularPrice) > Number(c.salePrice)
+            const discountPct = hasDiscount
+              ? Math.round(((c.regularPrice - c.salePrice) / c.regularPrice) * 100)
+              : 0
 
             return (
               <Card
@@ -265,108 +285,298 @@ export default function AdminCourses() {
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
+                  borderRadius: 14,
+                  border: '1px solid #e2e8f0',
+                  boxShadow: '0 2px 10px rgba(15, 23, 42, 0.04)',
+                  transition: 'transform 160ms ease, box-shadow 160ms ease',
                 }}
               >
                 <div>
                   {/* Card Cover */}
-                  <div style={{ position: 'relative', height: 170, background: '#0f172a', cursor: 'pointer' }} onClick={() => setDetailCourseId(c.id)}>
+                  <div
+                    style={{ position: 'relative', height: 186, background: '#0f172a', cursor: 'pointer', overflow: 'hidden' }}
+                    onClick={() => setDetailCourseId(c.id)}
+                  >
                     <img
                       src={c.thumbnail || FALLBACK_THUMB}
                       alt={c.title}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                     />
-                    <div style={{ position: 'absolute', top: 10, left: 10, display: 'flex', gap: 6 }}>
-                      <Badge size="xs" variant={c.status === 'published' ? 'success' : 'warning'}>
-                        {c.status === 'published' ? 'Published' : 'Draft'}
-                      </Badge>
-                      <Badge size="xs" variant="primary">{c.skillLevel || 'Beginner'}</Badge>
+                    <div
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        background: 'linear-gradient(to top, rgba(15,23,42,0.78) 0%, rgba(15,23,42,0.16) 48%, rgba(15,23,42,0.22) 100%)',
+                        pointerEvents: 'none',
+                      }}
+                    />
+                    <div style={{ position: 'absolute', top: 12, left: 12, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <span
+                        style={{
+                          padding: '3px 9px',
+                          borderRadius: 999,
+                          fontSize: 11,
+                          fontWeight: 700,
+                          background: c.status === 'published' ? 'rgba(22, 163, 74, 0.92)' : 'rgba(217, 119, 6, 0.92)',
+                          color: '#fff',
+                          backdropFilter: 'blur(6px)',
+                        }}
+                      >
+                        {c.status === 'published' ? '● Published' : '● Draft'}
+                      </span>
+                      <span
+                        style={{
+                          padding: '3px 9px',
+                          borderRadius: 999,
+                          fontSize: 11,
+                          fontWeight: 600,
+                          background: 'rgba(15, 23, 42, 0.65)',
+                          color: '#e2e8f0',
+                          border: '1px solid rgba(255,255,255,0.18)',
+                          backdropFilter: 'blur(6px)',
+                        }}
+                      >
+                        {c.skillLevel || 'Beginner'}
+                      </span>
                     </div>
+
                     {c.razorpayEnabled && (
-                      <div style={{ position: 'absolute', top: 10, right: 10 }}>
-                        <Badge size="xs" variant="info">
-                          <CreditCard size={10} style={{ marginRight: 3 }} /> Razorpay
-                        </Badge>
+                      <div style={{ position: 'absolute', top: 12, right: 12 }}>
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            padding: '3px 9px',
+                            borderRadius: 999,
+                            fontSize: 11,
+                            fontWeight: 700,
+                            background: 'rgba(37, 99, 235, 0.9)',
+                            color: '#fff',
+                            backdropFilter: 'blur(6px)',
+                          }}
+                        >
+                          <CreditCard size={11} /> Razorpay
+                        </span>
                       </div>
                     )}
+
+                    <div
+                      style={{
+                        position: 'absolute',
+                        left: 12,
+                        right: 12,
+                        bottom: 10,
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 8,
+                      }}
+                    >
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 5,
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          color: '#f8fafc',
+                          background: 'rgba(15, 23, 42, 0.6)',
+                          padding: '3px 9px',
+                          borderRadius: 999,
+                          backdropFilter: 'blur(6px)',
+                        }}
+                      >
+                        <Clock size={12} style={{ color: '#35D0BA' }} /> {c.durationLabel || 'Self-Paced'}
+                      </span>
+                      {discountPct > 0 && (
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 800,
+                            color: '#052e16',
+                            background: '#35D0BA',
+                            padding: '3px 8px',
+                            borderRadius: 999,
+                          }}
+                        >
+                          {discountPct}% OFF
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   {/* Card Body */}
-                  <div style={{ padding: '16px 18px' }}>
-                    <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--color-primary)', marginBottom: 4 }}>
-                      {inferMainCategory(c)} · {c.category}
+                  <div style={{ padding: '16px 18px 14px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: 700,
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.03em',
+                            padding: '2px 7px',
+                            borderRadius: 5,
+                            background: '#eff6ff',
+                            color: '#1d4ed8',
+                          }}
+                        >
+                          {inferMainCategory(c)}
+                        </span>
+                        <span style={{ fontSize: 12, fontWeight: 600, color: '#475569' }}>
+                          {c.category}
+                        </span>
+                      </div>
+                      {c.instructorName && (
+                        <span style={{ fontSize: 11.5, color: '#64748b', whiteSpace: 'nowrap' }}>
+                          {c.instructorName}
+                        </span>
+                      )}
                     </div>
+
                     <h3
-                      style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700, cursor: 'pointer', lineHeight: 1.35 }}
+                      style={{
+                        margin: '0 0 6px',
+                        fontSize: 16.5,
+                        fontWeight: 800,
+                        color: '#0f172a',
+                        cursor: 'pointer',
+                        lineHeight: 1.35,
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                      }}
                       onClick={() => setDetailCourseId(c.id)}
                     >
                       {c.title}
                     </h3>
-                    <p style={{ margin: '0 0 12px', fontSize: 12.5, color: 'var(--color-muted-foreground)', lineHeight: 1.45 }}>
-                      {c.subtitle ? (c.subtitle.length > 95 ? `${c.subtitle.slice(0, 95)}…` : c.subtitle) : `Mentor: ${c.instructorName}`}
+                    <p
+                      style={{
+                        margin: '0 0 14px',
+                        fontSize: 12.5,
+                        color: '#64748b',
+                        lineHeight: 1.48,
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                        minHeight: 37,
+                      }}
+                    >
+                      {c.subtitle || `Mentor: ${c.instructorName || 'Wellfind Academic'}`}
                     </p>
 
-                    {/* Plan & Content Link */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5, padding: '10px 12px', borderRadius: 8, background: 'var(--color-surface-2)', marginBottom: 14 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--color-muted-foreground)' }}>
-                          <Clock size={13} /> {c.durationLabel}
-                        </span>
-                        <span>
-                          <b style={{ fontSize: 15, color: 'var(--color-foreground)' }}>₹{(c.salePrice || 0).toLocaleString('en-IN')}</b>
-                          {c.regularPrice > c.salePrice && (
-                            <span style={{ fontSize: 11, textDecoration: 'line-through', color: '#94a3b8', marginLeft: 5 }}>
+                    {/* Pricing & Content Link Box */}
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 8,
+                        padding: '10px 12px',
+                        borderRadius: 10,
+                        background: '#f8fafc',
+                        border: '1px solid #e2e8f0',
+                        marginBottom: 14,
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+                          <b style={{ fontSize: 19, fontWeight: 800, color: '#0f172a' }}>
+                            ₹{(c.salePrice || 0).toLocaleString('en-IN')}
+                          </b>
+                          {hasDiscount && (
+                            <span style={{ fontSize: 12, textDecoration: 'line-through', color: '#94a3b8' }}>
                               ₹{c.regularPrice.toLocaleString('en-IN')}
                             </span>
                           )}
+                        </div>
+                        <span style={{ fontSize: 11.5, fontWeight: 600, color: '#0f766e', background: '#ccfbf1', padding: '2px 8px', borderRadius: 999 }}>
+                          {c.linkedLessonCount || 0} lessons
                         </span>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: c.studyCourseName ? 'var(--color-foreground)' : 'var(--color-muted-foreground)' }}>
-                        <Layers size={13} style={{ color: 'var(--color-primary)' }} />
-                        {c.studyCourseName ? (
-                          <span>Content: <b>{c.studyCourseName}</b> ({c.linkedLessonCount || 0} lessons)</span>
-                        ) : (
-                          <span>No Content Manager collection linked</span>
-                        )}
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          fontSize: 12,
+                          paddingTop: 7,
+                          borderTop: '1px dashed #cbd5e1',
+                          color: c.studyCourseName ? '#334155' : '#94a3b8',
+                        }}
+                      >
+                        <Layers size={13} style={{ color: '#2563eb', flexShrink: 0 }} />
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {c.studyCourseName ? (
+                            <>Content: <b>{c.studyCourseName}</b></>
+                          ) : (
+                            'No Content Manager collection linked'
+                          )}
+                        </span>
                       </div>
                     </div>
 
                     {/* Student Enrollment Summary */}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, textAlign: 'center', padding: '8px 0', borderTop: '1px solid var(--color-border)', borderBottom: '1px solid var(--color-border)' }}>
-                      <div>
-                        <div style={{ fontSize: 11, color: 'var(--color-muted-foreground)' }}>Purchased</div>
-                        <b style={{ fontSize: 15, color: 'var(--color-foreground)' }}>{totalCount}</b>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                      <div style={{ padding: '7px 6px', borderRadius: 8, background: '#f8fafc', textAlign: 'center' }}>
+                        <div style={{ fontSize: 10.5, fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Purchased</div>
+                        <b style={{ fontSize: 15.5, color: '#0f172a' }}>{totalCount}</b>
                       </div>
-                      <div>
-                        <div style={{ fontSize: 11, color: 'var(--color-muted-foreground)' }}>Active</div>
-                        <b style={{ fontSize: 15, color: '#16a34a' }}>{activeCount}</b>
+                      <div style={{ padding: '7px 6px', borderRadius: 8, background: '#f0fdf4', textAlign: 'center' }}>
+                        <div style={{ fontSize: 10.5, fontWeight: 600, color: '#15803d', textTransform: 'uppercase' }}>Active</div>
+                        <b style={{ fontSize: 15.5, color: '#16a34a' }}>{activeCount}</b>
                       </div>
-                      <div>
-                        <div style={{ fontSize: 11, color: 'var(--color-muted-foreground)' }}>Expired</div>
-                        <b style={{ fontSize: 15, color: expiredCount > 0 ? '#dc2626' : 'var(--color-muted-foreground)' }}>{expiredCount}</b>
+                      <div style={{ padding: '7px 6px', borderRadius: 8, background: expiredCount > 0 ? '#fef2f2' : '#f8fafc', textAlign: 'center' }}>
+                        <div style={{ fontSize: 10.5, fontWeight: 600, color: expiredCount > 0 ? '#b91c1c' : '#64748b', textTransform: 'uppercase' }}>Expired</div>
+                        <b style={{ fontSize: 15.5, color: expiredCount > 0 ? '#dc2626' : '#64748b' }}>{expiredCount}</b>
                       </div>
                     </div>
                   </div>
                 </div>
 
                 {/* Card Footer */}
-                <div style={{ padding: '0 18px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <div style={{ fontSize: 12, color: '#16a34a', fontWeight: 700 }}>
+                <div
+                  style={{
+                    padding: '12px 18px',
+                    background: '#f8fafc',
+                    borderTop: '1px solid #e2e8f0',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      padding: '4px 9px',
+                      borderRadius: 7,
+                      background: '#dcfce7',
+                      color: '#15803d',
+                      fontSize: 12,
+                      fontWeight: 700,
+                    }}
+                  >
                     Rev: ₹{revenue.toLocaleString('en-IN')}
                   </div>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <Button size="xs" variant="primary" onClick={() => setDetailCourseId(c.id)}>
-                      <Users size={13} style={{ marginRight: 4 }} /> Details ({totalCount})
+                    <Button size="sm" variant="primary" onClick={() => setDetailCourseId(c.id)}>
+                      <Users size={13} style={{ marginRight: 5 }} /> Details ({totalCount})
                     </Button>
-                    <Button size="xs" variant="outline" onClick={() => setPreviewCourse(c)} title="Preview">
-                      <Eye size={13} />
+                    <Button size="sm" variant="outline" onClick={() => setPreviewCourse(c)} title="Preview Landing Page">
+                      <Eye size={14} />
                     </Button>
                     <Button
-                      size="xs"
+                      size="sm"
                       variant="outline"
                       onClick={() => navigate('/admin/courses/create', { state: { editCourse: c } })}
                       title="Edit Course"
                     >
-                      <Edit size={13} />
+                      <Edit size={14} />
                     </Button>
                   </div>
                 </div>

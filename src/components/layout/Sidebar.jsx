@@ -224,12 +224,11 @@ function CourseManagerMenu() {
     { to: '/admin/courses/analytics', label: 'Sales & Analytics', icon: TrendingUp },
     { to: '/admin/courses/students', label: 'Students', icon: Users },
     { to: '/admin/courses/categories', label: 'Categories', icon: Layers },
-    { to: '/admin/profile', label: 'My Profile', icon: UserRound },
   ];
   return (
     <nav className="sidebar__menu" aria-label="Course Manager menu">
       <div className="sidebar__group">
-        <span className="sidebar__group-title">Course Studio (Sailvam AI)</span>
+        <span className="sidebar__group-title">Course Studio</span>
         <ul className="sidebar__list" role="menubar">
           {items.map(({ to, label, icon: Icon, end }) => (
             <li key={to} className="sidebar__item" role="none">

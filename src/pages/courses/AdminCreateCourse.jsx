@@ -5,10 +5,16 @@ import {
   ArrowLeft,
   Award,
   BookOpen,
+  Building2,
   CheckCircle2,
   Clock,
   CreditCard,
+  Film,
+  Laptop,
   Layers,
+  Sparkles,
+  UserCheck,
+  Video,
 } from 'lucide-react'
 import { Badge, Button, Card } from '@/components/ui'
 import { CourseMediaSection } from './CourseMediaSection'
@@ -23,6 +29,98 @@ const DURATION_PRESETS = [
   { label: 'Lifetime', durationLabel: 'Lifetime Access', days: 0 },
 ]
 
+const DELIVERY_MODES = [
+  {
+    key: 'online_recorded',
+    title: 'Fully Online (Recorded Only)',
+    desc: '100% self-paced recorded video lectures + structured notes & practice questions.',
+    icon: Video,
+  },
+  {
+    key: 'online_live',
+    title: 'Fully Online (Recorded + Live)',
+    desc: 'Recorded video lectures + live interactive sessions on Zoom / Google Meet.',
+    icon: Laptop,
+  },
+  {
+    key: 'hybrid',
+    title: 'Hybrid (Online + Offline)',
+    desc: 'Mix of offline classroom days & online classes + recorded videos & notes.',
+    icon: Building2,
+  },
+]
+
+const VIDEO_FORMATS = [
+  {
+    key: 'teacher_face',
+    title: 'Teacher Face-to-Camera',
+    desc: 'Faculty explains concepts directly on camera & screen.',
+    icon: UserCheck,
+  },
+  {
+    key: 'animated_infographics',
+    title: 'Animated Infographics',
+    desc: 'Visual animated explainers, diagrams & motion graphics.',
+    icon: Sparkles,
+  },
+]
+
+function parseDeliveryFromHardwareReq(raw) {
+  const s = String(raw || '')
+  let deliveryMode = 'online_recorded'
+  if (/Mode:\s*Hybrid/i.test(s)) deliveryMode = 'hybrid'
+  else if (/Mode:\s*Online \(Recorded \+ Live/i.test(s)) deliveryMode = 'online_live'
+
+  let livePlatform = 'Zoom'
+  if (/Google Meet/i.test(s) && /Zoom/i.test(s)) livePlatform = 'Zoom / Google Meet'
+  else if (/Google Meet/i.test(s)) livePlatform = 'Google Meet'
+
+  const schedMatch = s.match(/Schedule:\s*([^|]+)/i)
+  const scheduleNote = schedMatch ? schedMatch[1].trim() : ''
+
+  const areaMatch = s.match(/Area:\s*([^|]+)/i)
+  const hybridArea = areaMatch ? areaMatch[1].trim() : 'Patna (All Areas)'
+
+  const hasFace = /Teacher Face/i.test(s)
+  const hasAnim = /Animated Infographics/i.test(s)
+  const recordedFormats =
+    hasFace || hasAnim
+      ? [...(hasFace ? ['teacher_face'] : []), ...(hasAnim ? ['animated_infographics'] : [])]
+      : ['teacher_face']
+
+  const parts = s.split('|').map((p) => p.trim()).filter(Boolean)
+  const hwPart = parts.find((p) => !/^Mode:|^Videos:|^Schedule:|^Area:/i.test(p))
+  const hardwareNote = hwPart || (s.includes('|') ? '' : s) || 'Laptop or Desktop with min 8GB RAM (Windows / Mac), internet connection'
+
+  return { deliveryMode, livePlatform, scheduleNote, hybridArea, recordedFormats, hardwareNote }
+}
+
+function buildDeliveryHardwareReq({ deliveryMode, livePlatform, scheduleNote, hybridArea, recordedFormats, hardwareNote }) {
+  const modeText =
+    deliveryMode === 'hybrid'
+      ? `Mode: Hybrid (Online on ${livePlatform} + Offline Classes)`
+      : deliveryMode === 'online_live'
+        ? `Mode: Online (Recorded + Live on ${livePlatform})`
+        : 'Mode: Online (Recorded Only)'
+
+  const fmtLabels = []
+  if (recordedFormats.includes('teacher_face')) fmtLabels.push('Teacher Face')
+  if (recordedFormats.includes('animated_infographics')) fmtLabels.push('Animated Infographics')
+  const videoText = fmtLabels.length > 0 ? `Videos: ${fmtLabels.join(' + ')}` : 'Videos: Teacher Face'
+
+  const segs = [modeText, videoText]
+  if (deliveryMode === 'hybrid' && hybridArea?.trim()) {
+    segs.push(`Area: ${hybridArea.trim()}`)
+  }
+  if (deliveryMode !== 'online_recorded' && scheduleNote.trim()) {
+    segs.push(`Schedule: ${scheduleNote.trim()}`)
+  }
+  if (hardwareNote.trim()) {
+    segs.push(hardwareNote.trim())
+  }
+  return segs.join(' | ').slice(0, 400)
+}
+
 export default function AdminCreateCourse() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -34,6 +132,8 @@ export default function AdminCreateCourse() {
   const [saving, setSaving] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
   const [successToast, setSuccessToast] = useState('')
+
+  const initialDelivery = parseDeliveryFromHardwareReq(editCourse?.hardwareReq)
 
   const [formData, setFormData] = useState({
     id: editCourse?.id || '',
@@ -50,7 +150,12 @@ export default function AdminCreateCourse() {
       (editCourse?.introVideoUrl?.includes('youtu') ? 'youtube' : editCourse?.introVideoUrl ? 'cloudinary' : ''),
     introVideoDuration: editCourse?.introVideoDuration || '',
     toolsInput: editCourse?.toolsCovered ? editCourse.toolsCovered.join(', ') : 'Premiere Pro, CapCut, Runway AI, ElevenLabs',
-    hardwareReq: editCourse?.hardwareReq || 'Laptop or Desktop with min 8GB RAM (Windows / Mac), internet connection',
+    deliveryMode: initialDelivery.deliveryMode,
+    livePlatform: initialDelivery.livePlatform,
+    scheduleNote: initialDelivery.scheduleNote,
+    hybridArea: initialDelivery.hybridArea,
+    recordedFormats: initialDelivery.recordedFormats,
+    hardwareReq: initialDelivery.hardwareNote,
     certificateIncluded: editCourse?.certificateIncluded ?? true,
     instructorName: editCourse?.instructorName || editCourse?.instructor?.name || '',
     instructorBio: editCourse?.instructorBio || editCourse?.instructor?.bio || '',
@@ -111,7 +216,14 @@ export default function AdminCreateCourse() {
         introVideoSource: formData.introVideoSource,
         introVideoDuration: formData.introVideoDuration,
         toolsCovered,
-        hardwareReq: formData.hardwareReq.trim(),
+        hardwareReq: buildDeliveryHardwareReq({
+          deliveryMode: formData.deliveryMode,
+          livePlatform: formData.livePlatform,
+          scheduleNote: formData.scheduleNote,
+          hybridArea: formData.hybridArea,
+          recordedFormats: formData.recordedFormats,
+          hardwareNote: formData.hardwareReq,
+        }),
         certificateIncluded: Boolean(formData.certificateIncluded),
         highlights,
         studyCourseName: formData.studyCourseName,
@@ -498,9 +610,214 @@ export default function AdminCreateCourse() {
             </div>
           </Card>
 
-          {/* Step 5: Tools, Hardware & Highlights */}
+          {/* Step 5: Course Delivery Mode & Recorded Video Format */}
           <Card style={{ padding: 24 }}>
-            <StepHeading number={5} title="Tools, Hardware & Highlights" subtitle="Skills, software tools, and key takeaways shown on the course card" />
+            <StepHeading
+              number={5}
+              title="Delivery Mode, Live Classes & Recorded Video Format"
+              subtitle="Choose whether this course is Recorded Only, Recorded + Live (Zoom / Google Meet), or Hybrid (Online + Offline)"
+            />
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, marginBottom: 18 }}>
+              {DELIVERY_MODES.map((m) => {
+                const Icon = m.icon
+                const active = formData.deliveryMode === m.key
+                return (
+                  <button
+                    key={m.key}
+                    type="button"
+                    onClick={() => setFormData({ ...formData, deliveryMode: m.key })}
+                    style={{
+                      textAlign: 'left',
+                      padding: '14px 16px',
+                      borderRadius: 12,
+                      cursor: 'pointer',
+                      border: active ? '2px solid var(--color-primary)' : '1px solid var(--color-border)',
+                      background: active ? 'rgba(37, 99, 235, 0.06)' : 'var(--color-surface)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 6,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                      <span
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: 8,
+                          background: active ? 'var(--color-primary)' : 'var(--color-surface-2)',
+                          color: active ? '#fff' : 'var(--color-muted-foreground)',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Icon size={16} />
+                      </span>
+                      {active && <Badge size="xs" variant="primary">Selected</Badge>}
+                    </div>
+                    <b style={{ fontSize: 13.5, color: 'var(--color-foreground)' }}>{m.title}</b>
+                    <span style={{ fontSize: 12, color: 'var(--color-muted-foreground)', lineHeight: 1.4 }}>{m.desc}</span>
+                  </button>
+                )
+              })}
+            </div>
+
+            {formData.deliveryMode !== 'online_recorded' && (
+              <div
+                style={{
+                  padding: '14px 16px',
+                  borderRadius: 10,
+                  background: 'var(--color-surface-2)',
+                  border: '1px solid var(--color-border)',
+                  marginBottom: 18,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 14,
+                }}
+              >
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+                  <div>
+                    <label className="wf-label">Live Class Platform</label>
+                    <select
+                      className="wf-form-select"
+                      value={formData.livePlatform}
+                      onChange={(e) => setFormData({ ...formData, livePlatform: e.target.value })}
+                    >
+                      <option value="Zoom">Zoom Meeting</option>
+                      <option value="Google Meet">Google Meet</option>
+                      <option value="Zoom / Google Meet">Zoom / Google Meet</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="wf-label">
+                      {formData.deliveryMode === 'hybrid'
+                        ? 'Offline + Online Class Schedule / Location'
+                        : 'Live Class Schedule / Timing'}
+                    </label>
+                    <input
+                      type="text"
+                      className="wf-form-input"
+                      placeholder={
+                        formData.deliveryMode === 'hybrid'
+                          ? 'e.g. Mon/Wed/Fri Offline (Patna) · Tue/Thu Online (Zoom)'
+                          : 'e.g. Sat & Sun 7:00 PM IST (Zoom)'
+                      }
+                      value={formData.scheduleNote}
+                      onChange={(e) => setFormData({ ...formData, scheduleNote: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                {formData.deliveryMode === 'hybrid' && (
+                  <div
+                    style={{
+                      padding: '12px 14px',
+                      borderRadius: 10,
+                      background: '#fffbeb',
+                      border: '1px solid #fcd34d',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 10,
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: 12.5, fontWeight: 700, color: '#92400e' }}>
+                        Hybrid Area Restriction &amp; Disclaimer (Only for Selected Area)
+                      </div>
+                      <div style={{ fontSize: 12, color: '#92400e', marginTop: 2 }}>
+                        Students outside this area will see a disclaimer on the course page and will not be able to enroll in this Hybrid batch.
+                      </div>
+                    </div>
+                    <div>
+                      <label className="wf-label" style={{ color: '#78350f' }}>Allowed Offline Area / Localities *</label>
+                      <input
+                        type="text"
+                        className="wf-form-input"
+                        placeholder="e.g. Patna - Boring Road / Kankarbagh"
+                        value={formData.hybridArea}
+                        onChange={(e) => setFormData({ ...formData, hybridArea: e.target.value })}
+                      />
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                        {['Patna (All Areas)', 'Boring Road / SK Puri', 'Kankarbagh', 'Bailey Road / Danapur', 'Rajendra Nagar'].map((area) => (
+                          <button
+                            key={area}
+                            type="button"
+                            onClick={() => setFormData({ ...formData, hybridArea: area })}
+                            style={{
+                              padding: '3px 9px',
+                              borderRadius: 999,
+                              fontSize: 11.5,
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              border: formData.hybridArea === area ? '1px solid #b45309' : '1px solid #fcd34d',
+                              background: formData.hybridArea === area ? '#fef3c7' : '#ffffff',
+                              color: '#92400e',
+                            }}
+                          >
+                            {area}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div>
+              <label className="wf-label" style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+                <Film size={14} /> Recorded Video Format (select one or both)
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
+                {VIDEO_FORMATS.map((vf) => {
+                  const Icon = vf.icon
+                  const checked = formData.recordedFormats.includes(vf.key)
+                  const toggleFormat = () => {
+                    const next = checked
+                      ? formData.recordedFormats.filter((k) => k !== vf.key)
+                      : [...formData.recordedFormats, vf.key]
+                    setFormData({ ...formData, recordedFormats: next.length ? next : [vf.key] })
+                  }
+                  return (
+                    <button
+                      key={vf.key}
+                      type="button"
+                      onClick={toggleFormat}
+                      style={{
+                        textAlign: 'left',
+                        padding: '12px 14px',
+                        borderRadius: 10,
+                        cursor: 'pointer',
+                        border: checked ? '1.5px solid #0f766e' : '1px solid var(--color-border)',
+                        background: checked ? '#f0fdfa' : 'var(--color-surface)',
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: 10,
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        readOnly
+                        style={{ width: 16, height: 16, marginTop: 2, accentColor: '#0f766e' }}
+                      />
+                      <div style={{ flex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 13, color: '#0f172a' }}>
+                          <Icon size={14} style={{ color: '#0f766e' }} /> {vf.title}
+                        </div>
+                        <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>{vf.desc}</div>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </Card>
+
+          {/* Step 6: Tools, Hardware & Highlights */}
+          <Card style={{ padding: 24 }}>
+            <StepHeading number={6} title="Tools, Hardware & Highlights" subtitle="Skills, software tools, and key takeaways shown on the course card" />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div>
                 <label className="wf-label">Tools & Software Covered (comma-separated)</label>

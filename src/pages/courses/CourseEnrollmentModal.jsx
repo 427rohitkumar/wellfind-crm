@@ -7,6 +7,7 @@ import {
   CreditCard,
   ExternalLink,
   Link2,
+  Percent,
   UserPlus,
   X,
 } from 'lucide-react'
@@ -36,6 +37,7 @@ export function CourseEnrollmentModal({ onClose, onSuccess, preselectedCourseId 
     notes: '',
     paidAt: new Date().toISOString().slice(0, 10),
     amountPaid: '',
+    discountPercent: '0',
     paymentMethod: 'Cash',
     paymentRef: '',
     sendEmail: true,
@@ -87,19 +89,53 @@ export function CourseEnrollmentModal({ onClose, onSuccess, preselectedCourseId 
     setMainCategory(nextMain)
     setSubCategory('')
     setCourseId('')
-    setForm((prev) => ({ ...prev, amountPaid: '' }))
+    setForm((prev) => ({ ...prev, amountPaid: '', discountPercent: '0' }))
   }
 
   const handleSubChange = (nextSub) => {
     setSubCategory(nextSub)
     setCourseId('')
-    setForm((prev) => ({ ...prev, amountPaid: '' }))
+    setForm((prev) => ({ ...prev, amountPaid: '', discountPercent: '0' }))
   }
 
   const handleCourseChange = (nextCourseId) => {
     setCourseId(nextCourseId)
     const match = catalog.find((c) => String(c.id) === String(nextCourseId))
-    setForm((prev) => ({ ...prev, amountPaid: match ? String(match.salePrice ?? 0) : '' }))
+    setForm((prev) => ({ ...prev, amountPaid: match ? String(match.salePrice ?? 0) : '', discountPercent: '0' }))
+  }
+
+  const baseCourseFee = Math.max(0, Number(selectedCourse?.salePrice ?? 0))
+  const effectiveFinalAmount = form.amountPaid !== '' ? Math.max(0, Number(form.amountPaid) || 0) : baseCourseFee
+  const discountSaved = Math.max(0, baseCourseFee - effectiveFinalAmount)
+  const effectiveDiscountPct =
+    baseCourseFee > 0 ? Math.round(((baseCourseFee - effectiveFinalAmount) / baseCourseFee) * 1000) / 10 : 0
+
+  const applyDiscountPercent = (rawPct) => {
+    if (rawPct === '') {
+      setForm((prev) => ({ ...prev, discountPercent: '', amountPaid: String(baseCourseFee) }))
+      return
+    }
+    const pct = Math.min(100, Math.max(0, Number(rawPct) || 0))
+    const nextAmt = Math.max(0, Math.round(baseCourseFee * (1 - pct / 100)))
+    setForm((prev) => ({
+      ...prev,
+      discountPercent: String(pct),
+      amountPaid: String(nextAmt),
+    }))
+  }
+
+  const applyFinalAmount = (rawAmt) => {
+    if (rawAmt === '') {
+      setForm((prev) => ({ ...prev, amountPaid: '', discountPercent: '0' }))
+      return
+    }
+    const amt = Math.max(0, Number(rawAmt) || 0)
+    const nextPct = baseCourseFee > 0 ? Math.max(0, Math.round(((baseCourseFee - amt) / baseCourseFee) * 1000) / 10) : 0
+    setForm((prev) => ({
+      ...prev,
+      amountPaid: String(amt),
+      discountPercent: String(nextPct),
+    }))
   }
 
   const handleSubmit = async (e) => {
@@ -115,16 +151,30 @@ export function CourseEnrollmentModal({ onClose, onSuccess, preselectedCourseId 
     setBusy(true)
     setError('')
     try {
+      const offerNote =
+        discountSaved > 0
+          ? `Offer applied: ${effectiveDiscountPct}% OFF (₹${discountSaved.toLocaleString('en-IN')} off ₹${baseCourseFee.toLocaleString('en-IN')})`
+          : ''
+      const combinedNotes = [form.notes.trim(), offerNote].filter(Boolean).join(' · ')
+
       if (paymentMode === 'razorpay_link') {
         const res = await generateCoursePaymentLink(courseId, {
           studentName: form.studentName.trim(),
           studentEmail: form.studentEmail.trim(),
           studentPhone: form.studentPhone.trim(),
           studentCity: form.studentCity.trim(),
-          notes: form.notes.trim(),
+          notes: combinedNotes,
+          amountPaid: effectiveFinalAmount,
+          discountPercent: effectiveDiscountPct,
         })
         const fullUrl = `${WEB_BASE}${res.paymentPath}`
-        setGeneratedLink({ url: fullUrl, course: selectedCourse, student: form.studentName.trim() })
+        setGeneratedLink({
+          url: fullUrl,
+          course: selectedCourse,
+          student: form.studentName.trim(),
+          finalAmount: effectiveFinalAmount,
+          discountPct: effectiveDiscountPct,
+        })
         onSuccess?.()
       } else {
         if (!form.paidAt) {
@@ -137,9 +187,9 @@ export function CourseEnrollmentModal({ onClose, onSuccess, preselectedCourseId 
           studentEmail: form.studentEmail.trim(),
           studentPhone: form.studentPhone.trim(),
           studentCity: form.studentCity.trim(),
-          notes: form.notes.trim(),
+          notes: combinedNotes,
           paidAt: form.paidAt,
-          amountPaid: form.amountPaid !== '' ? Number(form.amountPaid) : (selectedCourse?.salePrice ?? 0),
+          amountPaid: effectiveFinalAmount,
           paymentMethod: form.paymentMethod,
           paymentRef: form.paymentRef.trim(),
           sendEmail: form.sendEmail,
@@ -218,7 +268,7 @@ export function CourseEnrollmentModal({ onClose, onSuccess, preselectedCourseId 
                 <CheckCircle2 size={20} /> Razorpay Payment Link Generated!
               </div>
               <p style={{ fontSize: 13, color: '#15803d', margin: '0 0 12px' }}>
-                Share this link with <b>{generatedLink.student}</b> to complete payment for <b>{generatedLink.course?.title}</b> (₹{(generatedLink.course?.salePrice || 0).toLocaleString('en-IN')}).
+                Share this link with <b>{generatedLink.student}</b> to complete payment for <b>{generatedLink.course?.title}</b> (<b>₹{(generatedLink.finalAmount ?? generatedLink.course?.salePrice ?? 0).toLocaleString('en-IN')}</b>{generatedLink.discountPct > 0 ? ` · ${generatedLink.discountPct}% OFF applied` : ''}).
               </p>
               <div
                 style={{
@@ -384,9 +434,83 @@ export function CourseEnrollmentModal({ onClose, onSuccess, preselectedCourseId 
                 </div>
               </div>
 
-              {/* Step 3: Payment Process */}
+              {/* Step 3: Offer & Discount Calculator */}
+              {selectedCourse && (
+                <Card style={{ padding: 14, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                    <div style={{ fontSize: 12.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <Percent size={14} style={{ color: '#0f766e' }} />
+                      3. Offer &amp; Discount (Optional)
+                    </div>
+                    <span style={{ fontSize: 12, color: '#475569' }}>
+                      Base Fee: <b>₹{baseCourseFee.toLocaleString('en-IN')}</b>
+                      {discountSaved > 0 && (
+                        <>
+                          {' '}· Save <b style={{ color: '#16a34a' }}>₹{discountSaved.toLocaleString('en-IN')} ({effectiveDiscountPct}% OFF)</b>
+                        </>
+                      )}
+                    </span>
+                  </div>
+
+                  {/* Preset Offer Chips */}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+                    {[0, 10, 20, 30, 50].map((pct) => {
+                      const active = Number(form.discountPercent) === pct && effectiveDiscountPct === pct
+                      return (
+                        <button
+                          key={pct}
+                          type="button"
+                          onClick={() => applyDiscountPercent(pct)}
+                          style={{
+                            padding: '5px 11px',
+                            borderRadius: 999,
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            border: active ? '1px solid #0f766e' : '1px solid #cbd5e1',
+                            background: active ? '#ccfbf1' : '#ffffff',
+                            color: active ? '#0f766e' : '#334155',
+                          }}
+                        >
+                          {pct === 0 ? 'No Offer (0%)' : `${pct}% OFF`}
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  {/* Bidirectional Discount % <-> Final Amount */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+                    <div>
+                      <label className="wf-label">Discount (%)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.5"
+                        className="wf-form-input"
+                        value={form.discountPercent}
+                        onChange={(e) => applyDiscountPercent(e.target.value)}
+                        placeholder="e.g. 20"
+                      />
+                    </div>
+                    <div>
+                      <label className="wf-label">Final Payable Amount (₹)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        className="wf-form-input"
+                        value={form.amountPaid}
+                        onChange={(e) => applyFinalAmount(e.target.value)}
+                        placeholder={String(baseCourseFee)}
+                      />
+                    </div>
+                  </div>
+                </Card>
+              )}
+
+              {/* Step 4: Payment Process */}
               <div>
-                <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 8 }}>3. Payment Process</div>
+                <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 8 }}>{selectedCourse ? '4.' : '3.'} Payment Process</div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
                   <label
                     style={{
@@ -448,7 +572,7 @@ export function CourseEnrollmentModal({ onClose, onSuccess, preselectedCourseId 
                           min="0"
                           className="wf-form-input"
                           value={form.amountPaid}
-                          onChange={(e) => setForm({ ...form, amountPaid: e.target.value })}
+                          onChange={(e) => applyFinalAmount(e.target.value)}
                           placeholder="e.g. 1299"
                           required
                         />
