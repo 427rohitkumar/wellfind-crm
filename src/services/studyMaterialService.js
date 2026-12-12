@@ -91,31 +91,14 @@ export async function deleteStudyAudio(url) {
   )
 }
 
-export async function uploadStudyPlayer(file, onProgress) {
-  const sign = unwrap(
-    await apiRequest(
-      `/api/uploads?action=sign&purpose=study-player&filename=${encodeURIComponent(file.name || 'module-player.player.js')}`,
-    ),
-  )
+const CLOUDINARY_RAW_CHUNK_BYTES = 8 * 1024 * 1024 // 8 MB (safely under Cloudinary 10 MB free raw limit)
+const CLOUDINARY_SINGLE_MAX_BYTES = 9 * 1024 * 1024
 
-  const useDirectCloudinary = Boolean(sign?.configured && sign?.uploadUrl)
-  const form = new FormData()
-  if (useDirectCloudinary) {
-    form.set('file', file)
-    form.set('api_key', sign.apiKey)
-    form.set('timestamp', String(sign.timestamp))
-    form.set('signature', sign.signature)
-    form.set('folder', sign.folder)
-    form.set('public_id', sign.publicId)
-  } else {
-    form.set('purpose', 'study-player')
-    form.set('file', file)
-  }
-
+function xhrUpload(url, form, { withAuth = false, onProgress } = {}) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
-    xhr.open('POST', useDirectCloudinary ? sign.uploadUrl : `${API_BASE_URL}/api/uploads`)
-    if (!useDirectCloudinary) {
+    xhr.open('POST', url)
+    if (withAuth) {
       xhr.withCredentials = true
       const token = getAuthToken()
       if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
@@ -123,7 +106,7 @@ export async function uploadStudyPlayer(file, onProgress) {
 
     xhr.upload.onprogress = (evt) => {
       if (evt.lengthComputable && typeof onProgress === 'function') {
-        onProgress(Math.min(99, Math.round((evt.loaded / evt.total) * 100)))
+        onProgress(evt.loaded / evt.total)
       }
     }
 
@@ -135,16 +118,8 @@ export async function uploadStudyPlayer(file, onProgress) {
         // ignore non-JSON response
       }
       if (xhr.status >= 200 && xhr.status < 300) {
-        if (typeof onProgress === 'function') onProgress(100)
-        if (useDirectCloudinary) {
-          resolve({
-            url: json?.secure_url,
-            name: file.name,
-            size: json?.bytes || file.size,
-          })
-        } else {
-          resolve(json?.data !== undefined ? json.data : json)
-        }
+        if (typeof onProgress === 'function') onProgress(1)
+        resolve(json)
       } else {
         const msg =
           json?.error?.message ||
@@ -158,6 +133,102 @@ export async function uploadStudyPlayer(file, onProgress) {
     xhr.onerror = () => reject(new Error('Network error while uploading interactive video player.'))
     xhr.send(form)
   })
+}
+
+export async function uploadStudyPlayer(file, onProgress) {
+  const filename = file.name || 'module-player.player.js'
+  const needsChunking = file.size > CLOUDINARY_SINGLE_MAX_BYTES
+  const chunkCount = needsChunking ? Math.ceil(file.size / CLOUDINARY_RAW_CHUNK_BYTES) : 1
+
+  const sign = unwrap(
+    await apiRequest(
+      `/api/uploads?action=sign&purpose=study-player&filename=${encodeURIComponent(filename)}&chunks=${chunkCount}`,
+    ),
+  )
+
+  if (!sign?.configured || !sign?.uploadUrl) {
+    const form = new FormData()
+    form.set('purpose', 'study-player')
+    form.set('file', file)
+    const json = await xhrUpload(`${API_BASE_URL}/api/uploads`, form, {
+      withAuth: true,
+      onProgress: (ratio) => {
+        if (typeof onProgress === 'function') onProgress(Math.min(100, Math.round(ratio * 100)))
+      },
+    })
+    return json?.data !== undefined ? json.data : json
+  }
+
+  const parts = Array.isArray(sign.parts) && sign.parts.length > 0
+    ? sign.parts
+    : [{ publicId: sign.publicId, signature: sign.signature }]
+
+  if (!needsChunking || parts.length <= 1) {
+    const form = new FormData()
+    form.set('file', file)
+    form.set('api_key', sign.apiKey)
+    form.set('timestamp', String(sign.timestamp))
+    form.set('signature', parts[0].signature)
+    form.set('folder', sign.folder)
+    form.set('public_id', parts[0].publicId)
+
+    const json = await xhrUpload(sign.uploadUrl, form, {
+      onProgress: (ratio) => {
+        if (typeof onProgress === 'function') onProgress(Math.min(100, Math.round(ratio * 100)))
+      },
+    })
+    return {
+      url: json?.secure_url,
+      name: filename,
+      size: json?.bytes || file.size,
+    }
+  }
+
+  // Upload >9 MB .player.js as 8 MB chunks + a tiny .manifest.json so it works on Cloudinary Free tier
+  const chunkUrls = []
+  for (let i = 0; i < parts.length; i++) {
+    const start = i * CLOUDINARY_RAW_CHUNK_BYTES
+    const end = Math.min(file.size, start + CLOUDINARY_RAW_CHUNK_BYTES)
+    const chunkBlob = file.slice(start, end, 'text/plain')
+    const form = new FormData()
+    form.set('file', chunkBlob, `${filename}.part${i}.txt`)
+    form.set('api_key', sign.apiKey)
+    form.set('timestamp', String(sign.timestamp))
+    form.set('signature', parts[i].signature)
+    form.set('folder', sign.folder)
+    form.set('public_id', parts[i].publicId)
+
+    const json = await xhrUpload(sign.uploadUrl, form, {
+      onProgress: (ratio) => {
+        if (typeof onProgress === 'function') {
+          const overall = ((i + ratio) / (parts.length + 0.2)) * 100
+          onProgress(Math.min(97, Math.round(overall)))
+        }
+      },
+    })
+    if (!json?.secure_url) throw new Error(`Chunk ${i + 1} upload failed.`)
+    chunkUrls.push(json.secure_url)
+  }
+
+  const manifestBlob = new Blob(
+    [JSON.stringify({ version: 1, name: filename, size: file.size, chunks: chunkUrls })],
+    { type: 'application/json' },
+  )
+  const manifestForm = new FormData()
+  manifestForm.set('file', manifestBlob, `${filename}.manifest.json`)
+  manifestForm.set('api_key', sign.apiKey)
+  manifestForm.set('timestamp', String(sign.timestamp))
+  manifestForm.set('signature', sign.manifest?.signature || sign.signature)
+  manifestForm.set('folder', sign.folder)
+  manifestForm.set('public_id', sign.manifest?.publicId || sign.publicId)
+
+  const manifestJson = await xhrUpload(sign.uploadUrl, manifestForm)
+  if (typeof onProgress === 'function') onProgress(100)
+  return {
+    url: manifestJson?.secure_url,
+    name: filename,
+    size: file.size,
+  }
 }
 
 export async function deleteStudyPlayer(url) {
