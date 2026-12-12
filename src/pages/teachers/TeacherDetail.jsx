@@ -1245,6 +1245,108 @@ export default function TeacherDetail() {
                   {teacher.registrationFee?.transactionRef || 'None'}
                 </span>
               </div>
+              {teacher.registrationFee?.expiresAt && (
+                <div className="flex justify-between items-center">
+                  <span className="text-muted-foreground font-medium">Valid Until</span>
+                  <span className="text-foreground">
+                    {new Date(teacher.registrationFee.expiresAt).toLocaleDateString('en-IN', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                  </span>
+                </div>
+              )}
+              {teacher.registrationFee?.status === 'waived' && (
+                <div className="flex justify-between items-center">
+                  <span className="text-muted-foreground font-medium">Fee Mode</span>
+                  <span className="font-semibold text-foreground">
+                    {teacher.registrationFee?.recoveryMode === 'deduct_from_first_payout'
+                      ? 'Deduct on 1st Payout'
+                      : teacher.registrationFee?.recoveryMode === 'separate_payment'
+                        ? 'Separate Payment'
+                        : 'Free / Waived (No Revenue)'}
+                  </span>
+                </div>
+              )}
+              {isSuperAdmin && !teacher.registrationFee?.deductedAmount && teacher.registrationFee?.status !== 'paid' && (
+                <div className="pt-2 border-t border-border space-y-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    1-Year Registration Fee Control
+                  </div>
+                  <div className="grid grid-cols-1 gap-1.5">
+                    <Button
+                      size="sm"
+                      variant={
+                        teacher.registrationFee?.status === 'waived' &&
+                        teacher.registrationFee?.recoveryMode === 'deduct_from_first_payout'
+                          ? 'primary'
+                          : 'outline'
+                      }
+                      disabled={savingTestFee}
+                      onClick={async () => {
+                        setSavingTestFee(true)
+                        try {
+                          const oneYearIso = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString()
+                          const res = await updateTeacher(teacher.id, {
+                            registrationFee: {
+                              ...teacher.registrationFee,
+                              status: 'waived',
+                              recoveryMode: 'deduct_from_first_payout',
+                              paymentDate: '1st Payout Deduction',
+                              transactionRef: 'DEDUCT-1ST-PAYOUT',
+                              expiresAt: teacher.registrationFee?.expiresAt || oneYearIso,
+                            },
+                          })
+                          setTeacher((prev) => ({ ...prev, ...(res?.doc || res || {}) }))
+                          setSaveSuccess('1-year fee set to deduct from 1st tuition payout.')
+                        } catch (err) {
+                          setSaveError(err.message || 'Could not update registration fee mode.')
+                        } finally {
+                          setSavingTestFee(false)
+                        }
+                      }}
+                    >
+                      Deduct from 1st Tuition Payout (1 Year)
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={
+                        teacher.registrationFee?.status === 'waived' &&
+                        (!teacher.registrationFee?.recoveryMode || teacher.registrationFee?.recoveryMode === 'none')
+                          ? 'primary'
+                          : 'outline'
+                      }
+                      disabled={savingTestFee}
+                      onClick={async () => {
+                        setSavingTestFee(true)
+                        try {
+                          const oneYearIso = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString()
+                          const res = await updateTeacher(teacher.id, {
+                            registrationFee: {
+                              ...teacher.registrationFee,
+                              status: 'waived',
+                              recoveryMode: 'none',
+                              paymentDate: 'Waived (Free 1 Year)',
+                              transactionRef: 'ADMIN-WAIVED',
+                              expiresAt: teacher.registrationFee?.expiresAt || oneYearIso,
+                              isTestModePayment: false,
+                            },
+                          })
+                          setTeacher((prev) => ({ ...prev, ...(res?.doc || res || {}) }))
+                          setSaveSuccess('1-year registration fee waived (excluded from revenue & reports).')
+                        } catch (err) {
+                          setSaveError(err.message || 'Could not update registration fee mode.')
+                        } finally {
+                          setSavingTestFee(false)
+                        }
+                      }}
+                    >
+                      Skip / Free for 1 Year (No Revenue)
+                    </Button>
+                  </div>
+                </div>
+              )}
               {teacher.registrationPaymentMeta && (
                 <div className="flex justify-between items-center">
                   <span className="text-muted-foreground font-medium">Gateway Mode</span>

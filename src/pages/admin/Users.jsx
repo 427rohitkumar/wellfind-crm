@@ -495,6 +495,7 @@ function UserForm({ user, onClose, onSaved }) {
     roles: initialRoles.length > 0 ? initialRoles : [defaultStaffRole],
     contentClasses: Array.isArray(user?.contentClasses) ? user.contentClasses : [],
     status: user?.status || 'active',
+    waiveRegistrationFee: true,
   })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -547,12 +548,14 @@ function UserForm({ user, onClose, onSaved }) {
       const finalRoles = Array.from(new Set([form.role, ...form.roles])).filter(Boolean)
       const finalClasses = finalRoles.includes('content_manager') ? form.contentClasses : []
       if (editing) {
+        const isAdminTeacher = finalRoles.includes('teacher') && finalRoles.some((r) => r !== 'teacher' && r !== 'student')
         await updateUser(user.id, {
           email: form.email.trim(),
           role: form.role,
           roles: finalRoles,
           contentClasses: finalClasses,
           status: form.status,
+          ...(isAdminTeacher ? { waiveRegistrationFee: form.waiveRegistrationFee } : {}),
         })
         onSaved('User updated.', { ...user, role: form.role, roles: finalRoles, contentClasses: finalClasses, status: form.status })
       } else {
@@ -571,8 +574,9 @@ function UserForm({ user, onClose, onSaved }) {
     }
   }, [editing, form, onSaved, user])
 
-  const selectableRoles = editing && (form.roles.includes('teacher') || form.roles.includes('student'))
-    ? ['super_admin', ...STAFF_ROLES, 'teacher', 'student']
+  const hasStudentRole = form.role === 'student' || form.roles.includes('student')
+  const selectableRoles = editing
+    ? ['super_admin', ...STAFF_ROLES, 'teacher', ...(hasStudentRole ? ['student'] : [])]
     : ['super_admin', ...STAFF_ROLES]
 
   return (
@@ -597,10 +601,10 @@ function UserForm({ user, onClose, onSaved }) {
                   <option key={r} value={r}>{ROLE_LABELS[r]}</option>
                 ))}
               </optgroup>
-              {editing && (form.role === 'teacher' || form.roles.includes('teacher') || form.role === 'student' || form.roles.includes('student')) && (
+              {editing && (
                 <optgroup label="Portals">
                   <option value="teacher">{ROLE_LABELS.teacher}</option>
-                  <option value="student">{ROLE_LABELS.student}</option>
+                  {hasStudentRole && <option value="student">{ROLE_LABELS.student}</option>}
                 </optgroup>
               )}
             </select>
@@ -649,6 +653,35 @@ function UserForm({ user, onClose, onSaved }) {
             })}
           </div>
         </div>
+
+        {/* Admin-Teacher 1-Year Registration Fee Waiver */}
+        {editing && form.roles.includes('teacher') && form.roles.some((r) => r !== 'teacher' && r !== 'student') && (
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 8,
+              marginBottom: 12,
+              padding: '10px 12px',
+              background: '#f0fdf4',
+              border: '1px solid #bbf7d0',
+              borderRadius: 8,
+              fontSize: 12,
+              color: '#166534',
+              cursor: 'pointer',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={form.waiveRegistrationFee}
+              onChange={(e) => setForm((f) => ({ ...f, waiveRegistrationFee: e.target.checked }))}
+              style={{ marginTop: 2 }}
+            />
+            <span>
+              <strong>Waive 1-Year Registration Fee (Admin-Teacher):</strong> Skips registration fee &amp; 1st payout deduction for this admin-teacher and excludes it from revenue/finance reports.
+            </span>
+          </label>
+        )}
 
         {/* Class-wise Content Manager Allocation */}
         {(form.role === 'content_manager' || form.roles.includes('content_manager')) && (
