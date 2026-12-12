@@ -91,17 +91,35 @@ export async function deleteStudyAudio(url) {
   )
 }
 
-export function uploadStudyPlayer(file, onProgress) {
+export async function uploadStudyPlayer(file, onProgress) {
+  const sign = unwrap(
+    await apiRequest(
+      `/api/uploads?action=sign&purpose=study-player&filename=${encodeURIComponent(file.name || 'module-player.player.js')}`,
+    ),
+  )
+
+  const useDirectCloudinary = Boolean(sign?.configured && sign?.uploadUrl)
   const form = new FormData()
-  form.set('purpose', 'study-player')
-  form.set('file', file)
+  if (useDirectCloudinary) {
+    form.set('file', file)
+    form.set('api_key', sign.apiKey)
+    form.set('timestamp', String(sign.timestamp))
+    form.set('signature', sign.signature)
+    form.set('folder', sign.folder)
+    form.set('public_id', sign.publicId)
+  } else {
+    form.set('purpose', 'study-player')
+    form.set('file', file)
+  }
 
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
-    xhr.open('POST', `${API_BASE_URL}/api/uploads`)
-    xhr.withCredentials = true
-    const token = getAuthToken()
-    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+    xhr.open('POST', useDirectCloudinary ? sign.uploadUrl : `${API_BASE_URL}/api/uploads`)
+    if (!useDirectCloudinary) {
+      xhr.withCredentials = true
+      const token = getAuthToken()
+      if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+    }
 
     xhr.upload.onprogress = (evt) => {
       if (evt.lengthComputable && typeof onProgress === 'function') {
@@ -118,9 +136,22 @@ export function uploadStudyPlayer(file, onProgress) {
       }
       if (xhr.status >= 200 && xhr.status < 300) {
         if (typeof onProgress === 'function') onProgress(100)
-        resolve(json?.data !== undefined ? json.data : json)
+        if (useDirectCloudinary) {
+          resolve({
+            url: json?.secure_url,
+            name: file.name,
+            size: json?.bytes || file.size,
+          })
+        } else {
+          resolve(json?.data !== undefined ? json.data : json)
+        }
       } else {
-        reject(new Error(json?.message || json?.error || 'Could not upload interactive video player.'))
+        const msg =
+          json?.error?.message ||
+          json?.message ||
+          json?.error ||
+          'Could not upload interactive video player.'
+        reject(new Error(msg))
       }
     }
 
