@@ -14,7 +14,7 @@ import {
 import {
   Search, Plus, Download, Mail, Phone,
   Eye, Edit, Trash2, X, CheckCircle, AlertCircle,
-  GraduationCap, RefreshCw, FileSpreadsheet
+  GraduationCap, RefreshCw, FileSpreadsheet, BookOpen
 } from 'lucide-react'
 import {
   initialTeachersData,
@@ -32,6 +32,8 @@ import { TeacherStatusBadge } from './TeacherStatusBadge'
 import { PersonAvatar } from '@/components/ui/PersonAvatar'
 import { TeacherDetailModal } from './TeacherDetailModal'
 import { TeacherEditModal } from './TeacherEditModal'
+import { EnrollSkillTeacherModal } from './EnrollSkillTeacherModal'
+import { AssignSkillCoursesModal } from './AssignSkillCoursesModal'
 import { Printer } from 'lucide-react'
 import { TEACHER_COLUMNS, downloadCSV, fetchAllPages, printRows, today } from '@/utils/exportData'
 import { peek, revalidate } from '@/lib/queryClient'
@@ -93,6 +95,7 @@ export default function Teachers() {
   const [kycFilter, setKycFilter] = useState('')
   const [allocationFilter, setAllocationFilter] = useState('')
   const [accountFilter, setAccountFilter] = useState('')
+  const [categoryTab, setCategoryTab] = useState('all') // 'all' | 'normal' | 'skill_based'
   const [currentPage, setCurrentPage] = useState(1)
   const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' })
   const pageSize = 8
@@ -101,6 +104,8 @@ export default function Teachers() {
   const [selectedTeacher, setSelectedTeacher] = useState(null)
   const [isDetailOpen, setIsDetailOpen] = useState(false)
   const [isEditOpen, setIsEditOpen] = useState(false)
+  const [isSkillEnrollOpen, setIsSkillEnrollOpen] = useState(false)
+  const [assignCourseTeacher, setAssignCourseTeacher] = useState(null)
   const [toastMessage, setToastMessage] = useState(null)
   const [activeBanner, setActiveBanner] = useState(null)
 
@@ -162,10 +167,15 @@ export default function Teachers() {
       const matchesKyc = !kycFilter || teacher.kyc?.status === kycFilter
       const matchesAllocation = !allocationFilter || teacher.studentAllocation?.status === allocationFilter
       const matchesAccount = !accountFilter || teacher.account?.status === accountFilter
+      const isSkill = teacher.teacherCategory === 'skill_based'
+      const matchesCategory =
+        categoryTab === 'all' ||
+        (categoryTab === 'skill_based' && isSkill) ||
+        (categoryTab === 'normal' && !isSkill)
 
-      return matchesSearch && matchesFee && matchesKyc && matchesAllocation && matchesAccount
+      return matchesSearch && matchesFee && matchesKyc && matchesAllocation && matchesAccount && matchesCategory
     })
-  }, [teachers, searchQuery, feeFilter, kycFilter, allocationFilter, accountFilter])
+  }, [teachers, searchQuery, feeFilter, kycFilter, allocationFilter, accountFilter, categoryTab])
 
   // Sorted dataset
   const sortedTeachers = useMemo(() => {
@@ -455,10 +465,16 @@ export default function Teachers() {
             {exportingAll ? 'Exporting…' : 'Export all'}
           </Button>
           {canWrite('teachers') && (
-          <Button variant="primary" onClick={handleAddTeacher}>
-            <Plus className="w-4 h-4 mr-1.5" aria-hidden="true" />
-            Add teacher
-          </Button>
+          <>
+            <Button variant="primary" onClick={() => setIsSkillEnrollOpen(true)}>
+              <GraduationCap className="w-4 h-4 mr-1.5" aria-hidden="true" />
+              Enroll Skill Teacher
+            </Button>
+            <Button variant="outline" onClick={handleAddTeacher}>
+              <Plus className="w-4 h-4 mr-1.5" aria-hidden="true" />
+              Add teacher
+            </Button>
+          </>
           )}
         </div>
       </header>
@@ -475,6 +491,42 @@ export default function Teachers() {
       )}
 
       <div className="page__body">
+        {/* Category Tabs: All | Normal Teacher | Skill-Based Teacher */}
+        <div className="flex flex-wrap items-center gap-2 mb-4">
+          {[
+            { id: 'all', label: 'All Teachers', count: teachers.length },
+            { id: 'normal', label: 'Normal Teachers (Tuition)', count: teachers.filter((t) => t.teacherCategory !== 'skill_based').length },
+            { id: 'skill_based', label: 'Skill-Based Teachers (Courses)', count: teachers.filter((t) => t.teacherCategory === 'skill_based').length },
+          ].map((tab) => {
+            const active = categoryTab === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setCategoryTab(tab.id)
+                  setCurrentPage(1)
+                  clearSelection()
+                }}
+                className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold border transition ${
+                  active
+                    ? 'bg-primary text-white border-primary shadow-sm'
+                    : 'bg-white text-foreground border-border hover:bg-muted'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                    active ? 'bg-white/20 text-white' : 'bg-muted text-muted-foreground'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+
         {/* Search & Filters Toolbar */}
         <Card variant="bordered" className="mb-6">
           <CardBody className="p-4">
@@ -888,7 +940,11 @@ export default function Teachers() {
 
                       {/* 6. Registration Fee */}
                       <TableCell className="whitespace-nowrap">
-                        {(() => {
+                        {teacher.teacherCategory === 'skill_based' ? (
+                          <span className="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 border border-sky-200">
+                            No Fee (Skill)
+                          </span>
+                        ) : (() => {
                           const { amountText, tooltip, dotClass, dotColor } = getFeeDisplay(teacher.registrationFee)
                           return (
                             <div
@@ -922,18 +978,29 @@ export default function Teachers() {
 
                       {/* 8. Student Allocation */}
                       <TableCell className="whitespace-nowrap">
-                        <div className="status-badge-row min-w-0">
-                          <TeacherStatusBadge
-                            type="allocation"
-                            value={teacher.studentAllocation?.status}
-                          />
-                          <span
-                            className="badge-text text-[11px] text-muted-foreground leading-none truncate"
-                            title={teacher.studentAllocation?.studentsSummary || 'Unallocated'}
-                          >
-                            {teacher.studentAllocation?.studentsSummary || 'Unallocated'}
-                          </span>
-                        </div>
+                        {teacher.teacherCategory === 'skill_based' || (teacher.assignedSkillCourseIds?.length || 0) > 0 ? (
+                          <div className="flex flex-col gap-1">
+                            <span className="inline-flex w-fit items-center rounded-full bg-indigo-50 px-2 py-0.5 text-[10.5px] font-bold text-indigo-700 border border-indigo-200">
+                              {teacher.teacherCategory === 'skill_based' ? 'Skill-Based' : 'Skill + Tuition'}
+                            </span>
+                            <span className="text-[11px] text-muted-foreground">
+                              {teacher.assignedSkillCourseIds?.length || 0} Skill Course(s)
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="status-badge-row min-w-0">
+                            <TeacherStatusBadge
+                              type="allocation"
+                              value={teacher.studentAllocation?.status}
+                            />
+                            <span
+                              className="badge-text text-[11px] text-muted-foreground leading-none truncate"
+                              title={teacher.studentAllocation?.studentsSummary || 'Unallocated'}
+                            >
+                              {teacher.studentAllocation?.studentsSummary || 'Unallocated'}
+                            </span>
+                          </div>
+                        )}
                       </TableCell>
 
                       {/* 9. Account Status */}
@@ -957,15 +1024,26 @@ export default function Teachers() {
                             <Eye className="w-4 h-4" aria-hidden="true" />
                           </Link>
                           {canWrite('teachers') && (
-                          <button
-                            type="button"
-                            className="button button--ghost button--danger button--icon-only button--sm"
-                            aria-label={`Delete ${teacher.name}`}
-                            title="Remove teacher"
-                            onClick={() => handleDeleteTeacher(teacher.id, teacher.name)}
-                          >
-                            <Trash2 className="w-4 h-4" aria-hidden="true" />
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              className="button button--ghost button--neutral button--icon-only button--sm"
+                              aria-label={`Assign skill courses to ${teacher.name}`}
+                              title="Assign Skill Courses"
+                              onClick={() => setAssignCourseTeacher(teacher)}
+                            >
+                              <BookOpen className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              className="button button--ghost button--danger button--icon-only button--sm"
+                              aria-label={`Delete ${teacher.name}`}
+                              title="Remove teacher"
+                              onClick={() => handleDeleteTeacher(teacher.id, teacher.name)}
+                            >
+                              <Trash2 className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          </>
                           )}
                         </div>
                       </TableCell>
@@ -1019,6 +1097,31 @@ export default function Teachers() {
         teacher={selectedTeacher}
         onSave={handleSaveTeacher}
       />
+
+      {isSkillEnrollOpen && (
+        <EnrollSkillTeacherModal
+          onClose={() => setIsSkillEnrollOpen(false)}
+          onSuccess={() => {
+            void loadTeachers(false)
+            showToast('Skill-based teacher enrolled and credentials emailed.')
+          }}
+        />
+      )}
+
+      {assignCourseTeacher && (
+        <AssignSkillCoursesModal
+          teacher={assignCourseTeacher}
+          onClose={() => setAssignCourseTeacher(null)}
+          onSaved={(updated) => {
+            if (updated) {
+              setTeachers((prev) =>
+                prev.map((t) => (String(t.id) === String(updated.id) ? updated : t)),
+              )
+            }
+            showToast('Assigned skill courses updated.')
+          }}
+        />
+      )}
     </div>
   )
 }

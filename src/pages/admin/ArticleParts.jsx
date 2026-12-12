@@ -110,7 +110,13 @@ export function QuestionsField({ value, onChange }) {
     next.splice(i + step, 0, item)
     onChange(next)
   }
-  const setType = (i, type) => set(i, { type, options: type === 'mcq' ? (value[i].options.length ? value[i].options : ['', '', '', '']) : [] })
+  const setType = (i, type) =>
+    set(i, {
+      type,
+      mcqMode: type === 'mcq' ? (value[i].mcqMode || 'dynamic') : undefined,
+      minWords: type === 'long' ? (value[i].minWords || 50) : type === 'short' ? (value[i].minWords || 15) : undefined,
+      options: type === 'mcq' ? (value[i].options.length ? value[i].options : ['', '', '', '']) : [],
+    })
   const setOption = (i, o, text) => set(i, { options: value[i].options.map((x, n) => (n === o ? text : x)) })
 
   return (
@@ -124,6 +130,34 @@ export function QuestionsField({ value, onChange }) {
             <select className={inputCls} style={{ width: 'auto' }} aria-label={`Question ${i + 1} type`} value={q.type} onChange={(e) => setType(i, e.target.value)}>
               {QUESTION_TYPES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select>
+            {q.type === 'mcq' && (
+              <select
+                className={inputCls}
+                style={{ width: 'auto' }}
+                aria-label={`Question ${i + 1} MCQ mode`}
+                value={q.mcqMode || 'static'}
+                onChange={(e) => set(i, { mcqMode: e.target.value })}
+                title="Static = reading/reveal mode, Dynamic Quiz = interactive score & feedback"
+              >
+                <option value="dynamic">Dynamic Quiz (Scored)</option>
+                <option value="static">Static (Read & Reveal)</option>
+              </select>
+            )}
+            {(q.type === 'short' || q.type === 'long') && (
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: '#475569' }}>
+                Min words:
+                <input
+                  type="number"
+                  min={1}
+                  max={1000}
+                  className={inputCls}
+                  style={{ width: 72 }}
+                  aria-label={`Question ${i + 1} minimum words`}
+                  value={q.minWords ?? (q.type === 'long' ? 50 : 15)}
+                  onChange={(e) => set(i, { minWords: Math.max(1, Number(e.target.value) || 1) })}
+                />
+              </label>
+            )}
             <span style={{ flex: 1 }} />
             <Button size="sm" variant="ghost" aria-label={`Move question ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={14} /></Button>
             <Button size="sm" variant="ghost" aria-label={`Move question ${i + 1} down`} disabled={i === value.length - 1} onClick={() => move(i, 1)}><ArrowDown size={14} /></Button>

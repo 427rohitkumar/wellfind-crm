@@ -2,15 +2,15 @@ import { useState } from 'react'
 import { PageLoader } from '@/components/ui/Loaders'
 import { Link } from 'react-router-dom'
 import {
-  ArrowRight, CheckCircle2, ClipboardCheck, FileText, GraduationCap, IndianRupee, Link2, RefreshCw,
+  ArrowRight, BookOpen, CheckCircle2, ClipboardCheck, FileText, GraduationCap, IndianRupee, Layers, Link2, RefreshCw,
   Upload, UserRound, Users, Wallet,
 } from 'lucide-react'
-import { Button, Card } from '@/components/ui'
+import { Badge, Button, Card } from '@/components/ui'
 import { CourseEnrollmentModal } from '@/pages/courses/CourseEnrollmentModal'
 import { useAuth } from '@/hooks/useAuth'
 import { Notice } from '@/pages/admin/adminUi'
 import { useLoad } from '@/pages/admin/useLoad'
-import { getMyApplication } from '@/services/teacherPortalService'
+import { getMyApplication, getMyProfile, getMySkillCourses } from '@/services/teacherPortalService'
 import TeacherOverview from './TeacherOverview'
 import RegistrationRenewalCard from './RegistrationRenewalCard'
 import { buildSteps, progressPercent, useAutoRefreshPendingApproval } from './teacherApplicationUtils'
@@ -44,9 +44,27 @@ function Stat({ icon: Icon, label, value, note, tone = 'primary' }) {
 /** Teacher "Dashboard" tab: where the application stands, shortcuts and basic analytics. */
 export default function TeacherDashboard() {
   const { user } = useAuth()
-  const { data: app, loading, error, reload } = useLoad(getMyApplication, [])
+  const { data: app, loading: appLoading, error: appError, reload: reloadApp } = useLoad(
+    () => getMyApplication().catch(() => null),
+    [],
+  )
+  const { data: profile, reload: reloadProfile } = useLoad(
+    () => getMyProfile().catch(() => null),
+    [],
+  )
+  const { data: skillData, loading: skillLoading, reload: reloadSkills } = useLoad(
+    () => getMySkillCourses().catch(() => ({ teacherCategory: 'normal', skills: [], assignedCourses: [] })),
+    [],
+  )
   const [spinning, setSpinning] = useState(false)
   const [showCourseLinkModal, setShowCourseLinkModal] = useState(false)
+
+  const loading = appLoading && skillLoading
+  const reload = () => {
+    reloadApp()
+    reloadProfile()
+    reloadSkills()
+  }
 
   const handleRefresh = () => {
     setSpinning(true)
@@ -56,11 +74,19 @@ export default function TeacherDashboard() {
 
   useAutoRefreshPendingApproval(app, reload)
 
-  if (loading && !app) {
+  if (loading && !app && !profile) {
     return <PageLoader label="Loading your dashboard…" />
   }
 
-  const name = app?.fullName || (user?.email ? user.email.split('@')[0] : 'Teacher')
+  const assignedSkillCourses = skillData?.assignedCourses || []
+  const isSkillTeacher =
+    skillData?.teacherCategory === 'skill_based' ||
+    profile?.teacherCategory === 'skill_based'
+  const error = isSkillTeacher ? '' : appError
+  const name =
+    profile?.name ||
+    app?.fullName ||
+    (user?.email ? user.email.split('@')[0] : 'Teacher')
   const docsDone = app ? [app.documents.aadhaar, app.documents.qualification].filter((d) => d.uploaded).length : 0
   const steps = app ? buildSteps(app) : []
   const action = app ? nextAction(app) : null
@@ -92,8 +118,19 @@ export default function TeacherDashboard() {
     <div className="page__section">
       <header className="page__header">
         <div className="page__headline">
-          <h1 className="page__title">Welcome, {name}</h1>
-          <p className="page__description">{app ? `${app.primarySubject} · ${app.teachingLocality}` : 'Wellfind Academic Teacher Portal'}</p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <h1 className="page__title">Welcome, {name}</h1>
+            {isSkillTeacher && (
+              <Badge variant="primary" size="xs">Skill-Based Course Instructor</Badge>
+            )}
+          </div>
+          <p className="page__description">
+            {isSkillTeacher
+              ? `${profile?.primarySubject || (skillData?.skills || []).join(', ') || 'Skill Courses'} · ${skillData?.skillTrack || 'IT'} Track`
+              : app
+                ? `${app.primarySubject} · ${app.teachingLocality}`
+                : 'Wellfind Academic Teacher Portal'}
+          </p>
         </div>
         <div className="page__action" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Button variant="primary" onClick={() => setShowCourseLinkModal(true)}>
@@ -106,6 +143,111 @@ export default function TeacherDashboard() {
       </header>
 
       <Notice error={error} />
+
+      {/* Skill-Based Teacher Dedicated Dashboard & Assigned Courses */}
+      {(isSkillTeacher || assignedSkillCourses.length > 0) && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 18, marginBottom: 22 }}>
+          {isSkillTeacher && (
+            <div className="wf-stat-grid">
+              <Stat
+                icon={BookOpen}
+                label="Assigned Skill Courses"
+                value={assignedSkillCourses.length}
+                note="Courses you teach / record"
+              />
+              <Stat
+                icon={Layers}
+                label="Total Course Modules"
+                value={assignedSkillCourses.reduce((s, c) => s + Number(c.lessonCount || 0), 0)}
+                note="Published lessons"
+                tone="info"
+              />
+              <Stat
+                icon={Users}
+                label="Enrolled Students"
+                value={assignedSkillCourses.reduce((s, c) => s + Number(c.enrolledStudents || 0), 0)}
+                note="Active learners across your courses"
+                tone="success"
+              />
+              <Stat
+                icon={CheckCircle2}
+                label="Instructor Status"
+                value="Active"
+                note="Skill-Based · No Registration Fee"
+                tone="success"
+              />
+            </div>
+          )}
+
+          <Card>
+            <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#0f172a' }}>
+                  My Assigned Skill Courses
+                </h3>
+                <p style={{ margin: '2px 0 0', fontSize: 12.5, color: '#64748b' }}>
+                  Courses assigned to you for teaching, recording, or live mentoring
+                </p>
+              </div>
+              <Badge variant="outline" size="xs">{assignedSkillCourses.length} Course(s)</Badge>
+            </div>
+            <div style={{ padding: 18 }}>
+              {assignedSkillCourses.length === 0 ? (
+                <div style={{ padding: '20px 0', textAlign: 'center', fontSize: 13, color: '#64748b' }}>
+                  No skill courses have been assigned to your profile yet. Once Admin assigns you to a course, it will appear here with full details.
+                </div>
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
+                  {assignedSkillCourses.map((c) => (
+                    <div
+                      key={c.id}
+                      style={{
+                        border: '1px solid #e2e8f0',
+                        borderRadius: 12,
+                        overflow: 'hidden',
+                        background: '#f8fafc',
+                        display: 'flex',
+                        flexDirection: 'column',
+                      }}
+                    >
+                      <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                          <Badge variant="primary" size="xs">{c.mainCategory || 'IT'}</Badge>
+                          <Badge variant={c.status === 'published' ? 'success' : 'warning'} size="xs">{c.status}</Badge>
+                        </div>
+                        <div style={{ fontWeight: 700, fontSize: 14.5, color: '#0f172a' }}>{c.title}</div>
+                        {c.subtitle && (
+                          <div style={{ fontSize: 12, color: '#64748b' }}>{c.subtitle}</div>
+                        )}
+                        <div style={{ fontSize: 12, color: '#334155', display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 4 }}>
+                          <span><strong>Category:</strong> {c.category}</span>
+                          <span><strong>Level:</strong> {c.skillLevel}</span>
+                          <span><strong>Duration:</strong> {c.durationLabel}</span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, marginTop: 'auto', borderTop: '1px solid #e2e8f0', fontSize: 12, fontWeight: 600, color: '#0f172a' }}>
+                          <span>{c.lessonCount || 0} Modules</span>
+                          <span style={{ color: '#0284c7' }}>{c.enrolledStudents || 0} Enrolled Students</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </Card>
+
+          {isSkillTeacher && (
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <Link to="/teacher/payouts" className="button button--outline button--sm">
+                <Wallet size={14} style={{ marginRight: 6 }} /> Payout Settings
+              </Link>
+              <Link to="/teacher/profile" className="button button--outline button--sm">
+                <UserRound size={14} style={{ marginRight: 6 }} /> My Profile
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
 
       {app && !app.approved && !app.rejected && (app.documents?.aadhaar?.verificationStatus === 'rejected' || app.documents?.qualification?.verificationStatus === 'rejected') && (
         <div
@@ -134,7 +276,7 @@ export default function TeacherDashboard() {
         </div>
       )}
 
-      {app && (
+      {!isSkillTeacher && app && (
         <>
           <div className="wf-stat-grid">
             <Stat icon={ClipboardCheck} label="Application stage" value={stageNow} note={app.approved ? 'All steps complete' : `${steps.filter((s) => s.state === 'done').length} of ${steps.length} steps done`} />

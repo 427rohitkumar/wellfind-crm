@@ -81,6 +81,8 @@ function parseDeliveryFromHardwareReq(raw) {
   const areaMatch = s.match(/Area:\s*([^|]+)/i)
   const hybridArea = areaMatch ? areaMatch[1].trim() : 'Patna (All Areas)'
 
+  const postExpiryAccess = /Access:\s*Lock After Expiry/i.test(s) ? 'lock_all' : 'keep_content'
+
   const hasFace = /Teacher Face/i.test(s)
   const hasAnim = /Animated Infographics/i.test(s)
   const recordedFormats =
@@ -89,13 +91,13 @@ function parseDeliveryFromHardwareReq(raw) {
       : ['teacher_face']
 
   const parts = s.split('|').map((p) => p.trim()).filter(Boolean)
-  const hwPart = parts.find((p) => !/^Mode:|^Videos:|^Schedule:|^Area:/i.test(p))
+  const hwPart = parts.find((p) => !/^Mode:|^Videos:|^Schedule:|^Area:|^Access:/i.test(p))
   const hardwareNote = hwPart || (s.includes('|') ? '' : s) || 'Laptop or Desktop with min 8GB RAM (Windows / Mac), internet connection'
 
-  return { deliveryMode, livePlatform, scheduleNote, hybridArea, recordedFormats, hardwareNote }
+  return { deliveryMode, livePlatform, scheduleNote, hybridArea, postExpiryAccess, recordedFormats, hardwareNote }
 }
 
-function buildDeliveryHardwareReq({ deliveryMode, livePlatform, scheduleNote, hybridArea, recordedFormats, hardwareNote }) {
+function buildDeliveryHardwareReq({ deliveryMode, livePlatform, scheduleNote, hybridArea, postExpiryAccess, recordedFormats, hardwareNote }) {
   const modeText =
     deliveryMode === 'hybrid'
       ? `Mode: Hybrid (Online on ${livePlatform} + Offline Classes)`
@@ -114,6 +116,11 @@ function buildDeliveryHardwareReq({ deliveryMode, livePlatform, scheduleNote, hy
   }
   if (deliveryMode !== 'online_recorded' && scheduleNote.trim()) {
     segs.push(`Schedule: ${scheduleNote.trim()}`)
+  }
+  if (deliveryMode !== 'online_recorded') {
+    segs.push(postExpiryAccess === 'lock_all' ? 'Access: Lock After Expiry' : 'Access: Keep Content After Expiry')
+  } else {
+    segs.push('Access: Lifetime (Admin Terminable)')
   }
   if (hardwareNote.trim()) {
     segs.push(hardwareNote.trim())
@@ -154,6 +161,7 @@ export default function AdminCreateCourse() {
     livePlatform: initialDelivery.livePlatform,
     scheduleNote: initialDelivery.scheduleNote,
     hybridArea: initialDelivery.hybridArea,
+    postExpiryAccess: initialDelivery.postExpiryAccess,
     recordedFormats: initialDelivery.recordedFormats,
     hardwareReq: initialDelivery.hardwareNote,
     certificateIncluded: editCourse?.certificateIncluded ?? true,
@@ -161,8 +169,8 @@ export default function AdminCreateCourse() {
     instructorBio: editCourse?.instructorBio || editCourse?.instructor?.bio || '',
     studyCourseName: editCourse?.studyCourseName || '',
     planName: editCourse?.planName || 'Pro Skill Plan',
-    durationLabel: editCourse?.durationLabel || editCourse?.pricing?.duration || '6 Months Access',
-    validityDays: editCourse?.validityDays ?? editCourse?.pricing?.validityDays ?? 180,
+    durationLabel: editCourse?.durationLabel || editCourse?.pricing?.duration || (initialDelivery.deliveryMode === 'online_recorded' ? 'Lifetime Access' : '3 Months Access'),
+    validityDays: editCourse?.validityDays ?? editCourse?.pricing?.validityDays ?? (initialDelivery.deliveryMode === 'online_recorded' ? 0 : 90),
     regularPrice: editCourse?.regularPrice ?? editCourse?.pricing?.regularPrice ?? 3999,
     salePrice: editCourse?.salePrice ?? editCourse?.pricing?.salePrice ?? 1499,
     razorpayEnabled: editCourse?.razorpayEnabled ?? true,
@@ -221,6 +229,7 @@ export default function AdminCreateCourse() {
           livePlatform: formData.livePlatform,
           scheduleNote: formData.scheduleNote,
           hybridArea: formData.hybridArea,
+          postExpiryAccess: formData.postExpiryAccess,
           recordedFormats: formData.recordedFormats,
           hardwareNote: formData.hardwareReq,
         }),
@@ -422,211 +431,41 @@ export default function AdminCreateCourse() {
           {/* Step 2: Thumbnail & Intro Video */}
           <CourseMediaSection formData={formData} setFormData={setFormData} />
 
-          {/* Step 3: Plan, Duration & Razorpay Payment Gateway */}
+          {/* Step 3: Course Delivery Mode & Recorded Video Format */}
           <Card style={{ padding: 24 }}>
             <StepHeading
               number={3}
-              title="Course Duration, Plan & Payment Gateway"
-              subtitle="Set plan validity (for automatic expiry tracking) and Razorpay checkout price"
-            />
-
-            <div style={{ marginBottom: 16 }}>
-              <label className="wf-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Clock size={14} /> Quick Duration Presets
-              </label>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {DURATION_PRESETS.map((preset) => {
-                  const active = Number(formData.validityDays) === preset.days && formData.durationLabel === preset.durationLabel
-                  return (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      onClick={() => setFormData({ ...formData, durationLabel: preset.durationLabel, validityDays: preset.days })}
-                      style={{
-                        padding: '6px 12px',
-                        borderRadius: 8,
-                        fontSize: 12.5,
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        border: active ? '1.5px solid var(--color-primary)' : '1px solid var(--color-border)',
-                        background: active ? 'rgba(37, 99, 235, 0.08)' : 'var(--color-surface)',
-                        color: active ? 'var(--color-primary)' : 'var(--color-foreground)',
-                      }}
-                    >
-                      {preset.label}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
-              <div>
-                <label className="wf-label">Plan Name</label>
-                <input
-                  type="text"
-                  className="wf-form-input"
-                  placeholder="e.g. 6 Months Pro Plan"
-                  value={formData.planName}
-                  onChange={(e) => setFormData({ ...formData, planName: e.target.value })}
-                />
-              </div>
-
-              <div>
-                <label className="wf-label">Duration Label <span style={{ color: '#ef4444' }}>*</span></label>
-                <input
-                  type="text"
-                  className="wf-form-input"
-                  placeholder="e.g. 6 Months Access or Lifetime Access"
-                  value={formData.durationLabel}
-                  onChange={(e) => setFormData({ ...formData, durationLabel: e.target.value })}
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="wf-label">Validity in Days (0 = Lifetime)</label>
-                <input
-                  type="number"
-                  min={0}
-                  className="wf-form-input"
-                  value={formData.validityDays}
-                  onChange={(e) => setFormData({ ...formData, validityDays: e.target.value })}
-                />
-              </div>
-
-              <div>
-                <label className="wf-label">Regular Price (₹)</label>
-                <input
-                  type="number"
-                  min={0}
-                  className="wf-form-input"
-                  value={formData.regularPrice}
-                  onChange={(e) => setFormData({ ...formData, regularPrice: e.target.value })}
-                />
-              </div>
-
-              <div>
-                <label className="wf-label">Sale / Plan Price (₹) <span style={{ color: '#ef4444' }}>*</span></label>
-                <input
-                  type="number"
-                  min={0}
-                  className="wf-form-input"
-                  value={formData.salePrice}
-                  onChange={(e) => setFormData({ ...formData, salePrice: e.target.value })}
-                  required
-                />
-              </div>
-            </div>
-
-            <div
-              style={{
-                marginTop: 16,
-                padding: '12px 16px',
-                borderRadius: 10,
-                background: 'rgba(37, 99, 235, 0.05)',
-                border: '1px solid rgba(37, 99, 235, 0.2)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: 12,
-              }}
-            >
-              <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
-                <input
-                  type="checkbox"
-                  checked={formData.razorpayEnabled}
-                  onChange={(e) => setFormData({ ...formData, razorpayEnabled: e.target.checked })}
-                  style={{ width: 17, height: 17 }}
-                />
-                <CreditCard size={17} style={{ color: 'var(--color-primary)' }} />
-                Enable Razorpay Payment Gateway Checkout for Student Purchase
-              </label>
-              <Badge variant={formData.razorpayEnabled ? 'success' : 'warning'} size="sm">
-                {formData.razorpayEnabled ? 'Razorpay Active' : 'Manual Enrollment Only'}
-              </Badge>
-            </div>
-          </Card>
-
-          {/* Step 4: Link Content Manager Course */}
-          <Card style={{ padding: 24 }}>
-            <StepHeading
-              number={4}
-              title="Link Content Manager Course Collection"
-              subtitle="Content & lessons are created by Content Manager in Course Material. Link the collection that unlocks when a student purchases this course."
-            />
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16, alignItems: 'start' }}>
-              <div>
-                <label className="wf-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Layers size={14} /> Content Manager Course Collection
-                </label>
-                <select
-                  className="wf-form-select"
-                  value={formData.studyCourseName}
-                  onChange={(e) => setFormData({ ...formData, studyCourseName: e.target.value })}
-                  disabled={loadingCollections}
-                >
-                  <option value="">
-                    {loadingCollections ? 'Loading Content Manager collections...' : '-- Select a Course Material collection (optional) --'}
-                  </option>
-                  {studyCollections.map((col) => (
-                    <option key={col.courseName} value={col.courseName}>
-                      {col.courseName} ({col.courseCategory} · {col.lessonCount} lessons)
-                    </option>
-                  ))}
-                </select>
-                <small style={{ color: '#64748b', fontSize: 12, marginTop: 6, display: 'block' }}>
-                  Students who purchase this course will see all published lessons from the linked Content Manager collection on their Student Dashboard.
-                </small>
-              </div>
-
-              <div
-                style={{
-                  padding: '14px 16px',
-                  borderRadius: 10,
-                  background: 'var(--color-surface-2)',
-                  border: '1px solid var(--color-border)',
-                  fontSize: 13,
-                }}
-              >
-                {selectedCollection ? (
-                  <>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, marginBottom: 4 }}>
-                      <BookOpen size={15} style={{ color: 'var(--color-primary)' }} />
-                      {selectedCollection.courseName}
-                    </div>
-                    <div style={{ color: 'var(--color-muted-foreground)', fontSize: 12 }}>
-                      Category: <b>{selectedCollection.courseCategory}</b> · <b>{selectedCollection.lessonCount}</b> lessons created by Content Manager
-                    </div>
-                  </>
-                ) : (
-                  <div style={{ color: 'var(--color-muted-foreground)', fontSize: 12 }}>
-                    No collection linked yet. You can link one now or after the Content Manager creates it under <b>Course Material</b>.
-                  </div>
-                )}
-              </div>
-            </div>
-          </Card>
-
-          {/* Step 5: Course Delivery Mode & Recorded Video Format */}
-          <Card style={{ padding: 24 }}>
-            <StepHeading
-              number={5}
               title="Delivery Mode, Live Classes & Recorded Video Format"
-              subtitle="Choose whether this course is Recorded Only, Recorded + Live (Zoom / Google Meet), or Hybrid (Online + Offline)"
+              subtitle="Choose delivery mode first — duration & post-expiry access depend on it"
             />
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, marginBottom: 18 }}>
               {DELIVERY_MODES.map((m) => {
                 const Icon = m.icon
                 const active = formData.deliveryMode === m.key
+                const selectMode = () => {
+                  if (m.key === 'online_recorded') {
+                    setFormData({
+                      ...formData,
+                      deliveryMode: m.key,
+                      durationLabel: 'Lifetime Access',
+                      validityDays: 0,
+                      postExpiryAccess: 'keep_content',
+                    })
+                  } else {
+                    setFormData({
+                      ...formData,
+                      deliveryMode: m.key,
+                      durationLabel: Number(formData.validityDays) === 0 ? '3 Months Access' : formData.durationLabel,
+                      validityDays: Number(formData.validityDays) === 0 ? 90 : formData.validityDays,
+                    })
+                  }
+                }
                 return (
                   <button
                     key={m.key}
                     type="button"
-                    onClick={() => setFormData({ ...formData, deliveryMode: m.key })}
+                    onClick={selectMode}
                     style={{
                       textAlign: 'left',
                       padding: '14px 16px',
@@ -811,6 +650,263 @@ export default function AdminCreateCourse() {
                     </button>
                   )
                 })}
+              </div>
+            </div>
+          </Card>
+
+          {/* Step 4: Plan, Duration & Post-Expiry Access Policy */}
+          <Card style={{ padding: 24 }}>
+            <StepHeading
+              number={4}
+              title="Course Duration, Plan & Access Policy"
+              subtitle={
+                formData.deliveryMode === 'online_recorded'
+                  ? 'Recorded courses default to Lifetime Access; Admin can terminate student access anytime.'
+                  : 'Set class duration (e.g. 3 Months) and choose whether notes/recorded videos stay accessible after classes end.'
+              }
+            />
+
+            <div style={{ marginBottom: 16 }}>
+              <label className="wf-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Clock size={14} /> Quick Duration Presets
+              </label>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {DURATION_PRESETS.map((preset) => {
+                  const active = Number(formData.validityDays) === preset.days && formData.durationLabel === preset.durationLabel
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => setFormData({ ...formData, durationLabel: preset.durationLabel, validityDays: preset.days })}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: 8,
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        border: active ? '1.5px solid var(--color-primary)' : '1px solid var(--color-border)',
+                        background: active ? 'rgba(37, 99, 235, 0.08)' : 'var(--color-surface)',
+                        color: active ? 'var(--color-primary)' : 'var(--color-foreground)',
+                      }}
+                    >
+                      {preset.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
+              <div>
+                <label className="wf-label">Plan Name</label>
+                <input
+                  type="text"
+                  className="wf-form-input"
+                  placeholder="e.g. 3 Months Live + Notes"
+                  value={formData.planName}
+                  onChange={(e) => setFormData({ ...formData, planName: e.target.value })}
+                />
+              </div>
+
+              <div>
+                <label className="wf-label">Duration Label <span style={{ color: '#ef4444' }}>*</span></label>
+                <input
+                  type="text"
+                  className="wf-form-input"
+                  placeholder="e.g. 3 Months Access or Lifetime Access"
+                  value={formData.durationLabel}
+                  onChange={(e) => setFormData({ ...formData, durationLabel: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="wf-label">Validity in Days (0 = Lifetime)</label>
+                <input
+                  type="number"
+                  min={0}
+                  className="wf-form-input"
+                  value={formData.validityDays}
+                  onChange={(e) => setFormData({ ...formData, validityDays: e.target.value })}
+                />
+              </div>
+
+              <div>
+                <label className="wf-label">Regular Price (₹)</label>
+                <input
+                  type="number"
+                  min={0}
+                  className="wf-form-input"
+                  value={formData.regularPrice}
+                  onChange={(e) => setFormData({ ...formData, regularPrice: e.target.value })}
+                />
+              </div>
+
+              <div>
+                <label className="wf-label">Sale / Plan Price (₹) <span style={{ color: '#ef4444' }}>*</span></label>
+                <input
+                  type="number"
+                  min={0}
+                  className="wf-form-input"
+                  value={formData.salePrice}
+                  onChange={(e) => setFormData({ ...formData, salePrice: e.target.value })}
+                  required
+                />
+              </div>
+            </div>
+
+            {/* Post-Expiry Access Customization */}
+            {formData.deliveryMode === 'online_recorded' ? (
+              <div
+                style={{
+                  marginTop: 16,
+                  padding: '12px 14px',
+                  borderRadius: 10,
+                  background: '#f0fdfa',
+                  border: '1px solid #99f6e4',
+                  fontSize: 12.5,
+                  color: '#0f766e',
+                }}
+              >
+                <b>Lifetime Access Policy:</b> Fully Online Recorded courses stay accessible for Lifetime on the Student Portal. Admin retains full control to terminate/cancel any student&apos;s access anytime.
+              </div>
+            ) : (
+              <div
+                style={{
+                  marginTop: 16,
+                  padding: '14px 16px',
+                  borderRadius: 10,
+                  background: 'var(--color-surface-2)',
+                  border: '1px solid var(--color-border)',
+                }}
+              >
+                <label className="wf-label" style={{ marginBottom: 8 }}>
+                  After Class Duration Ends ({formData.durationLabel || 'Duration Expiry'}) — Student Portal Access
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
+                  {[
+                    {
+                      key: 'keep_content',
+                      title: 'Keep Notes & Recorded Content Accessible',
+                      desc: 'Live / Offline classes end after duration, but course notes & recorded materials remain accessible on Student Portal.',
+                    },
+                    {
+                      key: 'lock_all',
+                      title: 'Lock All Content on Expiry',
+                      desc: 'Lock all lessons & notes after duration ends until the student renews.',
+                    },
+                  ].map((opt) => {
+                    const active = formData.postExpiryAccess === opt.key
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => setFormData({ ...formData, postExpiryAccess: opt.key })}
+                        style={{
+                          textAlign: 'left',
+                          padding: '10px 12px',
+                          borderRadius: 8,
+                          cursor: 'pointer',
+                          border: active ? '1.5px solid #0f766e' : '1px solid var(--color-border)',
+                          background: active ? '#f0fdfa' : 'var(--color-surface)',
+                        }}
+                      >
+                        <div style={{ fontWeight: 700, fontSize: 12.5, color: '#0f172a' }}>{opt.title}</div>
+                        <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 2 }}>{opt.desc}</div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div
+              style={{
+                marginTop: 16,
+                padding: '12px 16px',
+                borderRadius: 10,
+                background: 'rgba(37, 99, 235, 0.05)',
+                border: '1px solid rgba(37, 99, 235, 0.2)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 12,
+              }}
+            >
+              <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+                <input
+                  type="checkbox"
+                  checked={formData.razorpayEnabled}
+                  onChange={(e) => setFormData({ ...formData, razorpayEnabled: e.target.checked })}
+                  style={{ width: 17, height: 17 }}
+                />
+                <CreditCard size={17} style={{ color: 'var(--color-primary)' }} />
+                Enable Razorpay Payment Gateway Checkout for Student Purchase
+              </label>
+              <Badge variant={formData.razorpayEnabled ? 'success' : 'warning'} size="sm">
+                {formData.razorpayEnabled ? 'Razorpay Active' : 'Manual Enrollment Only'}
+              </Badge>
+            </div>
+          </Card>
+
+          {/* Step 5: Link Content Manager Course */}
+          <Card style={{ padding: 24 }}>
+            <StepHeading
+              number={5}
+              title="Link Content Manager Course Collection"
+              subtitle="Content & lessons are created by Content Manager in Course Material. Link the collection that unlocks when a student purchases this course."
+            />
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16, alignItems: 'start' }}>
+              <div>
+                <label className="wf-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Layers size={14} /> Content Manager Course Collection
+                </label>
+                <select
+                  className="wf-form-select"
+                  value={formData.studyCourseName}
+                  onChange={(e) => setFormData({ ...formData, studyCourseName: e.target.value })}
+                  disabled={loadingCollections}
+                >
+                  <option value="">
+                    {loadingCollections ? 'Loading Content Manager collections...' : '-- Select a Course Material collection (optional) --'}
+                  </option>
+                  {studyCollections.map((col) => (
+                    <option key={col.courseName} value={col.courseName}>
+                      {col.courseName} ({col.courseCategory} · {col.lessonCount} lessons)
+                    </option>
+                  ))}
+                </select>
+                <small style={{ color: '#64748b', fontSize: 12, marginTop: 6, display: 'block' }}>
+                  Students who purchase this course will see all published lessons from the linked Content Manager collection on their Student Dashboard.
+                </small>
+              </div>
+
+              <div
+                style={{
+                  padding: '14px 16px',
+                  borderRadius: 10,
+                  background: 'var(--color-surface-2)',
+                  border: '1px solid var(--color-border)',
+                  fontSize: 13,
+                }}
+              >
+                {selectedCollection ? (
+                  <>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, marginBottom: 4 }}>
+                      <BookOpen size={15} style={{ color: 'var(--color-primary)' }} />
+                      {selectedCollection.courseName}
+                    </div>
+                    <div style={{ color: 'var(--color-muted-foreground)', fontSize: 12 }}>
+                      Category: <b>{selectedCollection.courseCategory}</b> · <b>{selectedCollection.lessonCount}</b> lessons created by Content Manager
+                    </div>
+                  </>
+                ) : (
+                  <div style={{ color: 'var(--color-muted-foreground)', fontSize: 12 }}>
+                    No collection linked yet. You can link one now or after the Content Manager creates it under <b>Course Material</b>.
+                  </div>
+                )}
               </div>
             </div>
           </Card>

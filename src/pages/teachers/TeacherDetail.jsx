@@ -1402,6 +1402,7 @@ export default function TeacherDetail() {
 
               {/* Edit / Save Action Button */}
               {!isEditing ? (
+                <>
                 <Button
                   variant="primary"
                   className="w-full mt-2"
@@ -1412,6 +1413,15 @@ export default function TeacherDetail() {
                 >
                   <Edit size={16} className="mr-1.5" /> Edit Teacher Record
                 </Button>
+                {isSuperAdmin && teacher.email && (
+                  <Link
+                    to={`/admin/users?tab=teachers&search=${encodeURIComponent(teacher.email)}`}
+                    className="button button--outline w-full mt-2 inline-flex items-center justify-center"
+                  >
+                    <ShieldCheck size={16} className="mr-1.5" /> Assign Admin Roles
+                  </Link>
+                )}
+              </>
               ) : (
                 <div className="space-y-2 mt-2">
                   <Button

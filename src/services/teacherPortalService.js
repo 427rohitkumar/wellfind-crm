@@ -246,3 +246,8 @@ export async function saveMyPayoutSettings(userKey = 'default', payload) {
   return payload
 }
 
+/** Logged-in teacher's assigned Skill Courses + track metadata (GET /api/teachers/me/skill-courses). */
+export async function getMySkillCourses() {
+  return unwrap(await apiRequest('/api/teachers/me/skill-courses'))
+}
+

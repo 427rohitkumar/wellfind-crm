@@ -464,33 +464,6 @@ export function Sidebar() {
               </li>
               )}
 
-              {can('study_materials') && (
-              <li className="sidebar__item" role="none">
-                <NavLink to="/admin/study-books" className="sidebar__button" role="menuitem" title="Study Books">
-                  <BookOpen className="sidebar__icon" />
-                  <span>Study Books</span>
-                </NavLink>
-              </li>
-              )}
-
-              {can('study_materials') && (
-              <li className="sidebar__item" role="none">
-                <NavLink to="/admin/study-courses" className="sidebar__button" role="menuitem" title="Course Material">
-                  <GraduationCap className="sidebar__icon" />
-                  <span>Course Material</span>
-                </NavLink>
-              </li>
-              )}
-
-              {can('study_materials') && (
-              <li className="sidebar__item" role="none">
-                <NavLink to="/admin/study-materials" className="sidebar__button" role="menuitem" title="Study Materials">
-                  <FileText className="sidebar__icon" />
-                  <span>Study Materials</span>
-                </NavLink>
-              </li>
-              )}
-
               {can('allocation') && (
               <li className="sidebar__item" role="none">
                 <NavLink

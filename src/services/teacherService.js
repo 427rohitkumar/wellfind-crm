@@ -34,6 +34,12 @@ function normalizeTeacherDoc(doc) {
         ? doc.teacherEnquiry?.id
         : doc.teacherEnquiry,
     approvalStatus: doc.approvalStatus || 'approved',
+    teacherCategory: doc.teacherCategory || 'normal',
+    skillTrack: doc.skillTrack || null,
+    skills: Array.isArray(doc.skills) ? doc.skills : [],
+    assignedSkillCourseIds: Array.isArray(doc.assignedSkillCourseIds)
+      ? doc.assignedSkillCourseIds.map(String)
+      : [],
     isTestRecord: Boolean(doc.isTestRecord),
     registrationPaymentMeta: doc.registrationPaymentMeta || null,
     registrationFee: {
@@ -211,4 +217,34 @@ export async function deleteTeacher(id) {
  */
 export async function downloadTeacherDocument(documentRef) {
   return fetchPrivateDocumentBlob(documentRef)
+}
+
+/**
+ * Enroll a Skill-Based Teacher directly on the Teachers page (no enquiry, no registration fee).
+ */
+export async function enrollSkillTeacher(payload) {
+  const res = await apiRequest('/api/teachers/skill-enroll', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+  const data = res?.data ?? res
+  if (data?.teacher) {
+    const normalized = normalizeTeacherDoc(data.teacher)
+    if (normalized) {
+      sessionTeachers = [normalized, ...sessionTeachers.filter((t) => String(t.id) !== String(normalized.id))]
+    }
+  }
+  return data
+}
+
+/**
+ * Assign or update Skill Courses for any approved teacher (normal or skill_based).
+ */
+export async function assignTeacherSkillCourses(teacherId, courseIds) {
+  const res = await apiRequest(`/api/teachers/${teacherId}/skill-courses`, {
+    method: 'PATCH',
+    body: JSON.stringify({ courseIds }),
+  })
+  const updated = res?.data ?? res?.doc ?? res
+  return normalizeTeacherDoc(updated)
 }

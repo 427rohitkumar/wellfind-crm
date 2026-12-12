@@ -3,7 +3,15 @@ export const QUESTION_TYPES = [['mcq', 'Multiple choice'], ['short', 'Short answ
 export const MAX_QUESTIONS = 60
 export const MAX_SECTIONS = 40
 
-export const blankQuestion = (type = 'mcq') => ({ type, text: '', options: type === 'mcq' ? ['', '', '', ''] : [], answer: '', hint: '' })
+export const blankQuestion = (type = 'mcq') => ({
+  type,
+  mcqMode: type === 'mcq' ? 'dynamic' : undefined,
+  minWords: type === 'long' ? 50 : type === 'short' ? 15 : undefined,
+  text: '',
+  options: type === 'mcq' ? ['', '', '', ''] : [],
+  answer: '',
+  hint: '',
+})
 
 export const SECTION_FORMATS = [
   { key: 'english', field: 'body', label: 'English', shortLabel: 'English', hint: 'Standard English explanation' },

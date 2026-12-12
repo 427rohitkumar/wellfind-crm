@@ -1,6 +1,7 @@
 import { TableLoader } from '@/components/ui/Loaders'
 import { useCallback, useState, useEffect } from 'react'
-import { KeyRound, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import { ChevronDown, ChevronUp, KeyRound, Plus, RefreshCw, Search, ShieldCheck, Trash2 } from 'lucide-react'
 import { Button, Card } from '@/components/ui'
 import {
   USER_STATUSES, blockUser, createUser, deleteUser, docsOf, fmtDateTime,
@@ -13,8 +14,13 @@ import { ROLE_LABELS, ROLE_SUMMARY, STAFF_ROLES } from '@/services/roles'
 import { CLASS_OPTIONS } from './studyMaterialsData'
 import { useAuth } from '@/hooks/useAuth'
 
+const KIDS_CLASSES = ['Nursery', 'LKG', 'UKG']
+const ACADEMIC_CLASSES = ['Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10']
+
 const CLASS_GROUPS = [
-  { label: 'Kids (Nursery–UKG)', classes: ['Nursery', 'LKG', 'UKG'] },
+  { label: 'All Classes', classes: CLASS_OPTIONS },
+  { label: 'All Wellfound Kids Classes', classes: KIDS_CLASSES },
+  { label: 'All Wellfound Academic Classes', classes: ACADEMIC_CLASSES },
   { label: 'Primary (1–5)', classes: ['Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5'] },
   { label: 'Middle (6–8)', classes: ['Class 6', 'Class 7', 'Class 8'] },
   { label: 'High (9–10)', classes: ['Class 9', 'Class 10'] },
@@ -23,14 +29,22 @@ const CLASS_GROUPS = [
 export default function Users() {
   const me = getAuthUser()
   const { user: authUser, token, setSession } = useAuth()
+  const [searchParams] = useSearchParams()
+  const initialTab = searchParams.get('tab') === 'teachers' ? 'teachers' : 'staff'
+  const initialSearch = searchParams.get('search') || ''
+
+  const [accountScope, setAccountScope] = useState(initialTab) // 'staff' | 'teachers'
   const [page, setPage] = useState(1)
   const [role, setRole] = useState('all')
   const [status, setStatus] = useState('all')
-  const [search, setSearch] = useState('')
-  const [query, setQuery] = useState('')
+  const [search, setSearch] = useState(initialTab === 'teachers' ? '' : initialSearch)
+  const [query, setQuery] = useState(initialTab === 'teachers' ? '' : initialSearch)
+  const [teacherPickerSearch, setTeacherPickerSearch] = useState(initialTab === 'teachers' ? initialSearch : '')
+  const [teacherPickerQuery, setTeacherPickerQuery] = useState(initialTab === 'teachers' ? initialSearch : '')
   const [msg, setMsg] = useState({ error: '', success: '' })
   const [modal, setModal] = useState(null) // {type:'create'|'edit'|'password', user?, password?}
   const [busyId, setBusyId] = useState(null)
+  const [showRolesGuide, setShowRolesGuide] = useState(false)
 
   // Auto-search debounce as user types
   useEffect(() => {
@@ -41,16 +55,41 @@ export default function Users() {
     return () => clearTimeout(timer)
   }, [search])
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setTeacherPickerQuery(teacherPickerSearch.trim())
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [teacherPickerSearch])
+
+  const effectiveRoleParam =
+    accountScope === 'teachers' && role === 'all' ? 'teacher' : role
+
   const { data, loading, error, reload } = useLoad(
-    () => listUsers({ page, limit: 100, role, status, search: query }),
-    [page, role, status, query],
+    () => listUsers({ page, limit: 100, role: effectiveRoleParam, status, search: query }),
+    [page, effectiveRoleParam, status, query],
   )
+  const { data: pickerData, loading: pickerLoading } = useLoad(
+    () =>
+      accountScope === 'teachers' && teacherPickerQuery
+        ? listUsers({ page: 1, limit: 15, role: 'teacher', search: teacherPickerQuery })
+        : Promise.resolve({ docs: [] }),
+    [accountScope, teacherPickerQuery],
+  )
+
   const adminStaffRoles = ['super_admin', ...STAFF_ROLES]
   const getUserRoles = (u) => {
     const raw = Array.isArray(u.roles) && u.roles.length > 0 ? u.roles : [u.role]
     return Array.from(new Set([u.role, ...raw.map((r) => (typeof r === 'object' && r ? r.value || r.role || r.id : r))].filter(Boolean)))
   }
-  const users = docsOf(data).filter((u) => getUserRoles(u).some((r) => adminStaffRoles.includes(r)))
+  const users = docsOf(data).filter((u) => {
+    const uRoles = getUserRoles(u)
+    if (accountScope === 'teachers') {
+      return uRoles.includes('teacher') && uRoles.some((r) => adminStaffRoles.includes(r))
+    }
+    return uRoles.some((r) => adminStaffRoles.includes(r))
+  })
+  const pickerTeachers = docsOf(pickerData)
 
   const run = async (id, fn, okMsg) => {
     setBusyId(id)
@@ -94,9 +133,137 @@ export default function Users() {
 
       <Notice {...msg} onClose={() => setMsg({ error: '', success: '' })} />
 
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+        {[
+          { id: 'staff', label: 'Admin & Staff' },
+          { id: 'teachers', label: 'Teachers (Assign Admin Roles)' },
+        ].map((tab) => {
+          const active = accountScope === tab.id
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                setAccountScope(tab.id)
+                setRole('all')
+                setPage(1)
+              }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '7px 14px',
+                borderRadius: 8,
+                fontSize: 12.5,
+                fontWeight: 600,
+                cursor: 'pointer',
+                border: active ? '1px solid #0f172a' : '1px solid #cbd5e1',
+                background: active ? '#0f172a' : '#fff',
+                color: active ? '#fff' : '#334155',
+              }}
+            >
+              {tab.id === 'teachers' && <ShieldCheck size={14} />}
+              {tab.label}
+            </button>
+          )
+        })}
+      </div>
+
+      {accountScope === 'teachers' && (
+        <Card style={{ marginBottom: 16 }}>
+          <div className="wf-sectionhead" style={{ flexWrap: 'wrap', gap: 12 }}>
+            <div>
+              <h3>Find Teacher to Assign Admin Role</h3>
+              <p>Search any approved teacher in the database by name or email, then click to assign admin/staff roles.</p>
+            </div>
+            <div className="wf-searchbox" style={{ minWidth: 280, flex: '1 1 280px', maxWidth: 420 }}>
+              <Search size={14} />
+              <input
+                className={inputCls}
+                placeholder="Search teacher by name or email…"
+                value={teacherPickerSearch}
+                onChange={(e) => setTeacherPickerSearch(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {teacherPickerQuery && (
+            <div style={{ padding: '0 20px 18px' }}>
+              {pickerLoading ? (
+                <div style={{ fontSize: 12.5, color: 'var(--color-muted-foreground)', padding: '8px 0' }}>
+                  Searching database…
+                </div>
+              ) : pickerTeachers.length === 0 ? (
+                <div style={{ fontSize: 12.5, color: 'var(--color-muted-foreground)', padding: '8px 0' }}>
+                  No teacher account found matching &quot;{teacherPickerQuery}&quot;.
+                </div>
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: 10 }}>
+                  {pickerTeachers.map((t) => {
+                    const tRoles = getUserRoles(t)
+                    const hasAdminRole = tRoles.some((r) => adminStaffRoles.includes(r))
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setModal({ type: 'edit', user: t })}
+                        style={{
+                          textAlign: 'left',
+                          padding: '10px 12px',
+                          borderRadius: 10,
+                          border: '1px solid #cbd5e1',
+                          background: '#f8fafc',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                        }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 700, fontSize: 13, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {t.fullName || t.email}
+                          </div>
+                          <div style={{ fontSize: 11.5, color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {t.email}
+                          </div>
+                          <div style={{ marginTop: 4, display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                            {tRoles.map((r) => (
+                              <span key={r} className="wf-badge" style={{ fontSize: 10 }}>
+                                {ROLE_LABELS[r] || r}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                        <span
+                          style={{
+                            flexShrink: 0,
+                            fontSize: 11.5,
+                            fontWeight: 700,
+                            padding: '5px 10px',
+                            borderRadius: 8,
+                            background: hasAdminRole ? '#e0f2fe' : '#0f172a',
+                            color: hasAdminRole ? '#0369a1' : '#fff',
+                          }}
+                        >
+                          {hasAdminRole ? 'Edit Roles' : 'Assign Role'}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </Card>
+      )}
+
       <Card>
         <div className="wf-sectionhead" style={{ flexWrap: 'wrap' }}>
-          <div><h3>Accounts</h3><p>{data ? `${users.length} total` : 'Loading…'}</p></div>
+          <div>
+            <h3>{accountScope === 'teachers' ? 'Teachers with Admin Roles' : 'Accounts'}</h3>
+            <p>{data ? `${users.length} shown` : 'Loading…'}</p>
+          </div>
           <div className="wf-filterbar">
             <form className="wf-searchbox" onSubmit={(e) => { e.preventDefault(); setPage(1); setQuery(search.trim()) }}>
               <Search size={14} />
@@ -105,6 +272,7 @@ export default function Users() {
             <select className={inputCls} style={{ width: 170 }} value={role} onChange={(e) => { setPage(1); setRole(e.target.value) }} aria-label="Role">
               <option value="all">All roles</option>
               {adminStaffRoles.map((r) => <option key={r} value={r}>{ROLE_LABELS[r] || r}</option>)}
+              <option value="teacher">{ROLE_LABELS.teacher}</option>
             </select>
             <select className={inputCls} style={{ width: 150 }} value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }} aria-label="Status">
               <option value="all">All statuses</option>
@@ -141,7 +309,7 @@ export default function Users() {
                     <td className="wf-cell-title">{u.email}{self && <span className="wf-chip" style={{ marginLeft: 8 }}>you</span>}</td>
                     <td>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                        {userRoles.map((r) => {
+                        {userRoles.slice(0, 2).map((r) => {
                           let badgeStyle = {
                             display: 'inline-flex',
                             alignItems: 'center',
@@ -168,9 +336,24 @@ export default function Users() {
                             </span>
                           )
                         })}
-                        {u.roles?.includes('content_manager') && Array.isArray(u.contentClasses) && u.contentClasses.length > 0 && (
-                          <span style={{ fontSize: 11, color: '#475569', background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 999, padding: '2px 8px' }}>
-                            Classes: {u.contentClasses.join(', ')}
+                        {userRoles.length > 2 && (
+                          <span
+                            title={userRoles.map((r) => ROLE_LABELS[r] || r).join(', ')}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              padding: '3px 8px',
+                              borderRadius: '6px',
+                              fontSize: '12px',
+                              fontWeight: 600,
+                              lineHeight: 1.2,
+                              background: '#f1f5f9',
+                              color: '#475569',
+                              border: '1px solid #cbd5e1',
+                              cursor: 'default',
+                            }}
+                          >
+                            +{userRoles.length - 2} …
                           </span>
                         )}
                       </div>
@@ -194,11 +377,6 @@ export default function Users() {
                         )}
                         <Button size="sm" variant="outline" disabled={busy} onClick={() => onReset(u)} title="Reset password"><KeyRound size={14} /></Button>
                         {!self && <Button size="sm" variant="danger" disabled={busy} onClick={() => onDelete(u)} title="Delete"><Trash2 size={14} /></Button>}
-                        {u.roles?.includes('content_manager') && Array.isArray(u.contentClasses) && u.contentClasses.length > 0 && (
-                          <span style={{ fontSize: 11, color: '#475569', background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 999, padding: '2px 8px' }}>
-                            Classes: {u.contentClasses.join(', ')}
-                          </span>
-                        )}
                       </div>
                     </td>
                   </tr>
@@ -211,12 +389,62 @@ export default function Users() {
       </Card>
 
       <Card>
-        <div className="wf-sectionhead"><div><h3>Roles &amp; access</h3><p>What each staff role can open. Create an account with the role that matches the person&apos;s job.</p></div></div>
-        <div className="wf-rolelist">
-          {['super_admin', ...STAFF_ROLES].map((r) => (
-            <div key={r}><b>{ROLE_LABELS[r]}</b><span>{ROLE_SUMMARY[r]}</span></div>
-          ))}
-        </div>
+        <button
+          type="button"
+          aria-expanded={showRolesGuide}
+          onClick={() => setShowRolesGuide((prev) => !prev)}
+          className="wf-sectionhead"
+          style={{
+            width: '100%',
+            background: showRolesGuide ? '#f8fafc' : '#fff',
+            border: 'none',
+            borderBottom: showRolesGuide ? '1px solid #e2e8f0' : 'none',
+            cursor: 'pointer',
+            textAlign: 'left',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            transition: 'background 0.15s ease',
+          }}
+        >
+          <div>
+            <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <ShieldCheck size={16} color="#0284c7" />
+              Roles &amp; access guide
+            </h3>
+            <p>Click to {showRolesGuide ? 'hide' : 'view'} what each staff role can open and manage.</p>
+          </div>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '6px 12px',
+              borderRadius: 8,
+              border: '1px solid #cbd5e1',
+              background: '#fff',
+              color: '#0f172a',
+              fontSize: 12,
+              fontWeight: 600,
+              flexShrink: 0,
+              boxShadow: '0 1px 2px rgba(15, 23, 42, 0.05)',
+            }}
+          >
+            {showRolesGuide ? (
+              <>Hide Details <ChevronUp size={14} /></>
+            ) : (
+              <>View Details <ChevronDown size={14} /></>
+            )}
+          </span>
+        </button>
+        {showRolesGuide && (
+          <div className="wf-rolelist">
+            {['super_admin', ...STAFF_ROLES].map((r) => (
+              <div key={r}><b>{ROLE_LABELS[r]}</b><span>{ROLE_SUMMARY[r]}</span></div>
+            ))}
+          </div>
+        )}
       </Card>
 
       {(modal?.type === 'create' || modal?.type === 'edit') && (
@@ -369,7 +597,7 @@ function UserForm({ user, onClose, onSaved }) {
                   <option key={r} value={r}>{ROLE_LABELS[r]}</option>
                 ))}
               </optgroup>
-              {editing && (form.role === 'teacher' || form.role === 'student') && (
+              {editing && (form.role === 'teacher' || form.roles.includes('teacher') || form.role === 'student' || form.roles.includes('student')) && (
                 <optgroup label="Portals">
                   <option value="teacher">{ROLE_LABELS.teacher}</option>
                   <option value="student">{ROLE_LABELS.student}</option>

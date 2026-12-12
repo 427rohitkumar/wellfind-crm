@@ -636,6 +636,7 @@ export default function AdminCourseAnalytics() {
                 <tr>
                   <th style={{ textAlign: 'left' }}>Student</th>
                   <th style={{ textAlign: 'left' }}>Course Purchased</th>
+                  <th style={{ textAlign: 'left' }}>Progress</th>
                   <th style={{ textAlign: 'left' }}>Amount</th>
                   <th style={{ textAlign: 'left' }}>Gateway / Ref</th>
                   <th style={{ textAlign: 'left' }}>Purchased On</th>
@@ -646,7 +647,7 @@ export default function AdminCourseAnalytics() {
               <tbody>
                 {filteredEnrollments.length === 0 ? (
                   <tr>
-                    <td colSpan={7} style={{ textAlign: 'center', padding: 32, color: 'var(--color-muted-foreground)' }}>
+                    <td colSpan={8} style={{ textAlign: 'center', padding: 32, color: 'var(--color-muted-foreground)' }}>
                       No student enrollments match this filter.
                     </td>
                   </tr>
@@ -662,6 +663,35 @@ export default function AdminCourseAnalytics() {
                       <td>
                         <div style={{ fontWeight: 600, fontSize: 13 }}>{enr.courseTitle || `Course #${enr.courseId}`}</div>
                         <div style={{ fontSize: 11.5, color: 'var(--color-muted-foreground)' }}>{enr.durationLabel}</div>
+                      </td>
+                      <td style={{ minWidth: 150 }}>
+                        {enr.paymentStatus === 'paid' ? (
+                          <div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, fontWeight: 700, marginBottom: 4 }}>
+                              <span>{enr.completionPercent || 0}%</span>
+                              <span style={{ color: 'var(--color-muted-foreground)', fontWeight: 500 }}>
+                                {enr.completedQuestionsCount || 0}/{enr.totalQuestionsCount || 0} Qs
+                              </span>
+                            </div>
+                            <div style={{ height: 6, borderRadius: 99, background: '#e2e8f0', overflow: 'hidden' }}>
+                              <div
+                                style={{
+                                  width: `${Math.min(100, enr.completionPercent || 0)}%`,
+                                  height: '100%',
+                                  background: (enr.completionPercent || 0) >= 100 ? '#10b981' : '#0284c7',
+                                  borderRadius: 99,
+                                }}
+                              />
+                            </div>
+                            {(enr.quizAttemptedCount || 0) > 0 && (
+                              <div style={{ fontSize: 10.5, color: '#0f766e', fontWeight: 600, marginTop: 3 }}>
+                                Quiz: {enr.quizCorrectCount || 0}/{enr.quizAttemptedCount} correct
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span style={{ fontSize: 12, color: 'var(--color-muted-foreground)' }}>—</span>
+                        )}
                       </td>
                       <td style={{ whiteSpace: 'nowrap', fontWeight: 700 }}>{inr(enr.amountPaid)}</td>
                       <td style={{ fontSize: 12 }}>
@@ -742,7 +772,7 @@ export default function AdminCourseAnalytics() {
               <tbody>
                 {categorySummary.length === 0 ? (
                   <tr>
-                    <td colSpan={7} style={{ textAlign: 'center', padding: 32, color: 'var(--color-muted-foreground)' }}>
+                    <td colSpan={8} style={{ textAlign: 'center', padding: 32, color: 'var(--color-muted-foreground)' }}>
                       No category data available.
                     </td>
                   </tr>
