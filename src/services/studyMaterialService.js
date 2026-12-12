@@ -90,3 +90,49 @@ export async function deleteStudyAudio(url) {
     }),
   )
 }
+
+export function uploadStudyPlayer(file, onProgress) {
+  const form = new FormData()
+  form.set('purpose', 'study-player')
+  form.set('file', file)
+
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `${API_BASE_URL}/api/uploads`)
+    xhr.withCredentials = true
+    const token = getAuthToken()
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+
+    xhr.upload.onprogress = (evt) => {
+      if (evt.lengthComputable && typeof onProgress === 'function') {
+        onProgress(Math.min(99, Math.round((evt.loaded / evt.total) * 100)))
+      }
+    }
+
+    xhr.onload = () => {
+      let json = null
+      try {
+        json = xhr.responseText ? JSON.parse(xhr.responseText) : null
+      } catch {
+        // ignore non-JSON response
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        if (typeof onProgress === 'function') onProgress(100)
+        resolve(json?.data !== undefined ? json.data : json)
+      } else {
+        reject(new Error(json?.message || json?.error || 'Could not upload interactive video player.'))
+      }
+    }
+
+    xhr.onerror = () => reject(new Error('Network error while uploading interactive video player.'))
+    xhr.send(form)
+  })
+}
+
+export async function deleteStudyPlayer(url) {
+  return unwrap(
+    await apiRequest(`/api/uploads?purpose=study-player&url=${encodeURIComponent(url)}`, {
+      method: 'DELETE',
+    }),
+  )
+}

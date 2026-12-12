@@ -39,6 +39,8 @@ export const blankSection = (index = 1) => ({
   audioUrl: '',
   audioSrtName: '',
   audioSync: [],
+  playerUrl: '',
+  playerName: '',
 })
 
 function parseSrtTimestamp(raw) {

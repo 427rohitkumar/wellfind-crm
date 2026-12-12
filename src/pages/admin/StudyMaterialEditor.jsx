@@ -11,6 +11,7 @@ import { LinesField, QuestionsField, SeoFields } from './ArticleParts'
 import { MAX_SECTIONS, SECTION_FORMATS, blankSection, hasSectionFormatContent, splitHtmlIntoSections, toLines } from './articleData'
 import NoteEditor from './NoteEditor'
 import SectionAudioSyncPanel from './SectionAudioSyncPanel'
+import SectionPlayerUploadPanel from './SectionPlayerUploadPanel'
 import { WEB_BASE } from './openWebPreview'
 import { SUBJECT_SUGGESTIONS } from './paperMeta'
 import { ACCESS_LEVELS, CONTENT_TYPES, COURSE_CATEGORIES, STUDY_BOARDS, STUDY_CLASSES, statusOf } from './studyMaterialsData'
@@ -78,6 +79,8 @@ function EditorForm({ teacher, doc, allocated }) {
     shareImage: doc?.shareImage || '',
     body: doc?.body || '',
     videos: (doc?.videos || []).map((v) => ({ title: v.title, url: `https://youtu.be/${v.videoId}` })),
+    playerUrl: doc?.playerUrl || doc?.sections?.[0]?.playerUrl || '',
+    playerName: doc?.playerName || doc?.sections?.[0]?.playerName || '',
   }))
 
   const [activeSectionIdx, setActiveSectionIdx] = useState(0)
@@ -704,7 +707,7 @@ function EditorForm({ teacher, doc, allocated }) {
             <LinesField label="Key points" hint="Shown after the module. One per line." value={form.keyPoints} onChange={(keyPoints) => change({ keyPoints })} />
 
             <div className="wf-field" role="group" aria-label="Videos">
-              <span className="wf-field__label">YouTube videos</span>
+              <span className="wf-field__label">YouTube videos (Module level)</span>
               {form.videos.map((v, i) => (
                 <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 8, borderRadius: 8, background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
                   <input className={inputCls} aria-label={`Video ${i + 1} link`} value={v.url} onChange={(e) => videoAt(i, 'url', e.target.value)} placeholder="https://www.youtube.com/watch?v=…" />
@@ -716,6 +719,11 @@ function EditorForm({ teacher, doc, allocated }) {
               ))}
               {form.videos.length < 20 && <div><Button size="sm" variant="outline" onClick={() => change({ videos: [...form.videos, { url: '', title: '' }] })}><Plus size={14} /> Add video</Button></div>}
             </div>
+
+            <SectionPlayerUploadPanel
+              section={{ playerUrl: form.playerUrl, playerName: form.playerName }}
+              onUpdate={(patch) => change(patch)}
+            />
 
             {!teacher && !course && <SeoFields form={form} change={change} doc={doc} webBase={WEB_BASE} />}
           </Card>
