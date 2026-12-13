@@ -24,6 +24,7 @@ import { CourseDetailModal } from './CourseDetailModal'
 import { CourseEnrollmentModal } from './CourseEnrollmentModal'
 import { CourseLandingModal } from './CourseLandingModal'
 import { fetchCourseAnalytics, fetchCourses, getCategories } from './coursesService'
+import { fetchCertificateReview } from '@/services/certificateService'
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`
 
@@ -44,6 +45,13 @@ export default function CourseManagerDashboard() {
   const [previewCourse, setPreviewCourse] = useState(null)
   const [materialCourseId, setMaterialCourseId] = useState(null)
   const [showEnrollModal, setShowEnrollModal] = useState(false)
+
+  const [pendingCertificates, setPendingCertificates] = useState(0)
+  useEffect(() => {
+    fetchCertificateReview()
+      .then((docs) => setPendingCertificates(docs.filter((d) => d.state === 'pending_approval').length))
+      .catch(() => setPendingCertificates(0))
+  }, [])
 
   const reloadAll = async () => {
     const [docs, stats] = await Promise.all([
@@ -289,6 +297,15 @@ export default function CourseManagerDashboard() {
           </a>
         </div>
       </div>
+
+      {pendingCertificates > 0 && (
+        <Card style={{ padding: '12px 16px', marginBottom: 16, display: 'flex', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', borderColor: '#35D0BA' }}>
+          <span style={{ fontSize: 13.5, fontWeight: 600 }}>
+            {pendingCertificates} certificate{pendingCertificates > 1 ? 's' : ''} waiting for your approval
+          </span>
+          <Button size="sm" variant="primary" onClick={() => navigate('/admin/courses/certificates')}>Review now</Button>
+        </Card>
+      )}
 
       {/* KPI Cards */}
       <div className="wf-stat-grid" style={{ marginBottom: 20 }}>

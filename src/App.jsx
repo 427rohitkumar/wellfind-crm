@@ -28,6 +28,7 @@ const AdminCreateCourse = lazy(() => import('./pages/courses/AdminCreateCourse')
 const AdminCourseAnalytics = lazy(() => import('./pages/courses/AdminCourseAnalytics'))
 const AdminCourseStudents = lazy(() => import('./pages/courses/AdminCourseStudents'))
 const AdminCourseCategories = lazy(() => import('./pages/courses/AdminCourseCategories'))
+const AdminCertificates = lazy(() => import('./pages/courses/AdminCertificates'))
 const Allocation = lazy(() => import('./pages/allocation/Allocation'))
 const Allocations = lazy(() => import('./pages/admin/Allocations'))
 const Users = lazy(() => import('./pages/admin/Users'))
@@ -145,6 +146,7 @@ function App() {
           <Route path="admin/courses/analytics" element={G('courses', <AdminCourseAnalytics />)} />
           <Route path="admin/courses/students" element={G('courses', <AdminCourseStudents />)} />
           <Route path="admin/courses/categories" element={G('courses', <AdminCourseCategories />)} />
+          <Route path="admin/courses/certificates" element={G('courses', <AdminCertificates />)} />
           <Route path="admin/tests" element={G('tests', <Tests />)} />
           <Route path="admin/tests/assign" element={G('tests', <AssignTest />)} />
           <Route path="admin/tests/:id" element={G('tests', <TestDetail />)} />

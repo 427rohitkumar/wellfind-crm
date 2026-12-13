@@ -165,6 +165,7 @@ export default function AdminCreateCourse() {
     recordedFormats: initialDelivery.recordedFormats,
     hardwareReq: initialDelivery.hardwareNote,
     certificateIncluded: editCourse?.certificateIncluded ?? true,
+    certificateMinQuizScore: editCourse?.certificateMinQuizScore ?? 0,
     instructorName: editCourse?.instructorName || editCourse?.instructor?.name || '',
     instructorBio: editCourse?.instructorBio || editCourse?.instructor?.bio || '',
     studyCourseName: editCourse?.studyCourseName || '',
@@ -234,6 +235,7 @@ export default function AdminCreateCourse() {
           hardwareNote: formData.hardwareReq,
         }),
         certificateIncluded: Boolean(formData.certificateIncluded),
+        certificateMinQuizScore: Math.min(100, Math.max(0, Number(formData.certificateMinQuizScore || 0))),
         highlights,
         studyCourseName: formData.studyCourseName,
         planName: formData.planName.trim() || 'Standard Plan',
@@ -957,6 +959,23 @@ export default function AdminCreateCourse() {
                 <Award size={17} style={{ color: 'var(--color-primary)' }} />
                 Includes Certificate of Completion
               </label>
+
+              {formData.certificateIncluded && (
+                <div>
+                  <label className="wf-label">Minimum quiz score for certificate (%)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    className="wf-form-input"
+                    value={formData.certificateMinQuizScore}
+                    onChange={(e) => setFormData({ ...formData, certificateMinQuizScore: e.target.value })}
+                  />
+                  <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--color-muted-foreground)' }}>
+                    0 = no quiz requirement. The student must always complete 100% of the course.
+                  </p>
+                </div>
+              )}
             </div>
           </Card>
 

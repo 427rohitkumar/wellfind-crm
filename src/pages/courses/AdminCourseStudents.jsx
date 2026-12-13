@@ -21,6 +21,9 @@ import { PageLoader } from '@/components/ui/Loaders'
 import { ConfirmOfflinePaymentModal } from './ConfirmOfflinePaymentModal'
 import { CourseEnrollmentModal } from './CourseEnrollmentModal'
 import { fetchCourseAnalytics, generateStudentCredentials } from './coursesService'
+import { fetchCertificateReview } from '@/services/certificateService'
+import { ReviewCertificateModal } from './certificateModals'
+import { CERTIFICATE_STATES } from './certificateUi'
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -51,6 +54,15 @@ export default function AdminCourseStudents() {
   const [generatingId, setGeneratingId] = useState(null)
   const [generatedCreds, setGeneratedCreds] = useState(null)
   const [copiedCreds, setCopiedCreds] = useState(false)
+
+  // Certificate state per enrollment; the column shows a dash if this list cannot be loaded.
+  const [certificateRows, setCertificateRows] = useState({})
+  const [reviewing, setReviewing] = useState(null)
+  const loadCertificates = () =>
+    fetchCertificateReview()
+      .then((docs) => setCertificateRows(Object.fromEntries(docs.map((d) => [d.enrollmentId, d]))))
+      .catch(() => setCertificateRows({}))
+  useEffect(() => { loadCertificates() }, [])
 
   const handleGenerateCredentials = async (enr) => {
     setGeneratingId(enr.id)
@@ -84,6 +96,7 @@ export default function AdminCourseStudents() {
     try {
       const res = await fetchCourseAnalytics()
       setData(res)
+      await loadCertificates()
     } catch (err) {
       setError(err.message || 'Could not load enrolled students.')
     } finally {
@@ -424,12 +437,13 @@ export default function AdminCourseStudents() {
                 <th style={{ textAlign: 'left' }}>Purchased On</th>
                 <th style={{ textAlign: 'left' }}>Plan Expires</th>
                 <th style={{ textAlign: 'center' }}>Status</th>
+                <th style={{ textAlign: 'center' }}>Certificate</th>
               </tr>
             </thead>
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: 'center', padding: 32, color: 'var(--color-muted-foreground)' }}>
+                  <td colSpan={8} style={{ textAlign: 'center', padding: 32, color: 'var(--color-muted-foreground)' }}>
                     No student records match your current search or date filters.
                   </td>
                 </tr>
@@ -513,6 +527,18 @@ export default function AdminCourseStudents() {
                         )}
                       </div>
                     </td>
+                    <td style={{ textAlign: 'center' }}>
+                      {certificateRows[enr.id] ? (
+                        <div style={{ display: 'inline-flex', flexDirection: 'column', gap: 4, alignItems: 'center' }}>
+                          <Badge size="xs" variant={CERTIFICATE_STATES[certificateRows[enr.id].state][1]}>
+                            {CERTIFICATE_STATES[certificateRows[enr.id].state][0]}
+                          </Badge>
+                          {['pending_approval', 'rejected', 'revoked'].includes(certificateRows[enr.id].state) && (
+                            <Button size="xs" variant="outline" onClick={() => setReviewing(certificateRows[enr.id])}>Review</Button>
+                          )}
+                        </div>
+                      ) : '—'}
+                    </td>
                   </tr>
                 ))
               )}
@@ -520,6 +546,8 @@ export default function AdminCourseStudents() {
           </table>
         </div>
       </Card>
+
+      {reviewing && <ReviewCertificateModal row={reviewing} onClose={() => setReviewing(null)} onDone={loadCertificates} />}
 
       {showEnrollModal && (
         <CourseEnrollmentModal
