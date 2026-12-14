@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
+  Activity,
   Calendar,
   Check,
   CheckCircle2,
@@ -25,6 +26,7 @@ import { CourseEnrollmentModal } from './CourseEnrollmentModal'
 import { fetchCourseAnalytics, generateCourseReviewLink, generateStudentCredentials, toggleEnrollmentTestMode } from './coursesService'
 import { fetchCertificateReview } from '@/services/certificateService'
 import { ReviewCertificateModal } from './certificateModals'
+import { StudentInsightModal } from './StudentInsightModal'
 import { CERTIFICATE_STATES } from './certificateUi'
 
 const MONTHS = [
@@ -64,6 +66,7 @@ export default function AdminCourseStudents() {
   // Certificate state per enrollment; the column shows a dash if this list cannot be loaded.
   const [certificateRows, setCertificateRows] = useState({})
   const [reviewing, setReviewing] = useState(null)
+  const [insightEnrollment, setInsightEnrollment] = useState(null)
   const loadCertificates = () =>
     fetchCertificateReview()
       .then((docs) => setCertificateRows(Object.fromEntries(docs.map((d) => [d.enrollmentId, d]))))
@@ -539,6 +542,15 @@ export default function AdminCourseStudents() {
                           <>
                             <Button
                               size="xs"
+                              variant="outline"
+                              onClick={() => setInsightEnrollment(enr)}
+                              title="View student learning activity, hours & peak active time"
+                            >
+                              <Activity size={12} style={{ marginRight: 4 }} />
+                              Insight
+                            </Button>
+                            <Button
+                              size="xs"
                               variant={enr.studentId ? 'ghost' : 'outline'}
                               loading={generatingId === enr.id}
                               onClick={() => handleGenerateCredentials(enr)}
@@ -602,6 +614,7 @@ export default function AdminCourseStudents() {
       </Card>
 
       {reviewing && <ReviewCertificateModal row={reviewing} onClose={() => setReviewing(null)} onDone={loadCertificates} />}
+      {insightEnrollment && <StudentInsightModal enrollment={insightEnrollment} onClose={() => setInsightEnrollment(null)} />}
 
       {reviewLinkModal && (
         <div

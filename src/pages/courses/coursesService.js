@@ -258,6 +258,14 @@ export async function toggleEnrollmentTestMode(enrollmentId, isTestRecord) {
   return res?.data || res
 }
 
+export async function fetchStudentInsight({ enrollmentId, studentId }) {
+  const params = new URLSearchParams()
+  if (enrollmentId) params.set('enrollmentId', String(enrollmentId))
+  if (studentId) params.set('studentId', String(studentId))
+  const res = await apiRequest(`/api/courses/students/insight?${params.toString()}`)
+  return res?.data || res
+}
+
 export function getCategories() {
   try {
     const saved = localStorage.getItem(CATEGORIES_STORAGE_KEY)
