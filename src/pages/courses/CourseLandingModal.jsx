@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { Badge, Button } from '@/components/ui'
+import { buildPlayerSrcDoc, isInteractivePlayerUrl } from '@/pages/admin/SectionPlayerUploadPanel'
 import { parseYouTubeId, getYouTubeEmbedUrl } from './courseMediaHelper'
 
 export function CourseLandingModal({ course, onClose }) {
@@ -230,6 +231,22 @@ export function CourseLandingModal({ course, onClose }) {
                             border: 'none',
                           }}
                           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                          allowFullScreen
+                        />
+                      ) : isInteractivePlayerUrl(course.introVideoUrl) ? (
+                        <iframe
+                          key={course.introVideoUrl}
+                          srcDoc={buildPlayerSrcDoc(course.introVideoUrl)}
+                          title={`${course.title} - Interactive Intro`}
+                          style={{
+                            position: 'absolute',
+                            top: 0,
+                            left: 0,
+                            width: '100%',
+                            height: '100%',
+                            border: 'none',
+                          }}
+                          allow="autoplay; fullscreen"
                           allowFullScreen
                         />
                       ) : (

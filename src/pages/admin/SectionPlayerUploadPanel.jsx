@@ -4,7 +4,11 @@ import { Button } from '@/components/ui'
 import { deleteStudyPlayer, uploadStudyPlayer } from '@/services/studyMaterialService'
 import { apiImageUrl } from './noteHtml'
 
-function buildPlayerSrcDoc(scriptUrl) {
+export function isInteractivePlayerUrl(url) {
+  return /\.(player\.js|js|manifest\.json)(\?|$)/i.test(String(url || '').trim())
+}
+
+export function buildPlayerSrcDoc(scriptUrl) {
   const safeUrl = JSON.stringify(scriptUrl)
   return `<!DOCTYPE html>
 <html>

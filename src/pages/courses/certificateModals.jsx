@@ -64,7 +64,21 @@ export function ReviewCertificateModal({ row, onClose, onDone }) {
           ...(row.rejectionReason ? [['Rejected earlier', row.rejectionReason]] : []),
         ]}
       />
-      {!row.eligible && <ErrorLine text={`Not eligible yet: ${row.reasons.join(' ')}`} />}
+      {!row.eligible && row.reasons?.length > 0 && (
+        <div
+          style={{
+            marginTop: 10,
+            padding: '8px 10px',
+            borderRadius: 8,
+            background: '#fffbeb',
+            border: '1px solid #fcd34d',
+            color: '#92400e',
+            fontSize: 12,
+          }}
+        >
+          <strong>Performance Note:</strong> {row.reasons.join(' ')} (Admin can still approve manually after reviewing test &amp; quiz performance.)
+        </div>
+      )}
 
       {rejecting ? (
         <>
@@ -83,7 +97,7 @@ export function ReviewCertificateModal({ row, onClose, onDone }) {
           <input className="wf-form-input" value={studentName} maxLength={80} onChange={(e) => setStudentName(e.target.value)} />
           <div style={actions}>
             <Button variant="outline" onClick={() => setRejecting(true)}>Reject</Button>
-            <Button variant="primary" loading={busy} disabled={!row.eligible || studentName.trim().length < 2} onClick={() => run(() => approveCertificate(row.enrollmentId, studentName))}>
+            <Button variant="primary" loading={busy} disabled={studentName.trim().length < 2} onClick={() => run(() => approveCertificate(row.enrollmentId, studentName))}>
               Approve &amp; Issue
             </Button>
           </div>

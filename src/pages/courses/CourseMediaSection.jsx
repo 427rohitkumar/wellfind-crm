@@ -16,6 +16,8 @@ import {
   Video,
 } from 'lucide-react'
 import { Button, Badge } from '@/components/ui'
+import { uploadStudyPlayer } from '@/services/studyMaterialService'
+import { buildPlayerSrcDoc, isInteractivePlayerUrl } from '@/pages/admin/SectionPlayerUploadPanel'
 import {
   parseYouTubeId,
   getYouTubeEmbedUrl,
@@ -44,8 +46,13 @@ export function CourseMediaSection({
   const [detectedDuration, setDetectedDuration] = useState(null)
   const [overOneMinWarning, setOverOneMinWarning] = useState(false)
   const [selectedFileName, setSelectedFileName] = useState('')
+  const [playerProgress, setPlayerProgress] = useState(0)
   const [videoInputMode, setVideoInputMode] = useState(
-    introVideoSource === 'youtube' || (introVideoUrl && introVideoUrl.includes('youtu')) ? 'youtube' : 'upload'
+    introVideoSource === 'youtube' || (introVideoUrl && introVideoUrl.includes('youtu'))
+      ? 'youtube'
+      : isInteractivePlayerUrl(introVideoUrl)
+        ? 'player'
+        : 'upload',
   )
   const [youtubeInput, setYoutubeInput] = useState(
     introVideoSource === 'youtube' ? introVideoUrl : ''
@@ -55,6 +62,7 @@ export function CourseMediaSection({
 
   const thumbnailFileRef = useRef(null)
   const videoFileRef = useRef(null)
+  const playerFileRef = useRef(null)
 
   // Sync YouTube input when introVideoUrl changes from outside
   useEffect(() => {
@@ -543,44 +551,66 @@ export function CourseMediaSection({
               onClick={() => setVideoInputMode('upload')}
               style={{
                 flex: 1,
-                padding: '6px 10px',
+                padding: '6px 8px',
                 borderRadius: 6,
                 border: 'none',
                 background: videoInputMode === 'upload' ? 'var(--color-surface, #ffffff)' : 'transparent',
                 fontWeight: videoInputMode === 'upload' ? 600 : 500,
-                fontSize: 12,
+                fontSize: 11.5,
                 color: videoInputMode === 'upload' ? 'var(--color-foreground)' : 'var(--color-muted-foreground)',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: 6,
+                gap: 5,
                 boxShadow: videoInputMode === 'upload' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
               }}
             >
-              <Upload size={13} /> Upload Video File
+              <Upload size={13} /> Video File
+            </button>
+            <button
+              type="button"
+              onClick={() => setVideoInputMode('player')}
+              style={{
+                flex: 1,
+                padding: '6px 8px',
+                borderRadius: 6,
+                border: 'none',
+                background: videoInputMode === 'player' ? 'var(--color-surface, #ffffff)' : 'transparent',
+                fontWeight: videoInputMode === 'player' ? 600 : 500,
+                fontSize: 11.5,
+                color: videoInputMode === 'player' ? '#2563eb' : 'var(--color-muted-foreground)',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 5,
+                boxShadow: videoInputMode === 'player' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+              }}
+            >
+              <Sparkles size={13} /> Interactive (.player.js)
             </button>
             <button
               type="button"
               onClick={() => setVideoInputMode('youtube')}
               style={{
                 flex: 1,
-                padding: '6px 10px',
+                padding: '6px 8px',
                 borderRadius: 6,
                 border: 'none',
                 background: videoInputMode === 'youtube' ? 'var(--color-surface, #ffffff)' : 'transparent',
                 fontWeight: videoInputMode === 'youtube' ? 600 : 500,
-                fontSize: 12,
+                fontSize: 11.5,
                 color: videoInputMode === 'youtube' ? '#ef4444' : 'var(--color-muted-foreground)',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: 6,
+                gap: 5,
                 boxShadow: videoInputMode === 'youtube' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
               }}
             >
-              <YoutubeIcon size={14} /> YouTube Link / ID
+              <YoutubeIcon size={14} /> YouTube Link
             </button>
           </div>
 
@@ -590,6 +620,39 @@ export function CourseMediaSection({
             type="file"
             accept="video/mp4,video/webm,video/quicktime,video/m4v"
             onChange={handleVideoFilePick}
+            style={{ display: 'none' }}
+          />
+          <input
+            ref={playerFileRef}
+            type="file"
+            accept=".js,.player.js,application/javascript,text/javascript"
+            onChange={async (e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (!file) return
+              setErrorMsg('')
+              setSelectedFileName(file.name)
+              setOverOneMinWarning(false)
+              setVideoUploading(true)
+              setPlayerProgress(0)
+              setUploadProgressMsg('Uploading interactive .player.js bundle to Cloudinary...')
+              try {
+                const res = await uploadStudyPlayer(file, (pct) => setPlayerProgress(pct))
+                if (res?.url) {
+                  setIntroVideoUrl(res.url)
+                  setIntroVideoSource('cloudinary')
+                  setIntroVideoDuration('Interactive')
+                } else {
+                  throw new Error('No URL returned from Cloudinary.')
+                }
+              } catch (err) {
+                setErrorMsg(err.message || 'Could not upload .player.js bundle.')
+              } finally {
+                setVideoUploading(false)
+                setPlayerProgress(0)
+                setUploadProgressMsg('')
+              }
+            }}
             style={{ display: 'none' }}
           />
 
@@ -706,7 +769,55 @@ export function CourseMediaSection({
           )}
 
           {/* ------------------------------------------------------------- */}
-          {/* TAB 2: YOUTUBE VIDEO LINK (Direct YouTube Input)             */}
+          {/* TAB 2: INTERACTIVE .PLAYER.JS BUNDLE (Chunked Cloudinary CDN)  */}
+          {/* ------------------------------------------------------------- */}
+          {videoInputMode === 'player' && (
+            <div style={{ marginBottom: 14 }}>
+              <div
+                onClick={() => !videoUploading && playerFileRef.current?.click()}
+                style={{
+                  border: '2px dashed #93c5fd',
+                  borderRadius: 10,
+                  padding: '20px 16px',
+                  textAlign: 'center',
+                  cursor: videoUploading ? 'wait' : 'pointer',
+                  background: '#eff6ff',
+                }}
+              >
+                <div
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: '50%',
+                    background: '#101d36',
+                    color: '#35d0ba',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginBottom: 8,
+                  }}
+                >
+                  <Sparkles size={18} />
+                </div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: '#101d36' }}>
+                  {videoUploading
+                    ? `Uploading .player.js (${playerProgress}%)...`
+                    : 'Click to Upload Interactive .player.js File'}
+                </div>
+                <div style={{ fontSize: 11.5, color: '#475569', marginTop: 4 }}>
+                  Self-contained HTML + Audio Sync player • Auto-chunked to Cloudinary CDN
+                </div>
+                {videoUploading && (
+                  <div style={{ width: '100%', height: 6, borderRadius: 99, background: '#dbeafe', overflow: 'hidden', marginTop: 10 }}>
+                    <div style={{ width: `${playerProgress}%`, height: '100%', background: '#2563eb', transition: 'width 150ms ease' }} />
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ------------------------------------------------------------- */}
+          {/* TAB 3: YOUTUBE VIDEO LINK (Direct YouTube Input)             */}
           {/* ------------------------------------------------------------- */}
           {videoInputMode === 'youtube' && (
             <div style={{ marginBottom: 12 }}>
@@ -812,7 +923,7 @@ export function CourseMediaSection({
                 </button>
               </div>
 
-              {/* Player element: YouTube Embed Iframe OR HTML5 Video Player */}
+              {/* Player element: YouTube Embed Iframe, Interactive .player.js, OR HTML5 Video */}
               <div style={{ position: 'relative', width: '100%', paddingTop: '56.25%' }}>
                 {introVideoSource === 'youtube' || currentYouTubeId ? (
                   <iframe
@@ -827,6 +938,22 @@ export function CourseMediaSection({
                       border: 'none',
                     }}
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                  />
+                ) : isInteractivePlayerUrl(introVideoUrl) ? (
+                  <iframe
+                    key={introVideoUrl}
+                    srcDoc={buildPlayerSrcDoc(introVideoUrl)}
+                    title="Course Intro Interactive Video Preview"
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      width: '100%',
+                      height: '100%',
+                      border: 'none',
+                    }}
+                    allow="autoplay; fullscreen"
                     allowFullScreen
                   />
                 ) : (

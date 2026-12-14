@@ -75,7 +75,7 @@ function Approvals({ canEdit }) {
             {shown.length === 0 && <EmptyRow span={5} text="No students here." />}
             {shown.map((r) => {
               const [label, variant] = CERTIFICATE_STATES[r.state]
-              const reviewable = canEdit && ['pending_approval', 'rejected', 'revoked'].includes(r.state)
+              const reviewable = canEdit && ['pending_approval', 'not_eligible', 'rejected', 'revoked'].includes(r.state)
               return (
                 <tr key={r.enrollmentId}>
                   <td>

@@ -238,3 +238,8 @@ export async function deleteStudyPlayer(url) {
     }),
   )
 }
+
+export async function fetchPatnaLocations(query = '') {
+  const qs = query ? `?q=${encodeURIComponent(query)}` : ''
+  return unwrap(await apiRequest(`/api/locations/patna${qs}`))
+}

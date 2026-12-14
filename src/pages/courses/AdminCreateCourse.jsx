@@ -18,7 +18,9 @@ import {
 } from 'lucide-react'
 import { Badge, Button, Card } from '@/components/ui'
 import { CourseMediaSection } from './CourseMediaSection'
-import { MAIN_CATEGORIES, SUB_CATEGORIES_BY_MAIN, fetchStudyCollections, getCategories, inferMainCategory, saveSkillCourse } from './coursesService'
+import CertificatePreviewCard from './CertificatePreviewCard'
+import PatnaLocalityDropdown from './PatnaLocalityDropdown'
+import { MAIN_CATEGORIES, SUB_CATEGORIES_BY_MAIN, fetchSkillMentors, fetchStudyCollections, getCategories, inferMainCategory, saveSkillCourse } from './coursesService'
 
 const SKILL_LEVELS = ['Beginner', 'Intermediate', 'Advanced', 'All Levels']
 const DURATION_PRESETS = [
@@ -65,6 +67,25 @@ const VIDEO_FORMATS = [
   },
 ]
 
+const CLASS_PATTERNS = [
+  'Mon–Fri (5 Days/Week)',
+  'MWF (Mon / Wed / Fri · 3 Days/Week)',
+  'TTS (Tue / Thu / Sat · 3 Days/Week)',
+  'All Week (Mon–Sat · 6 Days/Week)',
+  'Weekend Batch (Sat & Sun)',
+]
+
+const WEEKLY_TEST_OPTIONS = [
+  'Saturday (Test Only — No Class)',
+  'Sunday (Test Only — No Class)',
+  'Any Day in Week',
+  'No Weekly Test',
+]
+
+function buildGeneralizedSchedule(classPattern, weeklyTestDay) {
+  return [classPattern, weeklyTestDay ? `Test: ${weeklyTestDay}` : ''].filter(Boolean).join(' · ')
+}
+
 function parseDeliveryFromHardwareReq(raw) {
   const s = String(raw || '')
   let deliveryMode = 'online_recorded'
@@ -77,6 +98,9 @@ function parseDeliveryFromHardwareReq(raw) {
 
   const schedMatch = s.match(/Schedule:\s*([^|]+)/i)
   const scheduleNote = schedMatch ? schedMatch[1].trim() : ''
+
+  const matchedPattern = CLASS_PATTERNS.find((p) => scheduleNote.includes(p)) || CLASS_PATTERNS[0]
+  const matchedTest = WEEKLY_TEST_OPTIONS.find((t) => scheduleNote.includes(t)) || WEEKLY_TEST_OPTIONS[0]
 
   const areaMatch = s.match(/Area:\s*([^|]+)/i)
   const hybridArea = areaMatch ? areaMatch[1].trim() : 'Patna (All Areas)'
@@ -94,7 +118,17 @@ function parseDeliveryFromHardwareReq(raw) {
   const hwPart = parts.find((p) => !/^Mode:|^Videos:|^Schedule:|^Area:|^Access:/i.test(p))
   const hardwareNote = hwPart || (s.includes('|') ? '' : s) || 'Laptop or Desktop with min 8GB RAM (Windows / Mac), internet connection'
 
-  return { deliveryMode, livePlatform, scheduleNote, hybridArea, postExpiryAccess, recordedFormats, hardwareNote }
+  return {
+    deliveryMode,
+    livePlatform,
+    classPattern: matchedPattern,
+    weeklyTestDay: matchedTest,
+    scheduleNote: scheduleNote || buildGeneralizedSchedule(matchedPattern, matchedTest),
+    hybridArea,
+    postExpiryAccess,
+    recordedFormats,
+    hardwareNote,
+  }
 }
 
 function buildDeliveryHardwareReq({ deliveryMode, livePlatform, scheduleNote, hybridArea, postExpiryAccess, recordedFormats, hardwareNote }) {
@@ -135,7 +169,9 @@ export default function AdminCreateCourse() {
 
   const categories = getCategories()
   const [studyCollections, setStudyCollections] = useState([])
+  const [skillMentors, setSkillMentors] = useState([])
   const [loadingCollections, setLoadingCollections] = useState(true)
+  const [showCertPreview, setShowCertPreview] = useState(false)
   const [saving, setSaving] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
   const [successToast, setSuccessToast] = useState('')
@@ -159,6 +195,8 @@ export default function AdminCreateCourse() {
     toolsInput: editCourse?.toolsCovered ? editCourse.toolsCovered.join(', ') : 'Premiere Pro, CapCut, Runway AI, ElevenLabs',
     deliveryMode: initialDelivery.deliveryMode,
     livePlatform: initialDelivery.livePlatform,
+    classPattern: initialDelivery.classPattern,
+    weeklyTestDay: initialDelivery.weeklyTestDay,
     scheduleNote: initialDelivery.scheduleNote,
     hybridArea: initialDelivery.hybridArea,
     postExpiryAccess: initialDelivery.postExpiryAccess,
@@ -190,6 +228,9 @@ export default function AdminCreateCourse() {
       .then((docs) => setStudyCollections(docs || []))
       .catch(() => setStudyCollections([]))
       .finally(() => setLoadingCollections(false))
+    fetchSkillMentors()
+      .then((mentors) => setSkillMentors(Array.isArray(mentors) ? mentors : []))
+      .catch(() => setSkillMentors([]))
   }, [])
 
   const selectedCollection = studyCollections.find((c) => c.courseName === formData.studyCourseName)
@@ -394,13 +435,36 @@ export default function AdminCreateCourse() {
 
                 <div>
                   <label className="wf-label">Mentor / Instructor Name</label>
-                  <input
-                    type="text"
-                    className="wf-form-input"
-                    placeholder="e.g. Aditya Verma"
+                  <select
+                    className="wf-form-select"
                     value={formData.instructorName}
-                    onChange={(e) => setFormData({ ...formData, instructorName: e.target.value })}
-                  />
+                    onChange={(e) => {
+                      const chosenName = e.target.value
+                      const mentor = skillMentors.find((m) => m.name === chosenName)
+                      const nextBio = mentor
+                        ? (mentor.about || [mentor.qualification, mentor.primarySubject].filter(Boolean).join(' · '))
+                        : formData.instructorBio
+                      setFormData({
+                        ...formData,
+                        instructorName: chosenName,
+                        instructorBio: !formData.instructorBio.trim() && nextBio ? nextBio : formData.instructorBio,
+                      })
+                    }}
+                  >
+                    <option value="">
+                      {skillMentors.length === 0 ? 'No skill-based teachers found' : 'Select Skill-Based Mentor...'}
+                    </option>
+                    {formData.instructorName &&
+                      !skillMentors.some((m) => m.name === formData.instructorName) && (
+                        <option value={formData.instructorName}>{formData.instructorName}</option>
+                      )}
+                    {skillMentors.map((m) => (
+                      <option key={m.id} value={m.name}>
+                        {m.name}
+                        {m.primarySubject ? ` (${m.primarySubject})` : ''}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div>
@@ -531,23 +595,61 @@ export default function AdminCreateCourse() {
                     </select>
                   </div>
                   <div>
-                    <label className="wf-label">
-                      {formData.deliveryMode === 'hybrid'
-                        ? 'Offline + Online Class Schedule / Location'
-                        : 'Live Class Schedule / Timing'}
-                    </label>
-                    <input
-                      type="text"
-                      className="wf-form-input"
-                      placeholder={
-                        formData.deliveryMode === 'hybrid'
-                          ? 'e.g. Mon/Wed/Fri Offline (Patna) · Tue/Thu Online (Zoom)'
-                          : 'e.g. Sat & Sun 7:00 PM IST (Zoom)'
-                      }
-                      value={formData.scheduleNote}
-                      onChange={(e) => setFormData({ ...formData, scheduleNote: e.target.value })}
-                    />
+                    <label className="wf-label">Weekly Class Days</label>
+                    <select
+                      className="wf-form-select"
+                      value={formData.classPattern}
+                      onChange={(e) => {
+                        const nextPattern = e.target.value
+                        setFormData({
+                          ...formData,
+                          classPattern: nextPattern,
+                          scheduleNote: buildGeneralizedSchedule(nextPattern, formData.weeklyTestDay),
+                        })
+                      }}
+                    >
+                      {CLASS_PATTERNS.map((p) => (
+                        <option key={p} value={p}>{p}</option>
+                      ))}
+                    </select>
                   </div>
+                  <div>
+                    <label className="wf-label">Weekly Test Schedule</label>
+                    <select
+                      className="wf-form-select"
+                      value={formData.weeklyTestDay}
+                      onChange={(e) => {
+                        const nextTest = e.target.value
+                        setFormData({
+                          ...formData,
+                          weeklyTestDay: nextTest,
+                          scheduleNote: buildGeneralizedSchedule(formData.classPattern, nextTest),
+                        })
+                      }}
+                    >
+                      {WEEKLY_TEST_OPTIONS.map((t) => (
+                        <option key={t} value={t}>{t}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="wf-label">
+                    {formData.deliveryMode === 'hybrid'
+                      ? 'Generalized Schedule Summary (Shown on Student Dashboard & Course Page)'
+                      : 'Live Class & Test Schedule Summary'}
+                  </label>
+                  <input
+                    type="text"
+                    className="wf-form-input"
+                    placeholder="e.g. Mon–Fri (5 Days/Week) · Test: Saturday (Test Only — No Class)"
+                    value={formData.scheduleNote}
+                    onChange={(e) => setFormData({ ...formData, scheduleNote: e.target.value })}
+                  />
+                  <p style={{ margin: '4px 0 0', fontSize: 11.5, color: 'var(--color-muted-foreground)' }}>
+                    Keep this generalized (days &amp; weekly test). Exact batch timing (e.g. 5–6 PM) is customized when assigned to a teacher.
+                  </p>
                 </div>
 
                 {formData.deliveryMode === 'hybrid' && (
@@ -571,35 +673,11 @@ export default function AdminCreateCourse() {
                       </div>
                     </div>
                     <div>
-                      <label className="wf-label" style={{ color: '#78350f' }}>Allowed Offline Area / Localities *</label>
-                      <input
-                        type="text"
-                        className="wf-form-input"
-                        placeholder="e.g. Patna - Boring Road / Kankarbagh"
+                      <label className="wf-label" style={{ color: '#78350f' }}>Allowed Offline Area / Localities (Patna, Bihar) *</label>
+                      <PatnaLocalityDropdown
                         value={formData.hybridArea}
-                        onChange={(e) => setFormData({ ...formData, hybridArea: e.target.value })}
+                        onChange={(nextArea) => setFormData({ ...formData, hybridArea: nextArea })}
                       />
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                        {['Patna (All Areas)', 'Boring Road / SK Puri', 'Kankarbagh', 'Bailey Road / Danapur', 'Rajendra Nagar'].map((area) => (
-                          <button
-                            key={area}
-                            type="button"
-                            onClick={() => setFormData({ ...formData, hybridArea: area })}
-                            style={{
-                              padding: '3px 9px',
-                              borderRadius: 999,
-                              fontSize: 11.5,
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                              border: formData.hybridArea === area ? '1px solid #b45309' : '1px solid #fcd34d',
-                              background: formData.hybridArea === area ? '#fef3c7' : '#ffffff',
-                              color: '#92400e',
-                            }}
-                          >
-                            {area}
-                          </button>
-                        ))}
-                      </div>
                     </div>
                   </div>
                 )}
@@ -949,31 +1027,67 @@ export default function AdminCreateCourse() {
                 />
               </div>
 
-              <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={formData.certificateIncluded}
-                  onChange={(e) => setFormData({ ...formData, certificateIncluded: e.target.checked })}
-                  style={{ width: 17, height: 17 }}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={formData.certificateIncluded}
+                    onChange={(e) => setFormData({ ...formData, certificateIncluded: e.target.checked })}
+                    style={{ width: 17, height: 17 }}
+                  />
+                  <Award size={17} style={{ color: 'var(--color-primary)' }} />
+                  Includes Certificate of Completion
+                </label>
+
+                {formData.certificateIncluded && (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() => setShowCertPreview((p) => !p)}
+                  >
+                    {showCertPreview ? 'Hide Certificate Preview' : 'Preview Certificate'}
+                  </Button>
+                )}
+              </div>
+
+              {formData.certificateIncluded && showCertPreview && (
+                <CertificatePreviewCard
+                  courseTitle={formData.title}
+                  instructorName={formData.instructorName}
+                  durationLabel={formData.durationLabel}
                 />
-                <Award size={17} style={{ color: 'var(--color-primary)' }} />
-                Includes Certificate of Completion
-              </label>
+              )}
 
               {formData.certificateIncluded && (
-                <div>
-                  <label className="wf-label">Minimum quiz score for certificate (%)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    className="wf-form-input"
-                    value={formData.certificateMinQuizScore}
-                    onChange={(e) => setFormData({ ...formData, certificateMinQuizScore: e.target.value })}
-                  />
-                  <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--color-muted-foreground)' }}>
-                    0 = no quiz requirement. The student must always complete 100% of the course.
-                  </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      background: '#eff6ff',
+                      border: '1px solid #bfdbfe',
+                      fontSize: 12,
+                      color: '#1e3a8a',
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    <strong>Admin-Controlled Certificate Issuance:</strong> Certificates are never auto-issued. Admin manually reviews each student&apos;s course completion, quizzes, questions, and test performance in the <strong>Certificates</strong> tab before issuing.
+                  </div>
+                  <div>
+                    <label className="wf-label">Recommended Quiz Benchmark (%) — Admin Review Guideline</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      className="wf-form-input"
+                      value={formData.certificateMinQuizScore}
+                      onChange={(e) => setFormData({ ...formData, certificateMinQuizScore: e.target.value })}
+                    />
+                    <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--color-muted-foreground)' }}>
+                      0 = no benchmark. Final eligibility and approval always remain under manual Admin control.
+                    </p>
+                  </div>
                 </div>
               )}
             </div>

@@ -238,6 +238,11 @@ export function deleteCourse(courseId) {
   return updated
 }
 
+export async function fetchSkillMentors() {
+  const res = await apiRequest('/api/courses/mentors')
+  return res?.data?.mentors || res?.mentors || []
+}
+
 export function getCategories() {
   try {
     const saved = localStorage.getItem(CATEGORIES_STORAGE_KEY)
