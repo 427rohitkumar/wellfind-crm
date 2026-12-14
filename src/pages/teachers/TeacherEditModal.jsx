@@ -109,31 +109,82 @@ export function TeacherEditModal({
     onClose()
   }
 
+  const isNewDraft = teacher.name === 'New Teacher Candidate'
+
+  const labelStyle = {
+    display: 'block',
+    fontSize: 12,
+    fontWeight: 600,
+    color: '#334155',
+    marginBottom: 6,
+  }
+
+  const sectionHeaderStyle = {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 8,
+    fontSize: 11.5,
+    fontWeight: 700,
+    textTransform: 'uppercase',
+    letterSpacing: '0.06em',
+    color: '#475569',
+    margin: 0,
+  }
+
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent size="lg">
+      <DialogContent size="lg" style={{ maxWidth: 820, width: '95vw' }}>
         <form onSubmit={handleSubmit}>
           <DialogHeader
-            title="Edit Teacher Profile & Status"
-            description={`Update credentials, fee records, and verification status for ${teacher.name}`}
+            title={isNewDraft ? 'Add Teacher Profile' : 'Edit Teacher Profile & Status'}
+            description={
+              isNewDraft
+                ? 'Fill in the teacher’s profile, subject, and verification status.'
+                : `Update credentials, fee records, and verification status for ${teacher.name}`
+            }
             action={<DialogClose />}
           />
 
-          <DialogBody className="space-y-6 max-h-[75vh] overflow-y-auto pr-1">
+          <DialogBody
+            style={{
+              maxHeight: '72vh',
+              overflowY: 'auto',
+              padding: '18px 24px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 20,
+            }}
+          >
             {/* Status Quick Management Cards */}
-            <div className="p-4 rounded-xl border border-primary/20 bg-primary/5 space-y-4">
-              <h4 className="text-xs font-semibold text-primary uppercase tracking-wider flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-primary" /> Status Management (Live UI Update)
+            <div
+              style={{
+                padding: 16,
+                borderRadius: 12,
+                border: '1px solid #bfdbfe',
+                background: '#f0f7ff',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 12,
+              }}
+            >
+              <h4 style={{ ...sectionHeaderStyle, color: '#1d4ed8' }}>
+                <ShieldCheck size={15} color="#2563eb" />
+                <span>Status Management (Live UI Update)</span>
               </h4>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+                  gap: 12,
+                }}
+              >
                 {/* Registration Fee Status */}
                 <div>
-                  <label className="text-xs font-medium text-foreground block mb-1">
-                    Registration Fee
-                  </label>
+                  <label style={labelStyle}>Registration Fee</label>
                   <select
-                    className="select w-full text-xs"
+                    className="select w-full"
+                    style={{ width: '100%', fontSize: 13 }}
                     value={formData.registrationFeeStatus}
                     onChange={(e) => handleChange('registrationFeeStatus', e.target.value)}
                   >
@@ -147,11 +198,10 @@ export function TeacherEditModal({
 
                 {/* KYC Status */}
                 <div>
-                  <label className="text-xs font-medium text-foreground block mb-1">
-                    KYC Status
-                  </label>
+                  <label style={labelStyle}>KYC Status</label>
                   <select
-                    className="select w-full text-xs"
+                    className="select w-full"
+                    style={{ width: '100%', fontSize: 13 }}
                     value={formData.kycStatus}
                     onChange={(e) => handleChange('kycStatus', e.target.value)}
                   >
@@ -165,11 +215,10 @@ export function TeacherEditModal({
 
                 {/* Allocation Status */}
                 <div>
-                  <label className="text-xs font-medium text-foreground block mb-1">
-                    Student Allocation
-                  </label>
+                  <label style={labelStyle}>Student Allocation</label>
                   <select
-                    className="select w-full text-xs"
+                    className="select w-full"
+                    style={{ width: '100%', fontSize: 13 }}
                     value={formData.allocationStatus}
                     onChange={(e) => handleChange('allocationStatus', e.target.value)}
                   >
@@ -183,11 +232,10 @@ export function TeacherEditModal({
 
                 {/* Account Status */}
                 <div>
-                  <label className="text-xs font-medium text-foreground block mb-1">
-                    Account Status
-                  </label>
+                  <label style={labelStyle}>Account Status</label>
                   <select
-                    className="select w-full text-xs"
+                    className="select w-full"
+                    style={{ width: '100%', fontSize: 13 }}
                     value={formData.accountStatus}
                     onChange={(e) => handleChange('accountStatus', e.target.value)}
                   >
@@ -202,33 +250,40 @@ export function TeacherEditModal({
             </div>
 
             {/* Teacher Profile Information */}
-            <div className="space-y-4">
-              <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                <User className="w-4 h-4 text-primary" /> Profile & Contact Details
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <h4 style={sectionHeaderStyle}>
+                <User size={15} color="#2563eb" />
+                <span>Profile & Contact Details</span>
               </h4>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                  gap: 14,
+                }}
+              >
                 <div>
-                  <label className="text-xs font-medium text-foreground block mb-1">
-                    Full Name <span className="text-danger">*</span>
+                  <label style={labelStyle}>
+                    Full Name <span style={{ color: '#dc2626' }}>*</span>
                   </label>
                   <input
                     type="text"
-                    className="input w-full text-sm"
+                    className="input w-full"
+                    style={{ width: '100%', fontSize: 13.5 }}
                     value={formData.name}
                     onChange={(e) => handleChange('name', e.target.value)}
                     placeholder="e.g. Dr. Debabrata Banerjee"
                   />
-                  {errors.name && <p className="text-xs text-danger mt-1">{errors.name}</p>}
+                  {errors.name && <p style={{ fontSize: 11.5, color: '#dc2626', marginTop: 4 }}>{errors.name}</p>}
                 </div>
 
                 <div>
-                  <label className="text-xs font-medium text-foreground block mb-1">
-                    Email Address
-                  </label>
+                  <label style={labelStyle}>Email Address</label>
                   <input
                     type="email"
-                    className="input w-full text-sm"
+                    className="input w-full"
+                    style={{ width: '100%', fontSize: 13.5 }}
                     value={formData.email}
                     onChange={(e) => handleChange('email', e.target.value)}
                     placeholder="e.g. teacher@example.com"
@@ -236,42 +291,43 @@ export function TeacherEditModal({
                 </div>
 
                 <div>
-                  <label className="text-xs font-medium text-foreground block mb-1">
-                    Mobile Number <span className="text-danger">*</span>
+                  <label style={labelStyle}>
+                    Mobile Number <span style={{ color: '#dc2626' }}>*</span>
                   </label>
                   <input
                     type="text"
-                    className="input w-full text-sm"
+                    className="input w-full"
+                    style={{ width: '100%', fontSize: 13.5 }}
                     value={formData.mobile}
                     onChange={(e) => handleChange('mobile', e.target.value)}
                     placeholder="e.g. +91 98301 24510"
                   />
-                  {errors.mobile && <p className="text-xs text-danger mt-1">{errors.mobile}</p>}
+                  {errors.mobile && <p style={{ fontSize: 11.5, color: '#dc2626', marginTop: 4 }}>{errors.mobile}</p>}
                 </div>
 
                 <div>
-                  <label className="text-xs font-medium text-foreground block mb-1">
-                    Primary Subject <span className="text-danger">*</span>
+                  <label style={labelStyle}>
+                    Primary Subject <span style={{ color: '#dc2626' }}>*</span>
                   </label>
                   <input
                     type="text"
-                    className="input w-full text-sm"
+                    className="input w-full"
+                    style={{ width: '100%', fontSize: 13.5 }}
                     value={formData.primarySubject}
                     onChange={(e) => handleChange('primarySubject', e.target.value)}
                     placeholder="e.g. Mathematics"
                   />
                   {errors.primarySubject && (
-                    <p className="text-xs text-danger mt-1">{errors.primarySubject}</p>
+                    <p style={{ fontSize: 11.5, color: '#dc2626', marginTop: 4 }}>{errors.primarySubject}</p>
                   )}
                 </div>
 
                 <div>
-                  <label className="text-xs font-medium text-foreground block mb-1">
-                    Highest Qualification
-                  </label>
+                  <label style={labelStyle}>Highest Qualification</label>
                   <input
                     type="text"
-                    className="input w-full text-sm"
+                    className="input w-full"
+                    style={{ width: '100%', fontSize: 13.5 }}
                     value={formData.qualification}
                     onChange={(e) => handleChange('qualification', e.target.value)}
                     placeholder="e.g. M.Sc. Physics (1st Class), B.Ed."
@@ -279,53 +335,49 @@ export function TeacherEditModal({
                 </div>
 
                 <div>
-                  <label className="text-xs font-medium text-foreground block mb-1">
-                    Experience (Years)
-                  </label>
+                  <label style={labelStyle}>Experience (Years)</label>
                   <input
                     type="number"
                     min="0"
                     max="50"
-                    className="input w-full text-sm"
+                    className="input w-full"
+                    style={{ width: '100%', fontSize: 13.5 }}
                     value={formData.experienceYears}
                     onChange={(e) => handleChange('experienceYears', e.target.value)}
                     placeholder="e.g. 8"
                   />
                 </div>
 
-                <div className="sm:col-span-2">
-                  <label className="text-xs font-medium text-foreground block mb-1">
-                    Target Class Levels
-                  </label>
+                <div>
+                  <label style={labelStyle}>Target Class Levels</label>
                   <input
                     type="text"
-                    className="input w-full text-sm"
+                    className="input w-full"
+                    style={{ width: '100%', fontSize: 13.5 }}
                     value={formData.classLevels}
                     onChange={(e) => handleChange('classLevels', e.target.value)}
-                    placeholder="e.g. Classes 9–12 (CBSE, ICSE), JEE Advanced"
+                    placeholder="e.g. Classes 9–12 (CBSE, ICSE)"
                   />
                 </div>
 
-                <div className="sm:col-span-2">
-                  <label className="text-xs font-medium text-foreground block mb-1">
-                    Teaching Locality
-                  </label>
+                <div>
+                  <label style={labelStyle}>Teaching Locality</label>
                   <input
                     type="text"
-                    className="input w-full text-sm"
+                    className="input w-full"
+                    style={{ width: '100%', fontSize: 13.5 }}
                     value={formData.locality}
                     onChange={(e) => handleChange('locality', e.target.value)}
-                    placeholder="e.g. Salt Lake, Sector 2, Kolkata"
+                    placeholder="e.g. Boring Road, Kankarbagh, Patna"
                   />
                 </div>
 
-                <div className="sm:col-span-2">
-                  <label className="text-xs font-medium text-foreground block mb-1">
-                    Teaching Availability
-                  </label>
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label style={labelStyle}>Teaching Availability</label>
                   <input
                     type="text"
-                    className="input w-full text-sm"
+                    className="input w-full"
+                    style={{ width: '100%', fontSize: 13.5 }}
                     value={formData.availability}
                     onChange={(e) => handleChange('availability', e.target.value)}
                     placeholder="e.g. Mon-Fri: 5:00 PM – 8:30 PM, Weekends: Morning"
@@ -335,40 +387,45 @@ export function TeacherEditModal({
             </div>
 
             {/* Fee & KYC Extra Details */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-border">
+            <div
+              style={{
+                paddingTop: 16,
+                borderTop: '1px solid #e2e8f0',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                gap: 14,
+              }}
+            >
               <div>
-                <label className="text-xs font-medium text-foreground block mb-1">
-                  Registration Fee Amount (₹)
-                </label>
+                <label style={labelStyle}>Registration Fee Amount (₹)</label>
                 <input
                   type="number"
                   min="0"
-                  className="input w-full text-sm"
+                  className="input w-full"
+                  style={{ width: '100%', fontSize: 13.5 }}
                   value={formData.registrationFeeAmount}
                   onChange={(e) => handleChange('registrationFeeAmount', e.target.value)}
                 />
               </div>
 
               <div>
-                <label className="text-xs font-medium text-foreground block mb-1">
-                  Transaction Reference
-                </label>
+                <label style={labelStyle}>Transaction Reference</label>
                 <input
                   type="text"
-                  className="input w-full text-sm font-mono"
+                  className="input w-full"
+                  style={{ width: '100%', fontSize: 13.5, fontFamily: 'monospace' }}
                   value={formData.transactionRef}
                   onChange={(e) => handleChange('transactionRef', e.target.value)}
                   placeholder="e.g. TXN_WF_20260112_8491"
                 />
               </div>
 
-              <div className="sm:col-span-2">
-                <label className="text-xs font-medium text-foreground block mb-1">
-                  KYC Review Notes & Audit Comments
-                </label>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={labelStyle}>KYC Review Notes & Audit Comments</label>
                 <textarea
                   rows="2"
-                  className="textarea w-full text-sm"
+                  className="textarea w-full"
+                  style={{ width: '100%', fontSize: 13.5 }}
                   value={formData.kycReviewNotes}
                   onChange={(e) => handleChange('kycReviewNotes', e.target.value)}
                   placeholder="Add administrative review notes regarding ID and qualifications..."
@@ -382,8 +439,8 @@ export function TeacherEditModal({
               Cancel
             </Button>
             <Button variant="primary" type="submit">
-              <Save className="w-4 h-4 mr-1.5" />
-              Save Changes
+              <Save size={15} style={{ marginRight: 6 }} />
+              {isNewDraft ? 'Save Teacher' : 'Save Changes'}
             </Button>
           </DialogFooter>
         </form>

@@ -492,7 +492,20 @@ export default function Teachers() {
 
       <div className="page__body">
         {/* Category Tabs: All | Normal Teacher | Skill-Based Teacher */}
-        <div className="flex flex-wrap items-center gap-2 mb-4">
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 8,
+            marginBottom: 16,
+            padding: 4,
+            borderRadius: 12,
+            background: '#f8fafc',
+            border: '1px solid #e2e8f0',
+            width: 'fit-content',
+          }}
+        >
           {[
             { id: 'all', label: 'All Teachers', count: teachers.length },
             { id: 'normal', label: 'Normal Teachers (Tuition)', count: teachers.filter((t) => t.teacherCategory !== 'skill_based').length },
@@ -508,17 +521,37 @@ export default function Teachers() {
                   setCurrentPage(1)
                   clearSelection()
                 }}
-                className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold border transition ${
-                  active
-                    ? 'bg-primary text-white border-primary shadow-sm'
-                    : 'bg-white text-foreground border-border hover:bg-muted'
-                }`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '7px 14px',
+                  borderRadius: 9,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  border: active ? '1px solid #0f172a' : '1px solid transparent',
+                  background: active ? '#0f172a' : 'transparent',
+                  color: active ? '#ffffff' : '#475569',
+                  boxShadow: active ? '0 1px 3px rgba(15, 23, 42, 0.16)' : 'none',
+                  transition: 'all 150ms ease',
+                }}
               >
                 <span>{tab.label}</span>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                    active ? 'bg-white/20 text-white' : 'bg-muted text-muted-foreground'
-                  }`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minWidth: 22,
+                    height: 20,
+                    padding: '0 7px',
+                    borderRadius: 999,
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    background: active ? 'rgba(255, 255, 255, 0.18)' : '#e2e8f0',
+                    color: active ? '#ffffff' : '#334155',
+                  }}
                 >
                   {tab.count}
                 </span>
