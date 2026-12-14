@@ -13,6 +13,18 @@ import { inputCls, useLoad } from './useLoad'
 import { ROLE_LABELS, ROLE_SUMMARY, STAFF_ROLES } from '@/services/roles'
 import { CLASS_OPTIONS } from './studyMaterialsData'
 import { useAuth } from '@/hooks/useAuth'
+import { fetchCourses } from '@/pages/courses/coursesService'
+
+const SKILL_ROLE_PRESETS = [
+  'Video Editor',
+  'Editor',
+  'Coder',
+  'Programmer',
+  'Web Developer',
+  'Graphic Designer',
+  'Data Analyst',
+  'Digital Marketer',
+]
 
 const KIDS_CLASSES = ['Nursery', 'LKG', 'UKG']
 const ACADEMIC_CLASSES = ['Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10']
@@ -488,6 +500,7 @@ function UserForm({ user, onClose, onSaved }) {
       ...rawRoles.map((r) => (typeof r === 'object' && r ? r.value || r.role || r.id : r)),
     ].filter(Boolean))
   )
+  const initialTeacherProfile = user?.teacherProfile || null
   const [form, setForm] = useState({
     email: user?.email || '',
     password: '',
@@ -496,10 +509,54 @@ function UserForm({ user, onClose, onSaved }) {
     contentClasses: Array.isArray(user?.contentClasses) ? user.contentClasses : [],
     status: user?.status || 'active',
     waiveRegistrationFee: true,
+    teacherCategory: initialTeacherProfile?.teacherCategory || 'normal',
+    skillTrack: initialTeacherProfile?.skillTrack || 'IT',
+    skills: Array.isArray(initialTeacherProfile?.skills) ? initialTeacherProfile.skills : [],
+    customSkills: '',
+    assignedSkillCourseIds: Array.isArray(initialTeacherProfile?.assignedSkillCourseIds)
+      ? initialTeacherProfile.assignedSkillCourseIds.map(String)
+      : [],
   })
+  const [skillCourses, setSkillCourses] = useState(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+
+  const hasTeacherRole = form.role === 'teacher' || form.roles.includes('teacher')
+  const loadingCourses = hasTeacherRole && form.teacherCategory === 'skill_based' && skillCourses === null
+  useEffect(() => {
+    if (!hasTeacherRole || form.teacherCategory !== 'skill_based' || skillCourses !== null) return
+    let ignore = false
+    fetchCourses()
+      .then((res) => {
+        if (!ignore) setSkillCourses(Array.isArray(res) ? res : res?.docs || [])
+      })
+      .catch(() => {
+        if (!ignore) setSkillCourses([])
+      })
+    return () => {
+      ignore = true
+    }
+  }, [hasTeacherRole, form.teacherCategory, skillCourses])
+
+  const toggleSkillPreset = (skill) => {
+    setForm((f) => ({
+      ...f,
+      skills: f.skills.includes(skill)
+        ? f.skills.filter((s) => s !== skill)
+        : [...f.skills, skill],
+    }))
+  }
+
+  const toggleSkillCourse = (cid) => {
+    const key = String(cid)
+    setForm((f) => ({
+      ...f,
+      assignedSkillCourseIds: f.assignedSkillCourseIds.includes(key)
+        ? f.assignedSkillCourseIds.filter((id) => id !== key)
+        : [...f.assignedSkillCourseIds, key],
+    }))
+  }
 
   const toggleAssignedRole = (r) => {
     setForm((f) => {
@@ -547,23 +604,53 @@ function UserForm({ user, onClose, onSaved }) {
     try {
       const finalRoles = Array.from(new Set([form.role, ...form.roles])).filter(Boolean)
       const finalClasses = finalRoles.includes('content_manager') ? form.contentClasses : []
+      const extraSkills = String(form.customSkills || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+      const mergedSkills = Array.from(new Set([...form.skills, ...extraSkills]))
+      if (finalRoles.includes('teacher') && form.teacherCategory === 'skill_based' && mergedSkills.length === 0) {
+        setSaving(false)
+        return setError('Select at least one skill role (e.g. Video Editor, Coder, Programmer).')
+      }
+      const teacherConfig = finalRoles.includes('teacher')
+        ? {
+            teacherCategory: form.teacherCategory,
+            ...(form.teacherCategory === 'skill_based'
+              ? {
+                  skillTrack: form.skillTrack,
+                  skills: mergedSkills,
+                  assignedSkillCourseIds: form.assignedSkillCourseIds,
+                }
+              : {}),
+          }
+        : undefined
       if (editing) {
         const isAdminTeacher = finalRoles.includes('teacher') && finalRoles.some((r) => r !== 'teacher' && r !== 'student')
-        await updateUser(user.id, {
+        const res = await updateUser(user.id, {
           email: form.email.trim(),
           role: form.role,
           roles: finalRoles,
           contentClasses: finalClasses,
           status: form.status,
           ...(isAdminTeacher ? { waiveRegistrationFee: form.waiveRegistrationFee } : {}),
+          ...(teacherConfig ? { teacherConfig } : {}),
         })
-        onSaved('User updated.', { ...user, role: form.role, roles: finalRoles, contentClasses: finalClasses, status: form.status })
+        onSaved('User updated.', {
+          ...user,
+          role: form.role,
+          roles: finalRoles,
+          contentClasses: finalClasses,
+          status: form.status,
+          ...(res?.user?.teacherProfile ? { teacherProfile: res.user.teacherProfile } : {}),
+        })
       } else {
         await createUser({
           ...form,
           email: form.email.trim(),
           roles: finalRoles,
           contentClasses: finalClasses,
+          ...(teacherConfig ? { teacherConfig } : {}),
         })
         onSaved('User created.')
       }
@@ -575,9 +662,7 @@ function UserForm({ user, onClose, onSaved }) {
   }, [editing, form, onSaved, user])
 
   const hasStudentRole = form.role === 'student' || form.roles.includes('student')
-  const selectableRoles = editing
-    ? ['super_admin', ...STAFF_ROLES, 'teacher', ...(hasStudentRole ? ['student'] : [])]
-    : ['super_admin', ...STAFF_ROLES]
+  const selectableRoles = ['super_admin', ...STAFF_ROLES, 'teacher', ...(hasStudentRole ? ['student'] : [])]
 
   return (
     <Modal title={editing ? 'Edit user' : 'New user'} onClose={onClose}>
@@ -601,12 +686,10 @@ function UserForm({ user, onClose, onSaved }) {
                   <option key={r} value={r}>{ROLE_LABELS[r]}</option>
                 ))}
               </optgroup>
-              {editing && (
-                <optgroup label="Portals">
-                  <option value="teacher">{ROLE_LABELS.teacher}</option>
-                  {hasStudentRole && <option value="student">{ROLE_LABELS.student}</option>}
-                </optgroup>
-              )}
+              <optgroup label="Portals">
+                <option value="teacher">{ROLE_LABELS.teacher}</option>
+                {hasStudentRole && <option value="student">{ROLE_LABELS.student}</option>}
+              </optgroup>
             </select>
           </FormRow>
           <FormRow label="Status">
@@ -653,6 +736,166 @@ function UserForm({ user, onClose, onSaved }) {
             })}
           </div>
         </div>
+
+        {/* Teacher Type & Skill-Based Assignment (when Teacher role is checked) */}
+        {hasTeacherRole && (
+          <div
+            style={{
+              marginTop: 8,
+              marginBottom: 12,
+              padding: '12px 14px',
+              background: '#f8fafc',
+              borderRadius: 8,
+              border: '1px solid #cbd5e1',
+            }}
+          >
+            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+              Teacher Type:
+            </label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8, marginBottom: form.teacherCategory === 'skill_based' ? 12 : 0 }}>
+              {[
+                { id: 'normal', title: 'Normal Teacher', sub: 'Home tuition (UKG – Class 10)' },
+                { id: 'skill_based', title: 'Skill-Based Teacher', sub: 'Skill courses (Coding, Video Editing, etc.)' },
+              ].map((opt) => {
+                const active = form.teacherCategory === opt.id
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setForm((f) => ({ ...f, teacherCategory: opt.id }))}
+                    style={{
+                      textAlign: 'left',
+                      padding: '8px 12px',
+                      borderRadius: 8,
+                      cursor: 'pointer',
+                      border: active ? '1.5px solid #2563eb' : '1px solid #cbd5e1',
+                      background: active ? '#eff6ff' : '#ffffff',
+                    }}
+                  >
+                    <div style={{ fontSize: 12.5, fontWeight: 700, color: active ? '#1d4ed8' : '#0f172a' }}>
+                      {opt.title}
+                    </div>
+                    <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>{opt.sub}</div>
+                  </button>
+                )
+              })}
+            </div>
+
+            {form.teacherCategory === 'skill_based' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 10, borderTop: '1px solid #e2e8f0' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                    Skill Track:
+                  </label>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {['IT', 'Non-IT', 'Both'].map((track) => {
+                      const active = form.skillTrack === track
+                      return (
+                        <button
+                          key={track}
+                          type="button"
+                          onClick={() => setForm((f) => ({ ...f, skillTrack: track }))}
+                          style={{
+                            fontSize: 11.5,
+                            fontWeight: 600,
+                            padding: '4px 12px',
+                            borderRadius: 999,
+                            cursor: 'pointer',
+                            border: active ? '1px solid #2563eb' : '1px solid #cbd5e1',
+                            background: active ? '#2563eb' : '#ffffff',
+                            color: active ? '#ffffff' : '#334155',
+                          }}
+                        >
+                          {track}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                    Skill Role / Specialization:
+                  </label>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                    {SKILL_ROLE_PRESETS.map((skill) => {
+                      const active = form.skills.includes(skill)
+                      return (
+                        <button
+                          key={skill}
+                          type="button"
+                          onClick={() => toggleSkillPreset(skill)}
+                          style={{
+                            fontSize: 11.5,
+                            fontWeight: 600,
+                            padding: '4px 10px',
+                            borderRadius: 999,
+                            cursor: 'pointer',
+                            border: active ? '1px solid #0f766e' : '1px solid #cbd5e1',
+                            background: active ? '#ccfbf1' : '#ffffff',
+                            color: active ? '#0f766e' : '#334155',
+                          }}
+                        >
+                          {active ? '✓ ' : '+ '}
+                          {skill}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <input
+                    type="text"
+                    className={inputCls}
+                    placeholder="Other skills (comma-separated, e.g. Premiere Pro, React, Python)"
+                    value={form.customSkills}
+                    onChange={set('customSkills')}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                    Assign Skill Courses (Optional):
+                  </label>
+                  {loadingCourses ? (
+                    <div style={{ fontSize: 12, color: '#64748b' }}>Loading courses…</div>
+                  ) : !skillCourses || skillCourses.length === 0 ? (
+                    <div style={{ fontSize: 12, color: '#64748b' }}>No skill courses found.</div>
+                  ) : (
+                    <div style={{ maxHeight: 130, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 6 }}>
+                      {skillCourses.map((c) => {
+                        const checked = form.assignedSkillCourseIds.includes(String(c.id))
+                        return (
+                          <label
+                            key={c.id}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 6,
+                              fontSize: 12,
+                              padding: '5px 8px',
+                              borderRadius: 6,
+                              cursor: 'pointer',
+                              background: checked ? 'rgba(37, 99, 235, 0.08)' : '#ffffff',
+                              border: checked ? '1px solid rgba(37, 99, 235, 0.3)' : '1px solid #e2e8f0',
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleSkillCourse(c.id)}
+                            />
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {c.title}
+                            </span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Admin-Teacher 1-Year Registration Fee Waiver */}
         {editing && form.roles.includes('teacher') && form.roles.some((r) => r !== 'teacher' && r !== 'student') && (
