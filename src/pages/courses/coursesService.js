@@ -243,6 +243,21 @@ export async function fetchSkillMentors() {
   return res?.data?.mentors || res?.mentors || []
 }
 
+export async function generateCourseReviewLink(enrollmentId) {
+  const res = await apiRequest(`/api/courses/enrollments/${enrollmentId}/review-link`, {
+    method: 'POST',
+  })
+  return res?.data || res
+}
+
+export async function toggleEnrollmentTestMode(enrollmentId, isTestRecord) {
+  const res = await apiRequest(`/api/courses/enrollments/${enrollmentId}/test-mode`, {
+    method: 'PATCH',
+    body: { isTestRecord },
+  })
+  return res?.data || res
+}
+
 export function getCategories() {
   try {
     const saved = localStorage.getItem(CATEGORIES_STORAGE_KEY)

@@ -495,7 +495,16 @@ export default function AdminCreateCourse() {
           </Card>
 
           {/* Step 2: Thumbnail & Intro Video */}
-          <CourseMediaSection formData={formData} setFormData={setFormData} />
+          <CourseMediaSection
+            thumbnail={formData.thumbnail}
+            setThumbnail={(thumbnail) => setFormData((prev) => ({ ...prev, thumbnail }))}
+            introVideoUrl={formData.introVideoUrl}
+            setIntroVideoUrl={(introVideoUrl) => setFormData((prev) => ({ ...prev, introVideoUrl }))}
+            introVideoSource={formData.introVideoSource}
+            setIntroVideoSource={(introVideoSource) => setFormData((prev) => ({ ...prev, introVideoSource }))}
+            introVideoDuration={formData.introVideoDuration}
+            setIntroVideoDuration={(introVideoDuration) => setFormData((prev) => ({ ...prev, introVideoDuration }))}
+          />
 
           {/* Step 3: Course Delivery Mode & Recorded Video Format */}
           <Card style={{ padding: 24 }}>

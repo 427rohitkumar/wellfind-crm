@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { Badge, Button, Card, Chart } from '@/components/ui'
 import { PageLoader } from '@/components/ui/Loaders'
-import { fetchCourseAnalytics, inferMainCategory } from './coursesService'
+import { fetchCourseAnalytics, inferMainCategory, toggleEnrollmentTestMode } from './coursesService'
 
 const formatDate = (iso) => {
   if (!iso) return '—'
@@ -32,6 +32,7 @@ export default function AdminCourseAnalytics() {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [testBusyId, setTestBusyId] = useState(null)
   const [trackTab, setTrackTab] = useState('all') // 'all' | 'IT' | 'Non-IT'
   const [categoryTab, setCategoryTab] = useState('all')
   const [viewTab, setViewTab] = useState('breakdown') // 'breakdown' | 'enrollments' | 'categories'
@@ -139,7 +140,7 @@ export default function AdminCourseAnalytics() {
     const activeStudents = filteredCourses.reduce((s, c) => s + (c.analytics?.activeStudents || 0), 0)
     const expiredStudents = filteredCourses.reduce((s, c) => s + (c.analytics?.expiredStudents || 0), 0)
     const totalRevenue = filteredCourses.reduce((s, c) => s + (c.analytics?.totalRevenue || 0), 0)
-    const pendingPayments = filteredEnrollments.filter((e) => e.paymentStatus !== 'paid').length
+    const pendingPayments = filteredEnrollments.filter((e) => e.paymentStatus !== 'paid' && !e.isTestRecord).length
     return {
       totalCourses,
       publishedCourses,
@@ -186,7 +187,7 @@ export default function AdminCourseAnalytics() {
       months.push({ ym, label, revenue: 0, enrollments: 0 })
     }
     for (const enr of filteredEnrollments) {
-      if (enr.paymentStatus !== 'paid') continue
+      if (enr.paymentStatus !== 'paid' || enr.isTestRecord) continue
       const dt = enr.purchasedAt ? new Date(enr.purchasedAt) : null
       if (!dt || Number.isNaN(dt.getTime())) continue
       const ym = dt.toISOString().slice(0, 7)
@@ -422,7 +423,12 @@ export default function AdminCourseAnalytics() {
           <div>
             <small>Gross Online Revenue</small>
             <b>{inr(kpis.totalRevenue)}</b>
-            <span>Verified collections</span>
+            <span>
+              Verified collections
+              {(data?.testSummary?.testRevenue || 0) > 0 && (
+                <> · Excl. {inr(data.testSummary.testRevenue)} test</>
+              )}
+            </span>
           </div>
         </div>
       </div>
@@ -642,20 +648,24 @@ export default function AdminCourseAnalytics() {
                   <th style={{ textAlign: 'left' }}>Purchased On</th>
                   <th style={{ textAlign: 'left' }}>Plan Expires</th>
                   <th style={{ textAlign: 'center' }}>Payment</th>
+                  <th style={{ textAlign: 'right' }}>Test Mode</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredEnrollments.length === 0 ? (
                   <tr>
-                    <td colSpan={8} style={{ textAlign: 'center', padding: 32, color: 'var(--color-muted-foreground)' }}>
+                    <td colSpan={9} style={{ textAlign: 'center', padding: 32, color: 'var(--color-muted-foreground)' }}>
                       No student enrollments match this filter.
                     </td>
                   </tr>
                 ) : (
                   filteredEnrollments.map((enr) => (
-                    <tr key={enr.id}>
+                    <tr key={enr.id} style={enr.isTestRecord ? { background: '#fffbeb' } : undefined}>
                       <td>
-                        <div style={{ fontWeight: 600, fontSize: 13 }}>{enr.studentName}</div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <span style={{ fontWeight: 600, fontSize: 13 }}>{enr.studentName}</span>
+                          {enr.isTestRecord && <Badge size="xs" variant="warning">Test Student</Badge>}
+                        </div>
                         <div style={{ fontSize: 11.5, color: 'var(--color-muted-foreground)' }}>
                           {enr.studentEmail}{enr.studentPhone ? ` · ${enr.studentPhone}` : ''}
                         </div>
@@ -737,6 +747,28 @@ export default function AdminCourseAnalytics() {
                             enr.paymentStatus
                           )}
                         </Badge>
+                      </td>
+                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <Button
+                          size="xs"
+                          variant={enr.isTestRecord ? 'primary' : 'outline'}
+                          loading={testBusyId === enr.id}
+                          style={enr.isTestRecord ? { background: '#d97706', borderColor: '#b45309' } : undefined}
+                          onClick={async () => {
+                            setTestBusyId(enr.id)
+                            try {
+                              await toggleEnrollmentTestMode(enr.id, !enr.isTestRecord)
+                              const fresh = await fetchCourseAnalytics()
+                              setData(fresh)
+                            } catch (err) {
+                              alert(err?.message || 'Could not update test mode.')
+                            } finally {
+                              setTestBusyId(null)
+                            }
+                          }}
+                        >
+                          {enr.isTestRecord ? 'Test (Undo)' : 'Mark as Test'}
+                        </Button>
                       </td>
                     </tr>
                   ))

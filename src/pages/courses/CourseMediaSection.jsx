@@ -40,7 +40,9 @@ export function CourseMediaSection({
   setIntroVideoDuration,
 }) {
   const [thumbnailUploading, setThumbnailUploading] = useState(false)
+  const [thumbnailProgress, setThumbnailProgress] = useState(0)
   const [videoUploading, setVideoUploading] = useState(false)
+  const [videoProgress, setVideoProgress] = useState(0)
   const [uploadProgressMsg, setUploadProgressMsg] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
   const [detectedDuration, setDetectedDuration] = useState(null)
@@ -89,10 +91,11 @@ export function CourseMediaSection({
 
     setErrorMsg('')
     setThumbnailUploading(true)
+    setThumbnailProgress(0)
     setUploadProgressMsg('Uploading thumbnail to Cloudinary...')
 
     try {
-      const res = await uploadCourseThumbnail(file)
+      const res = await uploadCourseThumbnail(file, (pct) => setThumbnailProgress(pct))
       if (res?.url) {
         setThumbnail(res.url)
       } else {
@@ -108,6 +111,7 @@ export function CourseMediaSection({
       reader.readAsDataURL(file)
     } finally {
       setThumbnailUploading(false)
+      setThumbnailProgress(0)
       setUploadProgressMsg('')
     }
   }
@@ -127,6 +131,7 @@ export function CourseMediaSection({
     setSelectedFileName(file.name)
     setUploadProgressMsg('Analyzing video duration & metadata...')
     setVideoUploading(true)
+    setVideoProgress(0)
 
     try {
       const meta = await inspectVideoFile(file)
@@ -150,7 +155,7 @@ export function CourseMediaSection({
       setUploadProgressMsg(`Video is ${durationFormatted} (<= 1 min). Uploading directly to Cloudinary Video CDN...`)
 
       try {
-        const res = await uploadCourseVideo(file)
+        const res = await uploadCourseVideo(file, (pct) => setVideoProgress(pct))
         if (res?.url) {
           setIntroVideoUrl(res.url)
           setIntroVideoSource('cloudinary')
@@ -170,6 +175,7 @@ export function CourseMediaSection({
       setErrorMsg(err.message || 'Failed to inspect video duration.')
     } finally {
       setVideoUploading(false)
+      setVideoProgress(0)
       setUploadProgressMsg('')
     }
   }
@@ -380,9 +386,14 @@ export function CourseMediaSection({
               }}
             >
               {thumbnailUploading ? (
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '16px 0' }}>
-                  <Loader2 size={28} className="animate-spin" style={{ color: 'var(--color-primary)' }} />
-                  <span style={{ fontSize: 13, fontWeight: 600 }}>{uploadProgressMsg || 'Uploading to Cloudinary...'}</span>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '16px 8px' }}>
+                  <Loader2 size={26} className="animate-spin" style={{ color: 'var(--color-primary)' }} />
+                  <span style={{ fontSize: 13, fontWeight: 600 }}>
+                    {uploadProgressMsg || 'Uploading to Cloudinary...'} ({thumbnailProgress}%)
+                  </span>
+                  <div style={{ width: '100%', maxWidth: 260, height: 6, borderRadius: 99, background: '#e2e8f0', overflow: 'hidden' }}>
+                    <div style={{ width: `${thumbnailProgress}%`, height: '100%', background: '#2563eb', transition: 'width 150ms ease' }} />
+                  </div>
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
@@ -718,9 +729,14 @@ export function CourseMediaSection({
                 }}
               >
                 {videoUploading ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '12px 0' }}>
-                    <Loader2 size={28} className="animate-spin" style={{ color: '#ef4444' }} />
-                    <b style={{ fontSize: 13 }}>{uploadProgressMsg}</b>
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '12px 8px' }}>
+                    <Loader2 size={26} className="animate-spin" style={{ color: '#ef4444' }} />
+                    <b style={{ fontSize: 13 }}>
+                      {uploadProgressMsg} {videoProgress > 0 ? `(${videoProgress}%)` : ''}
+                    </b>
+                    <div style={{ width: '100%', maxWidth: 280, height: 6, borderRadius: 99, background: '#fee2e2', overflow: 'hidden' }}>
+                      <div style={{ width: `${videoProgress}%`, height: '100%', background: '#ef4444', transition: 'width 150ms ease' }} />
+                    </div>
                     <span style={{ fontSize: 11.5, color: 'var(--color-muted-foreground)' }}>
                       Evaluating duration (≤ 1 min: Cloudinary | &gt; 1 min: YouTube)...
                     </span>

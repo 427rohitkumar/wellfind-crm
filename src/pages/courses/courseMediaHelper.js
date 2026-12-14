@@ -1,7 +1,45 @@
 import React from 'react'
-import { apiRequest } from '@/services/apiClient'
+import { API_BASE_URL, getAuthToken } from '@/services/apiClient'
 
 const unwrap = (res) => (res && typeof res === 'object' && 'success' in res && 'data' in res ? res.data : res)
+
+function xhrUploadWithProgress(purpose, file, onProgress) {
+  const body = new FormData()
+  body.append('purpose', purpose)
+  body.append('file', file)
+
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `${API_BASE_URL}/api/uploads`)
+    xhr.withCredentials = true
+    const token = getAuthToken()
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+
+    xhr.upload.onprogress = (evt) => {
+      if (evt.lengthComputable && typeof onProgress === 'function') {
+        onProgress(Math.min(99, Math.round((evt.loaded / evt.total) * 100)))
+      }
+    }
+
+    xhr.onload = () => {
+      let json = null
+      try {
+        json = xhr.responseText ? JSON.parse(xhr.responseText) : null
+      } catch {
+        // ignore non-JSON
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        if (typeof onProgress === 'function') onProgress(100)
+        resolve(unwrap(json))
+      } else {
+        reject(new Error(json?.message || json?.error || `Upload failed (${xhr.status}).`))
+      }
+    }
+
+    xhr.onerror = () => reject(new Error('Network error while uploading file.'))
+    xhr.send(body)
+  })
+}
 
 /**
  * Accurately extracts a YouTube Video ID from any valid YouTube URL or raw ID.
@@ -82,21 +120,15 @@ export function inspectVideoFile(file) {
 /**
  * Uploads course thumbnail image to Cloudinary via backend API
  */
-export async function uploadCourseThumbnail(file) {
-  const body = new FormData()
-  body.append('purpose', 'course-thumbnail')
-  body.append('file', file)
-  return unwrap(await apiRequest('/api/uploads', { method: 'POST', body }))
+export function uploadCourseThumbnail(file, onProgress) {
+  return xhrUploadWithProgress('course-thumbnail', file, onProgress)
 }
 
 /**
  * Uploads short intro video (<= 1 min) to Cloudinary via backend API
  */
-export async function uploadCourseVideo(file) {
-  const body = new FormData()
-  body.append('purpose', 'course-video')
-  body.append('file', file)
-  return unwrap(await apiRequest('/api/uploads', { method: 'POST', body }))
+export function uploadCourseVideo(file, onProgress) {
+  return xhrUploadWithProgress('course-video', file, onProgress)
 }
 
 /**

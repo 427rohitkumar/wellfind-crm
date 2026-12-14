@@ -9,8 +9,10 @@ import {
   ExternalLink,
   IndianRupee,
   KeyRound,
+  MessageCircle,
   RefreshCw,
   Search,
+  Star,
   TrendingUp,
   UserPlus,
   Users,
@@ -20,7 +22,7 @@ import { Badge, Button, Card, Chart } from '@/components/ui'
 import { PageLoader } from '@/components/ui/Loaders'
 import { ConfirmOfflinePaymentModal } from './ConfirmOfflinePaymentModal'
 import { CourseEnrollmentModal } from './CourseEnrollmentModal'
-import { fetchCourseAnalytics, generateStudentCredentials } from './coursesService'
+import { fetchCourseAnalytics, generateCourseReviewLink, generateStudentCredentials, toggleEnrollmentTestMode } from './coursesService'
 import { fetchCertificateReview } from '@/services/certificateService'
 import { ReviewCertificateModal } from './certificateModals'
 import { CERTIFICATE_STATES } from './certificateUi'
@@ -54,6 +56,10 @@ export default function AdminCourseStudents() {
   const [generatingId, setGeneratingId] = useState(null)
   const [generatedCreds, setGeneratedCreds] = useState(null)
   const [copiedCreds, setCopiedCreds] = useState(false)
+  const [reviewLinkBusyId, setReviewLinkBusyId] = useState(null)
+  const [reviewLinkModal, setReviewLinkModal] = useState(null)
+  const [copiedReviewLink, setCopiedReviewLink] = useState(false)
+  const [testBusyId, setTestBusyId] = useState(null)
 
   // Certificate state per enrollment; the column shows a dash if this list cannot be loaded.
   const [certificateRows, setCertificateRows] = useState({})
@@ -80,6 +86,19 @@ export default function AdminCourseStudents() {
       alert(err?.message || 'Failed to generate student credentials.')
     } finally {
       setGeneratingId(null)
+    }
+  }
+
+  const handleGenerateReviewLink = async (enr) => {
+    setReviewLinkBusyId(enr.id)
+    setCopiedReviewLink(false)
+    try {
+      const res = await generateCourseReviewLink(enr.id)
+      setReviewLinkModal(res)
+    } catch (err) {
+      alert(err?.message || 'Could not generate review link.')
+    } finally {
+      setReviewLinkBusyId(null)
     }
   }
 
@@ -125,7 +144,7 @@ export default function AdminCourseStudents() {
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
   const startOfYear = new Date(now.getFullYear(), 0, 1)
 
-  const paid = enrollments.filter((e) => e.paymentStatus === 'paid')
+  const paid = enrollments.filter((e) => e.paymentStatus === 'paid' && !e.isTestRecord)
   const weekPaid = paid.filter((e) => { const d = getRecordDate(e); return d && d >= startOfWeek })
   const monthPaid = paid.filter((e) => { const d = getRecordDate(e); return d && d >= startOfMonth })
   const yearPaid = paid.filter((e) => { const d = getRecordDate(e); return d && d >= startOfYear })
@@ -449,9 +468,12 @@ export default function AdminCourseStudents() {
                 </tr>
               ) : (
                 filtered.map((enr) => (
-                  <tr key={enr.id}>
+                  <tr key={enr.id} style={enr.isTestRecord ? { background: '#fffbeb' } : undefined}>
                     <td>
-                      <div style={{ fontWeight: 600, fontSize: 13.5 }}>{enr.studentName}</div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span style={{ fontWeight: 600, fontSize: 13.5 }}>{enr.studentName}</span>
+                        {enr.isTestRecord && <Badge size="xs" variant="warning">Test Student</Badge>}
+                      </div>
                       <div style={{ fontSize: 12, color: 'var(--color-muted-foreground)' }}>
                         {enr.studentEmail}{enr.studentPhone ? ` · ${enr.studentPhone}` : ''}
                       </div>
@@ -514,16 +536,48 @@ export default function AdminCourseStudents() {
                             Confirm Paid
                           </Button>
                         ) : (
-                          <Button
-                            size="xs"
-                            variant={enr.studentId ? 'ghost' : 'outline'}
-                            loading={generatingId === enr.id}
-                            onClick={() => handleGenerateCredentials(enr)}
-                            title={enr.studentId ? 'Reset temporary password & resend login email' : 'Generate Student Portal login credentials'}
-                          >
-                            <KeyRound size={12} style={{ marginRight: 4 }} />
-                            {enr.studentId ? 'Resend Login' : 'Generate Login'}
-                          </Button>
+                          <>
+                            <Button
+                              size="xs"
+                              variant={enr.studentId ? 'ghost' : 'outline'}
+                              loading={generatingId === enr.id}
+                              onClick={() => handleGenerateCredentials(enr)}
+                              title={enr.studentId ? 'Reset temporary password & resend login email' : 'Generate Student Portal login credentials'}
+                            >
+                              <KeyRound size={12} style={{ marginRight: 4 }} />
+                              {enr.studentId ? 'Resend Login' : 'Generate Login'}
+                            </Button>
+                            <Button
+                              size="xs"
+                              variant="outline"
+                              loading={reviewLinkBusyId === enr.id}
+                              onClick={() => handleGenerateReviewLink(enr)}
+                              title="Generate public review link for this student to send on WhatsApp"
+                            >
+                              <Star size={12} style={{ marginRight: 4 }} />
+                              Review Link
+                            </Button>
+                            <Button
+                              size="xs"
+                              variant={enr.isTestRecord ? 'primary' : 'outline'}
+                              loading={testBusyId === enr.id}
+                              style={enr.isTestRecord ? { background: '#d97706', borderColor: '#b45309' } : undefined}
+                              onClick={async () => {
+                                setTestBusyId(enr.id)
+                                try {
+                                  await toggleEnrollmentTestMode(enr.id, !enr.isTestRecord)
+                                  await reload()
+                                } catch (err) {
+                                  alert(err?.message || 'Could not update test status.')
+                                } finally {
+                                  setTestBusyId(null)
+                                }
+                              }}
+                              title="Mark as test student so revenue is excluded from business analytics"
+                            >
+                              {enr.isTestRecord ? 'Test (Undo)' : 'Mark as Test'}
+                            </Button>
+                          </>
                         )}
                       </div>
                     </td>
@@ -548,6 +602,82 @@ export default function AdminCourseStudents() {
       </Card>
 
       {reviewing && <ReviewCertificateModal row={reviewing} onClose={() => setReviewing(null)} onDone={loadCertificates} />}
+
+      {reviewLinkModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 60,
+            background: 'rgba(15, 23, 42, 0.5)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+        >
+          <Card style={{ width: '100%', maxWidth: 480, padding: 20 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Student Course Review Link</h3>
+                <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--color-muted-foreground)' }}>
+                  {reviewLinkModal.studentName} · {reviewLinkModal.courseTitle}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReviewLinkModal(null)}
+                style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#64748b' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <p style={{ fontSize: 12.5, color: 'var(--color-muted-foreground)', marginBottom: 10 }}>
+              Student must verify their Phone Number or Enrollment ID on this link before submitting their rating &amp; review.
+            </p>
+            <div
+              style={{
+                padding: '10px 12px',
+                borderRadius: 8,
+                background: '#f8fafc',
+                border: '1px solid #cbd5e1',
+                fontSize: 12,
+                fontFamily: 'monospace',
+                wordBreak: 'break-all',
+                marginBottom: 14,
+              }}
+            >
+              {reviewLinkModal.reviewUrl}
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  navigator.clipboard?.writeText(reviewLinkModal.reviewUrl)
+                  setCopiedReviewLink(true)
+                }}
+              >
+                {copiedReviewLink ? <Check size={14} style={{ marginRight: 5 }} /> : <Copy size={14} style={{ marginRight: 5 }} />}
+                {copiedReviewLink ? 'Copied' : 'Copy Link'}
+              </Button>
+              {reviewLinkModal.whatsappUrl && (
+                <a
+                  href={reviewLinkModal.whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ textDecoration: 'none' }}
+                >
+                  <Button size="sm" variant="primary" style={{ background: '#16a34a', borderColor: '#16a34a' }}>
+                    <MessageCircle size={14} style={{ marginRight: 5 }} />
+                    Send on WhatsApp
+                  </Button>
+                </a>
+              )}
+            </div>
+          </Card>
+        </div>
+      )}
 
       {showEnrollModal && (
         <CourseEnrollmentModal
