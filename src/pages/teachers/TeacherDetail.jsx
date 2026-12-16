@@ -70,6 +70,7 @@ const AVAILABILITY_OPTIONS = [
 
 const LOCALITY_OPTIONS = [
   'Boring Road',
+  'Buddha Colony',
   'Kankarbagh',
   'Bailey Road',
   'Patliputra',

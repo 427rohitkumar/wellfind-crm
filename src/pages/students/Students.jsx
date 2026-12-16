@@ -20,8 +20,7 @@ import {
 import {
   initialStudentsData,
   STUDENT_STATUS_CONFIG,
-  CLASS_OPTIONS,
-  LOCALITY_OPTIONS
+  CLASS_OPTIONS
 } from './studentsSampleData'
 import { StudentStatusBadge } from './StudentStatusBadge'
 import { StudentDetailModal } from './StudentDetailModal'
@@ -160,6 +159,18 @@ export default function Students() {
     () => studentsList.filter((s) => isKidsClass(s.studentClass)).length,
     [studentsList]
   )
+
+  // Active/available areas derived from loaded student records
+  const areaOptions = useMemo(() => {
+    const seen = new Map()
+    for (const s of studentsList) {
+      const loc = String(s.locality || '').trim()
+      if (!loc || loc === '—' || loc.toLowerCase() === 'not specified') continue
+      const key = loc.toLowerCase()
+      if (!seen.has(key)) seen.set(key, loc)
+    }
+    return Array.from(seen.values()).sort((a, b) => a.localeCompare(b))
+  }, [studentsList])
 
   // Filtering
   const filteredStudents = useMemo(() => {
@@ -513,7 +524,7 @@ export default function Students() {
                 </InputGroupText>
                 <input
                   type="search"
-                  placeholder="Search name, phone, subject…"
+                  placeholder="Search name, phone, area, subject…"
                   value={searchQuery}
                   onChange={handleSearchChange}
                   className="input"
@@ -566,18 +577,18 @@ export default function Students() {
                 ))}
               </select>
 
-              {/* Locality Filter */}
+              {/* Area / Locality Filter */}
               <select
                 value={localityFilter}
                 onChange={handleLocalityFilterChange}
                 className="select text-xs"
                 style={{ width: 'auto', minWidth: '140px' }}
-                aria-label="Filter by locality"
+                aria-label="Filter by area"
               >
-                <option value="">All Localities</option>
-                {LOCALITY_OPTIONS.map((loc) => (
+                <option value="">All Areas</option>
+                {areaOptions.map((loc) => (
                   <option key={loc} value={loc}>
-                    Locality: {loc}
+                    Area: {loc}
                   </option>
                 ))}
               </select>

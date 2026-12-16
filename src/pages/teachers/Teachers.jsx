@@ -95,6 +95,7 @@ export default function Teachers() {
   const [kycFilter, setKycFilter] = useState('')
   const [allocationFilter, setAllocationFilter] = useState('')
   const [accountFilter, setAccountFilter] = useState('')
+  const [localityFilter, setLocalityFilter] = useState('')
   const [categoryTab, setCategoryTab] = useState('all') // 'all' | 'normal' | 'skill_based'
   const [currentPage, setCurrentPage] = useState(1)
   const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' })
@@ -151,6 +152,18 @@ export default function Teachers() {
     }
   }, [loadTeachers])
 
+  // Active/available areas derived from loaded teacher profiles
+  const areaOptions = useMemo(() => {
+    const seen = new Map()
+    for (const t of teachers) {
+      const loc = String(t.locality || '').trim()
+      if (!loc || loc === '—' || loc.toLowerCase() === 'not specified') continue
+      const key = loc.toLowerCase()
+      if (!seen.has(key)) seen.set(key, loc)
+    }
+    return Array.from(seen.values()).sort((a, b) => a.localeCompare(b))
+  }, [teachers])
+
   // Filtered dataset
   const filteredTeachers = useMemo(() => {
     return teachers.filter((teacher) => {
@@ -161,21 +174,25 @@ export default function Teachers() {
         teacher.email.toLowerCase().includes(q) ||
         teacher.mobile.toLowerCase().includes(q) ||
         teacher.primarySubject.toLowerCase().includes(q) ||
-        teacher.qualification.toLowerCase().includes(q)
+        teacher.qualification.toLowerCase().includes(q) ||
+        (teacher.locality || '').toLowerCase().includes(q)
 
       const matchesFee = !feeFilter || teacher.registrationFee?.status === feeFilter
       const matchesKyc = !kycFilter || teacher.kyc?.status === kycFilter
       const matchesAllocation = !allocationFilter || teacher.studentAllocation?.status === allocationFilter
       const matchesAccount = !accountFilter || teacher.account?.status === accountFilter
+      const matchesLocality =
+        !localityFilter ||
+        (teacher.locality || '').toLowerCase().includes(localityFilter.toLowerCase())
       const isSkill = teacher.teacherCategory === 'skill_based'
       const matchesCategory =
         categoryTab === 'all' ||
         (categoryTab === 'skill_based' && isSkill) ||
         (categoryTab === 'normal' && !isSkill)
 
-      return matchesSearch && matchesFee && matchesKyc && matchesAllocation && matchesAccount && matchesCategory
+      return matchesSearch && matchesFee && matchesKyc && matchesAllocation && matchesAccount && matchesLocality && matchesCategory
     })
-  }, [teachers, searchQuery, feeFilter, kycFilter, allocationFilter, accountFilter, categoryTab])
+  }, [teachers, searchQuery, feeFilter, kycFilter, allocationFilter, accountFilter, localityFilter, categoryTab])
 
   // Sorted dataset
   const sortedTeachers = useMemo(() => {
@@ -246,7 +263,7 @@ export default function Teachers() {
   )
 
   const hasActiveFilters = Boolean(
-    searchQuery || feeFilter || kycFilter || allocationFilter || accountFilter
+    searchQuery || feeFilter || kycFilter || allocationFilter || accountFilter || localityFilter
   )
 
   const handleClearFilters = () => {
@@ -255,6 +272,7 @@ export default function Teachers() {
     setKycFilter('')
     setAllocationFilter('')
     setAccountFilter('')
+    setLocalityFilter('')
     setCurrentPage(1)
     clearSelection()
   }
@@ -571,7 +589,7 @@ export default function Teachers() {
                 </InputGroupText>
                 <input
                   type="search"
-                  placeholder="Search name, subject, mobile…"
+                  placeholder="Search name, subject, area, mobile…"
                   value={searchQuery}
                   onChange={(e) => {
                     setSearchQuery(e.target.value)
@@ -659,6 +677,26 @@ export default function Teachers() {
                 {Object.entries(ACCOUNT_CONFIG).map(([val, conf]) => (
                   <option key={val} value={val}>
                     Account: {conf.label}
+                  </option>
+                ))}
+              </select>
+
+              {/* Area / Locality Filter */}
+              <select
+                value={localityFilter}
+                onChange={(e) => {
+                  setLocalityFilter(e.target.value)
+                  setCurrentPage(1)
+                  clearSelection()
+                }}
+                className="select text-xs"
+                style={{ width: 'auto', minWidth: '150px' }}
+                aria-label="Filter by area"
+              >
+                <option value="">All Areas</option>
+                {areaOptions.map((area) => (
+                  <option key={area} value={area}>
+                    Area: {area}
                   </option>
                 ))}
               </select>

@@ -60,6 +60,7 @@ export async function fetchStudentEnquiries({
   status = '',
   search = '',
   category = '',
+  includeConverted = false,
 } = {}) {
   const params = new URLSearchParams();
   params.set('page', String(page));
@@ -75,7 +76,7 @@ export async function fetchStudentEnquiries({
 
   // Enquiries that finished the inquiry stage (sent to allocation / allocated) now live in the
   // Students tab. They only show here when that status is picked explicitly in the filter.
-  const hideMoved = !status ? [{ enquiryStatus: { not_in: ['converted', 'allocated'] } }] : [];
+  const hideMoved = !status && !includeConverted ? [{ enquiryStatus: { not_in: ['converted', 'allocated'] } }] : [];
 
   // Construct Payload `where` query for backend search
   if (search.trim()) {

@@ -40,6 +40,13 @@ function normalizeBoard(value) {
   return normalized ? 'Other' : 'Not Specified'
 }
 
+function toLocalDateKey(value) {
+  if (!value) return ''
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
 function countBy(records, getValue, categories) {
   return categories.map((category) => records.filter((record) => getValue(record) === category).length)
 }
@@ -93,14 +100,14 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
-  const [dateRange, setDateRange] = useState('30d')
+  const [dateRange, setDateRange] = useState('today')
 
   const { can } = usePermissions()
   const loadDashboard = useCallback(async (refresh = false) => {
     setError('')
     const sKey = ['dash-students']
     const tKey = ['dash-teachers']
-    const eKey = ['dash-enquiries']
+    const eKey = ['dash-enquiries', 'all']
     const cS = peek(sKey), cT = peek(tKey), cE = peek(eKey)
     const hasCache = !refresh && (cS || cT || cE)
     if (hasCache) {
@@ -116,7 +123,7 @@ export default function Dashboard() {
       const [studentResult, teacherResult, enquiryResult] = await Promise.all([
         can('students') ? revalidate(sKey, () => fetchStudents({ page: 1, limit: 100, status: 'active' })) : Promise.resolve(null),
         can('teachers') ? revalidate(tKey, () => fetchTeachers({ page: 1, limit: 100 })) : Promise.resolve(null),
-        can('student_inquiries') ? revalidate(eKey, () => fetchStudentEnquiries({ page: 1, limit: 100, sort: '-createdAt' })) : Promise.resolve(null),
+        can('student_inquiries') ? revalidate(eKey, () => fetchStudentEnquiries({ page: 1, limit: 100, sort: '-createdAt', includeConverted: true })) : Promise.resolve(null),
       ])
       setStudents(studentResult?.docs || [])
       setTeachers(teacherResult?.docs || [])
@@ -141,28 +148,33 @@ export default function Dashboard() {
   const periodStart = useMemo(() => {
     const now = new Date()
     if (dateRange === 'today') return new Date(now.getFullYear(), now.getMonth(), now.getDate())
-    if (dateRange === '7d') return new Date(now.getTime() - 6 * 86400000)
-    if (dateRange === '30d') return new Date(now.getTime() - 29 * 86400000)
+    if (dateRange === '7d') return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6)
+    if (dateRange === '30d') return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29)
     if (dateRange === 'month') return new Date(now.getFullYear(), now.getMonth(), 1)
     if (dateRange === 'year') return new Date(now.getFullYear(), 0, 1)
     return null
   }, [dateRange])
   const inPeriod = (value) => !periodStart || (value && new Date(value) >= periodStart)
-  const activeStudents = students.filter((student) => ['active', 'enrolled', 'in_progress'].includes(student.status))
+  const todayKey = toLocalDateKey(new Date())
+  const activeStudents = students.filter((student) => ['active', 'enrolled', 'in_progress', 'allocated', 'awaiting_allocation'].includes(student.status))
   const activeTeachers = teachers.filter((teacher) => teacher.account?.status === 'active')
   const approvedTeachers = teachers.filter((teacher) => teacher.approvalStatus === 'approved')
-  const allocatedStudents = new Set(teachers.flatMap((teacher) => teacher.studentAllocation?.students || []).map((student) => typeof student === 'object' ? student.id : student).filter(Boolean))
-  const studentsAwaiting = students.filter((student) => student.allocationStatus === 'unallocated')
+  const allocatedStudents = new Set([
+    ...teachers.flatMap((teacher) => teacher.studentAllocation?.students || []).map((student) => String(typeof student === 'object' ? student.id : student)).filter(Boolean),
+    ...students.filter((student) => student.status === 'allocated').map((student) => String(student.id)).filter(Boolean),
+  ])
+  const studentsAwaiting = students.filter((student) => student.status === 'awaiting_allocation' || student.allocationStatus === 'unallocated')
+  const todaysEnquiries = enquiries.filter((enquiry) => toLocalDateKey(enquiry.createdAt || enquiry.submittedDate) === todayKey)
   const periodEnquiries = enquiries.filter((enquiry) => inPeriod(enquiry.createdAt || enquiry.submittedDate))
-  const pendingEnquiries = periodEnquiries.filter((enquiry) => ['new', 'contacted', 'in_progress'].includes(enquiry.enquiryStatus))
+  const pendingEnquiries = periodEnquiries.filter((enquiry) => ['new', 'contacted', 'in_progress', 'test'].includes(enquiry.enquiryStatus))
   const convertedEnquiries = periodEnquiries.filter((enquiry) => enquiry.enquiryStatus === 'allocated' || enquiry.enquiryStatus === 'converted')
   const classValues = countBy(students, (student) => normalizeClass(student.studentClass), classCategories)
   const boardValues = countBy(students, (student) => normalizeBoard(student.board || student.educationBoard), boardCategories)
   const trendDays = Array.from({ length: 7 }, (_, index) => {
     const date = new Date()
     date.setDate(date.getDate() - (6 - index))
-    const key = date.toISOString().slice(0, 10)
-    return { label: date.toLocaleDateString('en-IN', { weekday: 'short' }), value: enquiries.filter((enquiry) => String(enquiry.createdAt || '').slice(0, 10) === key).length }
+    const key = toLocalDateKey(date)
+    return { label: date.toLocaleDateString('en-IN', { weekday: 'short' }), value: enquiries.filter((enquiry) => toLocalDateKey(enquiry.createdAt || enquiry.submittedDate) === key).length }
   })
 
   const trendOptions = { chart: { type: 'area', toolbar: { show: false }, fontFamily: 'inherit' }, colors: ['var(--color-primary)'], stroke: { curve: 'smooth', width: 3 }, fill: { type: 'gradient', gradient: { opacityFrom: 0.35, opacityTo: 0.04 } }, dataLabels: { enabled: false }, xaxis: { categories: trendDays.map((day) => day.label) }, yaxis: { labels: { formatter: (value) => Math.round(value) } }, tooltip: { theme: 'dark', y: { formatter: (value) => `${value} enquiries` } }, grid: { borderColor: 'var(--color-border)', strokeDashArray: 4 } }
@@ -182,13 +194,13 @@ export default function Dashboard() {
 
       <section className="academic-metric-grid">
         <MetricCard icon={Users} label="Total Students" value={sources.students ? currency.format(students.length) : 'Unavailable'} helper={sources.students ? 'Live CRM records' : 'Live data unavailable'} />
-        <MetricCard icon={UserCheck} label="Active Students" value={sources.students ? currency.format(activeStudents.length) : 'Unavailable'} helper="Active, enrolled, or in progress" tone="success" />
+        <MetricCard icon={UserCheck} label="Active Students" value={sources.students ? currency.format(activeStudents.length) : 'Unavailable'} helper="Allocated or awaiting allocation" tone="success" />
         <MetricCard icon={UserRound} label="Total Teachers" value={sources.teachers ? currency.format(teachers.length) : 'Unavailable'} helper={sources.teachers ? 'Approved profiles source' : 'Live data unavailable'} tone="info" />
         <MetricCard icon={CheckCircle2} label="Active Teachers" value={sources.teachers ? currency.format(activeTeachers.length) : 'Unavailable'} helper={`${approvedTeachers.length} approved`} tone="success" />
-        <MetricCard icon={GraduationCap} label="Active Studies" value={sources.teachers ? currency.format(allocatedStudents.size) : 'Unavailable'} helper="Unique allocated students" tone="primary" />
-        <MetricCard icon={Clock3} label="Students Awaiting Allocation" value={sources.students ? currency.format(studentsAwaiting.length) : 'Unavailable'} helper="Explicit unallocated status" tone="warning" />
-        <MetricCard icon={CalendarDays} label="Today's Enquiries" value={sources.enquiries ? currency.format(enquiries.filter((enquiry) => String(enquiry.createdAt || '').slice(0, 10) === new Date().toISOString().slice(0, 10)).length) : 'Unavailable'} helper="Received today" tone="info" />
-        <MetricCard icon={Clock3} label="Pending Enquiries" value={sources.enquiries ? currency.format(pendingEnquiries.length) : 'Unavailable'} helper="New, contacted, or in progress" tone="warning" />
+        <MetricCard icon={GraduationCap} label="Active Studies" value={(sources.students || sources.teachers) ? currency.format(allocatedStudents.size) : 'Unavailable'} helper="Unique allocated students" tone="primary" />
+        <MetricCard icon={Clock3} label="Students Awaiting Allocation" value={sources.students ? currency.format(studentsAwaiting.length) : 'Unavailable'} helper="Awaiting teacher allocation" tone="warning" />
+        <MetricCard icon={CalendarDays} label="Today's Enquiries" value={sources.enquiries ? currency.format(todaysEnquiries.length) : 'Unavailable'} helper="Received today" tone="info" />
+        <MetricCard icon={Clock3} label="Pending Enquiries" value={sources.enquiries ? currency.format(pendingEnquiries.length) : 'Unavailable'} helper="New, contacted, in progress, or test" tone="warning" />
       </section>
 
       <section className="academic-dashboard-grid academic-dashboard-grid--two">

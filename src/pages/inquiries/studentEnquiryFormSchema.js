@@ -55,6 +55,7 @@ export const TIMING_OPTIONS = [
 export const LOCALITY_OPTIONS = [
   'Kankarbagh',
   'Boring Road',
+  'Buddha Colony',
   'Danapur',
   'Raja Bazar',
   'Rajendra Nagar',

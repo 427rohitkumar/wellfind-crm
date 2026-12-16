@@ -70,6 +70,7 @@ export const SUBJECT_OPTIONS = [
 ]
 
 export const LOCALITY_OPTIONS = [
+  'Buddha Colony',
   'Salt Lake, Sector 2',
   'New Town, Action Area 1',
   'Ballygunge',
