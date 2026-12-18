@@ -8,6 +8,7 @@ import { DocumentPreviewModal } from '@/components/uploads/DocumentPreview'
 import { useLoad } from '@/pages/admin/useLoad'
 import { getMyApplication, submitMyPayment, uploadMyDocuments } from '@/services/teacherPortalService'
 import RegistrationRenewalCard from './RegistrationRenewalCard'
+import BaseLocationCard from './BaseLocationCard'
 import { useRegistrationCheckout } from './useRegistrationCheckout'
 import { buildSteps, formatDateTime, useAutoRefreshPendingApproval } from './teacherApplicationUtils'
 
@@ -29,10 +30,13 @@ export default function TeacherApplication() {
 
   useAutoRefreshPendingApproval(app, reload)
 
-  // Deep link from the dashboard shortcut (#documents)
+  // Deep link from the dashboard shortcut (#documents or #location)
   useEffect(() => {
-    if (app && window.location.hash === '#documents') {
+    if (!app) return
+    if (window.location.hash === '#documents') {
       document.getElementById('documents')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } else if (window.location.hash === '#location') {
+      document.getElementById('location')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
   }, [app])
 
@@ -123,6 +127,7 @@ export default function TeacherApplication() {
             </ol>
           </Card>
 
+          <BaseLocationCard app={app} onDone={done} onSuccess={flash} onError={fail} />
           <DocumentsCard app={app} onDone={done} onSuccess={flash} onError={fail} />
         </div>
 
@@ -365,6 +370,8 @@ function PaymentCard({ app, onDone, onSuccess, onError }) {
     )
   } else if (!opened) {
     body = <div className="wf-paystate"><Lock size={20} /><div><b>Opens after shortlisting</b><span>If you are shortlisted, you will pay the {amount} registration fee here. Registration is valid for one year.</span></div></div>
+  } else if (!app.baseLocation?.isSet && !pay.renewal && fee.status === 'pending') {
+    body = <div className="wf-paystate"><Lock size={20} /><div><b>Complete Base Location first</b><span>Please set and lock your current base location in the Base Location section before paying the {amount} registration fee.</span></div></div>
   } else {
     body = (
       <>

@@ -132,6 +132,16 @@ export async function verifyTeacherDocument(enquiryId, { documentType, status, r
 }
 
 /**
+ * Approve or reject a teacher's pending base location update request.
+ */
+export async function reviewLocationUpdateRequest(enquiryId, { decision, adminNote }) {
+  return apiRequest(`/api/teacher-enquiries/${enquiryId}/location-request`, {
+    method: 'POST',
+    body: JSON.stringify({ decision, adminNote }),
+  });
+}
+
+/**
  * Delete a teacher enquiry by ID.
  */
 export async function deleteTeacherEnquiry(id) {

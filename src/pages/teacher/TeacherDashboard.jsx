@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { PageLoader } from '@/components/ui/Loaders'
 import { Link } from 'react-router-dom'
 import {
-  ArrowRight, BookOpen, CheckCircle2, ClipboardCheck, FileText, GraduationCap, IndianRupee, Layers, Link2, RefreshCw,
+  ArrowRight, BookOpen, CheckCircle2, ClipboardCheck, FileText, GraduationCap, IndianRupee, Layers, Link2, MapPin, RefreshCw,
   Upload, UserRound, Users, Wallet,
 } from 'lucide-react'
 import { Badge, Button, Card } from '@/components/ui'
@@ -18,7 +18,16 @@ import { buildSteps, progressPercent, useAutoRefreshPendingApproval } from './te
 function nextAction(app) {
   const docsDone = [app.documents.aadhaar, app.documents.qualification].filter((d) => d.uploaded).length
   const fee = app.registrationFee.status
+  const locEligible = ['shortlisted', 'evaluation_completed', 'approved'].includes(app.status)
+  const locSet = Boolean(app.baseLocation?.isSet)
   if (app.rejected) return { title: 'Application closed', text: 'Please contact the Wellfind team if you have any questions.', cta: null }
+  if (locEligible && !locSet) {
+    return {
+      title: app.baseLocation?.updateRequest?.status === 'approved' ? 'Update your base location' : 'Set your current base location',
+      text: 'Please capture and lock your current location and teaching radius. Next steps and student matching require this one-time setup.',
+      cta: { to: '/teacher/application#location', label: 'Set location now' },
+    }
+  }
   if (app.approved) return { title: 'You are approved', text: 'Your teacher profile is active. Check your students and fees from the shortcuts below.', cta: null }
   if (['shortlisted', 'evaluation_completed'].includes(app.status) && fee === 'pending') {
     return { title: 'Pay the registration fee', text: `You are shortlisted. Pay the ₹${Number(app.registrationFee.amount).toLocaleString('en-IN')} registration fee to move to approval.`, cta: { to: '/teacher/application', label: 'Go to payment' } }
@@ -276,6 +285,40 @@ export default function TeacherDashboard() {
         </div>
       )}
 
+      {!isSkillTeacher && app && ['shortlisted', 'evaluation_completed', 'approved'].includes(app.status) && !app.baseLocation?.isSet && (
+        <div
+          role="alert"
+          style={{
+            marginBottom: 14,
+            padding: '12px 16px',
+            borderRadius: 12,
+            border: app.baseLocation?.updateRequest?.status === 'approved' ? '1px solid #86efac' : '1px solid #f59e0b',
+            background: app.baseLocation?.updateRequest?.status === 'approved' ? '#f0fdf4' : '#fffbeb',
+            color: app.baseLocation?.updateRequest?.status === 'approved' ? '#166534' : '#78350f',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap',
+            fontSize: 13,
+          }}
+        >
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <MapPin size={18} style={{ flexShrink: 0 }} />
+            <span>
+              {app.baseLocation?.updateRequest?.status === 'approved' ? (
+                <><strong>Location Update Approved:</strong> Admin has unlocked your location. Please capture and lock your new base location now.</>
+              ) : (
+                <><strong>Action Required — Add Your Current Location:</strong> You are shortlisted! Please set and lock your one-time base location so we can match nearby students. Further steps are paused until this is completed.</>
+              )}
+            </span>
+          </span>
+          <Link to="/teacher/application#location" className="button button--sm button--primary">
+            Set Current Location
+          </Link>
+        </div>
+      )}
+
       {!isSkillTeacher && app && (
         <>
           <div className="wf-stat-grid">
@@ -325,6 +368,13 @@ export default function TeacherDashboard() {
             <h3 className="wf-sectiontitle">Shortcuts</h3>
             <div className="wf-shortcuts">
               <Link to="/teacher/application" className="wf-shortcut"><ClipboardCheck size={20} /><b>Application status</b><span>Track every step</span></Link>
+              {['shortlisted', 'evaluation_completed', 'approved'].includes(app.status) && (
+                <Link to="/teacher/application#location" className={`wf-shortcut ${!app.baseLocation?.isSet ? 'is-hot' : ''}`}>
+                  <MapPin size={20} />
+                  <b>Base location</b>
+                  <span>{app.baseLocation?.isSet ? `Locked (${app.baseLocation.serviceRadiusKm || 5} km)` : 'Action required'}</span>
+                </Link>
+              )}
               <Link to="/teacher/application#documents" className="wf-shortcut"><Upload size={20} /><b>Upload documents</b><span>{docsDone} of 2 uploaded</span></Link>
               {app.payment.canPay && <Link to="/teacher/application" className="wf-shortcut is-hot"><IndianRupee size={20} /><b>Pay registration fee</b><span>Valid for 1 year</span></Link>}
               <Link to="/teacher/payouts" className="wf-shortcut"><Wallet size={20} /><b>Payment details</b><span>Bank &amp; UPI for payouts</span></Link>

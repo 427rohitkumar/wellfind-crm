@@ -125,6 +125,20 @@ export async function verifyPayment(result) {
   )
 }
 
+/** Captures and locks the teacher's current base location and service radius. */
+export async function saveMyBaseLocation(body) {
+  return unwrap(
+    await apiRequest('/api/teacher-applications/me/location', { method: 'POST', body: JSON.stringify(body) }),
+  )
+}
+
+/** Submits a request (with reason) to unlock and update a locked base location. */
+export async function requestMyLocationUpdate(body) {
+  return unwrap(
+    await apiRequest('/api/teacher-applications/me/location/request', { method: 'POST', body: JSON.stringify(body) }),
+  )
+}
+
 let checkoutScript = null
 /** Loads Razorpay Checkout once. */
 export function loadRazorpayCheckout() {

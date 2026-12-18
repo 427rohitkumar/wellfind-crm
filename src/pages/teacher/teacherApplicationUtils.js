@@ -28,6 +28,8 @@ export function buildSteps(app) {
   const qual = app.documents?.qualification
   const docsUploaded = Boolean(aadhaar?.uploaded && qual?.uploaded)
   const docsRejected = aadhaar?.verificationStatus === 'rejected' || qual?.verificationStatus === 'rejected'
+  const locSet = Boolean(app.baseLocation?.isSet)
+  const locReqStatus = app.baseLocation?.updateRequest?.status
 
   return [
     {
@@ -45,6 +47,19 @@ export function buildSteps(app) {
       at: reachedAt(app, 'shortlisted'),
     },
     {
+      key: 'location',
+      label: 'Base location',
+      note: locSet
+        ? `Locked (${app.baseLocation?.serviceRadiusKm || 5} km radius)`
+        : locReqStatus === 'approved'
+          ? 'Location update approved — please set and lock your new location.'
+          : shortlisted && !rejected
+            ? 'Set and lock your current location to proceed.'
+            : 'Opens after you are shortlisted.',
+      state: locSet ? 'done' : shortlisted && !rejected ? 'active' : 'idle',
+      at: app.baseLocation?.capturedAt || null,
+    },
+    {
       key: 'payment',
       label: 'Registration payment',
       note: feeStatus === 'waived'
@@ -53,10 +68,12 @@ export function buildSteps(app) {
           ? 'Registration fee received.'
           : feeStatus === 'submitted'
             ? 'Payment submitted. Verification pending.'
-            : shortlisted
-              ? 'Pay the registration fee (valid for 1 year) to continue.'
-              : 'Opens after you are shortlisted.',
-      state: feeDone && shortlisted ? 'done' : shortlisted && !rejected ? 'active' : 'idle',
+            : shortlisted && !locSet
+              ? 'Lock your base location first to unlock payment.'
+              : shortlisted
+                ? 'Pay the registration fee (valid for 1 year) to continue.'
+                : 'Opens after you are shortlisted.',
+      state: feeDone && shortlisted ? 'done' : shortlisted && locSet && !rejected ? 'active' : 'idle',
       at: feeDone ? app.registrationFee.paidAt : app.registrationFee?.submittedAt || null,
     },
     {
@@ -66,10 +83,12 @@ export function buildSteps(app) {
         ? 'Welcome aboard! Your teacher profile is active.'
         : docsRejected
           ? 'Approval pending — uploaded document was rejected. Please re-upload a valid document.'
-          : shortlisted && feeDone && !docsUploaded
-            ? 'Upload both Aadhaar Card & Qualification Certificate for verification.'
-            : 'Final approval by the Wellfind team.',
-      state: approved ? 'done' : docsRejected ? 'blocked' : shortlisted && feeDone && !rejected ? 'active' : 'idle',
+          : shortlisted && !locSet
+            ? 'Complete your base location setup first.'
+            : shortlisted && feeDone && !docsUploaded
+              ? 'Upload both Aadhaar Card & Qualification Certificate for verification.'
+              : 'Final approval by the Wellfind team.',
+      state: approved ? 'done' : docsRejected ? 'blocked' : shortlisted && locSet && feeDone && !rejected ? 'active' : 'idle',
       at: reachedAt(app, 'approved'),
     },
   ]

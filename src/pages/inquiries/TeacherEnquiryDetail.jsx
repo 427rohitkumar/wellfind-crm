@@ -7,11 +7,12 @@ import {
   Card, CardHeader, CardBody,
   Button, Badge
 } from '@/components/ui'
-import { ArrowLeft, ChevronLeft, User, Phone, Mail, MapPin, Clock, GraduationCap, Briefcase, Shield, AlertCircle, FileText, History, Save, Download, ArrowRight, Check, X, IndianRupee, Eye, EyeOff, RefreshCw, Copy, KeyRound, BookOpen, Pencil } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, User, Phone, Mail, MapPin, Clock, GraduationCap, Briefcase, Shield, AlertCircle, FileText, History, Save, Download, ArrowRight, Check, X, IndianRupee, Eye, EyeOff, RefreshCw, Copy, KeyRound, BookOpen, Pencil, ExternalLink, Lock, Unlock } from 'lucide-react'
 import {
   getTeacherEnquiryById,
   updateTeacherEnquiry,
   verifyTeacherDocument,
+  reviewLocationUpdateRequest,
   downloadTeacherDocument,
   TEACHER_APPLICATION_STATUSES,
   getTeacherStatusOptions
@@ -947,6 +948,16 @@ export default function TeacherEnquiryDetail() {
             onChanged={loadData}
           />
           {['shortlisted', 'evaluation_completed', 'approved'].includes(data.applicationStatus) && (
+            <BaseLocationAdminCard
+              enquiry={data}
+              onSaved={(doc) => {
+                setData(doc)
+                setSaveSuccess('Location update request reviewed.')
+              }}
+              onError={(msg) => setSaveError(msg)}
+            />
+          )}
+          {['shortlisted', 'evaluation_completed', 'approved'].includes(data.applicationStatus) && (
             <RegistrationFeeCard
               key={`${data.id}-${feeStatus}`}
               enquiry={data}
@@ -1678,5 +1689,115 @@ function CredentialsNotice({ creds, onClose }) {
         <b>Note:</b> Instruct the teacher to use &ldquo;Forgot Password&rdquo; on the login page to set their permanent password before first login.
       </div>
     </div>
+  )
+}
+
+function BaseLocationAdminCard({ enquiry, onSaved, onError }) {
+  const loc = enquiry.baseLocation || {}
+  const updateReq = loc.updateRequest || {}
+  const hasCoords = typeof loc.latitude === 'number' && typeof loc.longitude === 'number'
+  const isLocked = Boolean(loc.locked) && updateReq.status !== 'approved'
+  const isPendingReq = updateReq.status === 'pending'
+
+  const [adminNote, setAdminNote] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  const handleReview = async (decision) => {
+    setSubmitting(true)
+    try {
+      const res = await reviewLocationUpdateRequest(enquiry.id, { decision, adminNote: adminNote.trim() })
+      const doc = res?.data ?? res
+      setAdminNote('')
+      if (onSaved && doc) onSaved(doc)
+    } catch (err) {
+      if (onError) onError(err?.message || 'Failed to review location update request.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const mapsUrl = hasCoords ? `https://www.google.com/maps?q=${loc.latitude},${loc.longitude}` : null
+
+  return (
+    <Card className="border-border shadow-sm">
+      <CardHeader className="bg-surface-2 border-b border-border py-3.5 px-5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <MapPin size={18} className="text-primary shrink-0" />
+            <h3 className="card__title">Verified Base Location</h3>
+          </div>
+          <Badge variant={isLocked && hasCoords ? 'success' : updateReq.status === 'approved' ? 'info' : 'warning'} size="xs">
+            {isLocked && hasCoords ? 'Locked' : updateReq.status === 'approved' ? 'Unlocked for Update' : 'Not Set'}
+          </Badge>
+        </div>
+      </CardHeader>
+      <CardBody className="p-5 space-y-3 text-sm">
+        {hasCoords ? (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted">Coordinates</span>
+              <span className="font-semibold flex items-center gap-1.5">
+                {loc.latitude}, {loc.longitude}
+                {mapsUrl && (
+                  <a href={mapsUrl} target="_blank" rel="noreferrer" className="text-primary inline-flex items-center gap-1 underline text-xs">
+                    Map <ExternalLink size={12} />
+                  </a>
+                )}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted">Service Radius</span>
+              <span className="font-semibold">{loc.serviceRadiusKm ? `${loc.serviceRadiusKm} km` : '—'}</span>
+            </div>
+            {loc.address && (
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-muted shrink-0">Landmark / Area</span>
+                <span className="font-medium text-right">{loc.address}</span>
+              </div>
+            )}
+            <div className="flex items-center justify-between gap-2 text-xs text-muted">
+              <span>Status</span>
+              <span className="inline-flex items-center gap-1">
+                {isLocked ? <><Lock size={12} /> Locked</> : <><Unlock size={12} /> Unlocked for 1-time update</>}
+              </span>
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs text-muted m-0">
+            Teacher has not captured their current base location yet. They see an alert on their dashboard and cannot complete onboarding until this is set.
+          </p>
+        )}
+
+        {isPendingReq && (
+          <div className="p-3 rounded-lg border border-amber-300 bg-amber-50 space-y-2.5">
+            <div className="text-xs font-semibold text-amber-900">
+              Location Update Request Pending
+            </div>
+            {updateReq.reason && (
+              <div className="text-xs text-amber-900 bg-white/80 p-2 rounded border border-amber-200">
+                <b>Reason:</b> {updateReq.reason}
+              </div>
+            )}
+            <input
+              type="text"
+              className="input field__input w-full text-xs"
+              placeholder="Optional admin note..."
+              value={adminNote}
+              onChange={(e) => setAdminNote(e.target.value)}
+              disabled={submitting}
+              maxLength={500}
+            />
+            <div className="flex gap-2">
+              <Button size="sm" variant="primary" disabled={submitting} onClick={() => handleReview('approved')}>
+                {submitting ? <Spinner size={13} /> : <><Check size={14} className="mr-1" />Approve Update</>}
+              </Button>
+              <Button size="sm" variant="outline" disabled={submitting} onClick={() => handleReview('rejected')}>
+                <X size={14} className="mr-1" />Reject
+              </Button>
+            </div>
+          </div>
+        )}
+      </CardBody>
+    </Card>
   )
 }
