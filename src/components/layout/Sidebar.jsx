@@ -6,7 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { usePermissions } from '@/hooks/usePermissions';
 import { getMyApplication, listMyAllocations } from '@/services/teacherPortalService';
 import { listMyTests } from '@/services/teachingService';
-import { BarChart3, History, Inbox, ClipboardCheck, ClipboardList, Mail, GitBranch, IndianRupee, Landmark, LayoutDashboard, MessageSquare, ShieldCheck, Terminal, UserRound, Users, Wallet, BookOpen, PlusCircle, TrendingUp, Layers, FileText, GraduationCap, Award } from 'lucide-react';
+import { BarChart3, History, Inbox, ClipboardCheck, ClipboardList, Mail, GitBranch, IndianRupee, Landmark, LayoutDashboard, MessageSquare, Newspaper, ShieldCheck, Terminal, UserRound, Users, Wallet, BookOpen, PlusCircle, TrendingUp, Layers, FileText, GraduationCap, Award } from 'lucide-react';
 import { clsx } from 'clsx';
 import { InstallPwaButton } from './InstallPwaButton';
 
@@ -250,6 +250,7 @@ function ContentManagerMenu() {
     { to: '/admin/content-dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/admin/study-books', label: 'Books', icon: BookOpen },
     { to: '/admin/study-courses', label: 'Course Material', icon: GraduationCap },
+    { to: '/admin/blogs', label: 'Public Blog', icon: Newspaper },
   ];
   return (
     <nav className="sidebar__menu" aria-label="Content Manager menu">

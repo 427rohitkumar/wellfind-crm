@@ -76,6 +76,8 @@ const StudyCourseManage = lazy(() => import('./pages/admin/StudyCourseManage'))
 const StudyCourseReader = lazy(() => import('./pages/admin/StudyCourseReader'))
 const StudyMaterialEditor = lazy(() => import('./pages/admin/StudyMaterialEditor'))
 const StudyMaterialView = lazy(() => import('./pages/admin/StudyMaterialView'))
+const PublicBlogs = lazy(() => import('./pages/admin/PublicBlogs'))
+const BlogEditor = lazy(() => import('./pages/admin/BlogEditor'))
 
 // Error pages
 const Error403 = lazy(() => import('./pages/errors/Error403'))
@@ -131,6 +133,9 @@ function App() {
           <Route path="admin/study-materials/new" element={G('study_materials', <StudyMaterialEditor key="new" />)} />
           <Route path="admin/study-materials/:id" element={G('study_materials', <StudyMaterialView />)} />
           <Route path="admin/study-materials/:id/edit" element={G('study_materials', <StudyMaterialEditor />)} />
+          <Route path="admin/blogs" element={G('study_materials', <PublicBlogs />)} />
+          <Route path="admin/blogs/new" element={G('study_materials', <BlogEditor key="new" />)} />
+          <Route path="admin/blogs/:id" element={G('study_materials', <BlogEditor />)} />
           <Route path="admin/google-analytics" element={G('analytics', <WebsiteAnalytics />)} />
 
           <Route path="admin/inquiries" element={<RequireModule anyOf={['student_inquiries', 'teacher_inquiries']}><Inquiries /></RequireModule>} />

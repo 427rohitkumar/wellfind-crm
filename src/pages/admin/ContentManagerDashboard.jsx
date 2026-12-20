@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { BookOpen, CheckCircle2, Clock, EyeOff, FileText, GraduationCap, Plus } from 'lucide-react'
+import { BookOpen, CheckCircle2, Clock, EyeOff, FileText, GraduationCap, Newspaper, Plus } from 'lucide-react'
 import { Badge, Button, Card } from '@/components/ui'
 import { Notice } from '@/pages/admin/adminUi'
 import { useLoad } from '@/pages/admin/useLoad'
@@ -38,6 +38,7 @@ export default function ContentManagerDashboard() {
           <p className="page__description">Write, review and publish study material for school classes and online courses.</p>
         </div>
         <div className="page__action" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <Button variant="outline" onClick={() => navigate('/admin/blogs')}><Newspaper size={15} /> Public Blog</Button>
           <Button variant="outline" onClick={() => navigate('/admin/study-books')}><BookOpen size={15} /> Books</Button>
           <Button onClick={() => navigate(`${LIST}/new`)}><Plus size={15} /> New note</Button>
         </div>
