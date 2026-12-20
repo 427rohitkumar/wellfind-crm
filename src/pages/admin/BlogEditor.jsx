@@ -15,6 +15,14 @@ import { statusOf } from './studyMaterialsData'
 
 const BLOG_CATEGORIES = ['Blog', 'Study Tips', 'Parenting', 'Exam Prep', 'Patna Education']
 
+const toSlug = (text) =>
+  String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 88)
+    .replace(/-+$/g, '')
+
 export default function BlogEditor() {
   const { id } = useParams()
   const { data, loading, error } = useLoad(() => (id ? getStudyMaterial(id) : null), [id])
@@ -45,10 +53,22 @@ function BlogForm({ doc }) {
     focusKeyword: doc?.focusKeyword || '',
     shareImage: doc?.shareImage || '',
   }))
+  const [slugTouched, setSlugTouched] = useState(() => Boolean(doc?.urlSlug))
   const [busy, setBusy] = useState('')
   const [msg, setMsg] = useState({ error: '', success: '' })
 
   const change = (patch) => setForm((f) => ({ ...f, ...patch }))
+  const onTitleChange = (val) => {
+    setForm((f) => ({
+      ...f,
+      title: val,
+      ...(slugTouched ? {} : { urlSlug: toSlug(val) }),
+    }))
+  }
+  const onSlugChange = (val) => {
+    setSlugTouched(Boolean(val.trim()))
+    change({ urlSlug: val.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+/, '').slice(0, 88) })
+  }
 
   const save = async (action) => {
     if (!form.title.trim()) {
@@ -69,7 +89,7 @@ function BlogForm({ doc }) {
       intro: form.intro.trim(),
       body: form.body,
       keyPoints: toLines(form.keyPoints),
-      urlSlug: form.urlSlug.trim(),
+      urlSlug: toSlug(form.urlSlug || form.title),
       metaTitle: form.metaTitle.trim(),
       metaDescription: form.metaDescription.trim(),
       focusKeyword: form.focusKeyword.trim(),
@@ -93,7 +113,7 @@ function BlogForm({ doc }) {
   }
 
   const published = doc?.status === 'published'
-  const slug = (form.urlSlug || form.title || 'post').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'post'
+  const slug = toSlug(form.urlSlug || form.title) || 'post'
 
   return (
     <div className="page__section">
@@ -114,7 +134,7 @@ function BlogForm({ doc }) {
         </div>
         <div className="page__action" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {published && doc?.id && (
-            <a href={`${WEB_BASE}/blogs/${slug}-${doc.id}`} target="_blank" rel="noreferrer" className="button button--outline">
+            <a href={`${WEB_BASE}/blogs/${slug}`} target="_blank" rel="noreferrer" className="button button--outline">
               <ExternalLink size={15} /> View Live
             </a>
           )}
@@ -135,9 +155,21 @@ function BlogForm({ doc }) {
             <input
               className={inputCls}
               value={form.title}
-              onChange={(e) => change({ title: e.target.value })}
+              onChange={(e) => onTitleChange(e.target.value)}
               placeholder="e.g., How to Choose the Best Home Tutor in Patna"
             />
+          </FormRow>
+
+          <FormRow label="URL Slug (Auto-generated from title for SEO)">
+            <input
+              className={inputCls}
+              value={form.urlSlug}
+              onChange={(e) => onSlugChange(e.target.value)}
+              placeholder="auto-generated-from-blog-title"
+            />
+            <span className="wf-muted" style={{ display: 'block', marginTop: 4, fontSize: 12 }}>
+              Live URL: <code>{`${WEB_BASE}/blogs/${slug}`}</code>
+            </span>
           </FormRow>
 
           <FormRow label="Opening Intro (Short Hook)">

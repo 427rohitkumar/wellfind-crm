@@ -134,7 +134,7 @@ export default function PublicBlogs() {
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             {filtered.map((doc) => {
               const st = statusOf(doc.status)
-              const liveUrl = `${WEB_BASE}/blogs/${slugOf(doc)}-${doc.id}`
+              const liveUrl = `${WEB_BASE}/blogs/${slugOf(doc)}`
               return (
                 <div
                   key={doc.id}
