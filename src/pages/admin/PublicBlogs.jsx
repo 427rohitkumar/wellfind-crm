@@ -80,8 +80,8 @@ export default function PublicBlogs() {
           <p className="page__description">Create, edit and publish articles that appear live on the public /blog page.</p>
         </div>
         <div className="page__action" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <a href={`${WEB_BASE}/blog`} target="_blank" rel="noreferrer" className="button button--outline">
-            <ExternalLink size={15} /> View /blog
+          <a href={`${WEB_BASE}/blogs`} target="_blank" rel="noreferrer" className="button button--outline">
+            <ExternalLink size={15} /> View /blogs
           </a>
           <Button onClick={() => navigate('/admin/blogs/new')}>
             <Plus size={15} /> New Blog Post
@@ -134,7 +134,7 @@ export default function PublicBlogs() {
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             {filtered.map((doc) => {
               const st = statusOf(doc.status)
-              const liveUrl = `${WEB_BASE}/blog/${slugOf(doc)}-${doc.id}`
+              const liveUrl = `${WEB_BASE}/blogs/${slugOf(doc)}-${doc.id}`
               return (
                 <div
                   key={doc.id}

@@ -114,7 +114,7 @@ function BlogForm({ doc }) {
         </div>
         <div className="page__action" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {published && doc?.id && (
-            <a href={`${WEB_BASE}/blog/${slug}-${doc.id}`} target="_blank" rel="noreferrer" className="button button--outline">
+            <a href={`${WEB_BASE}/blogs/${slug}-${doc.id}`} target="_blank" rel="noreferrer" className="button button--outline">
               <ExternalLink size={15} /> View Live
             </a>
           )}
@@ -122,7 +122,7 @@ function BlogForm({ doc }) {
             <Save size={15} /> {published ? 'Save Changes' : 'Save Draft'}
           </Button>
           <Button loading={busy === 'publish'} disabled={Boolean(busy)} onClick={() => save('publish')}>
-            <Send size={15} /> {published ? 'Update & Publish' : 'Publish to /blog'}
+            <Send size={15} /> {published ? 'Update & Publish' : 'Publish to /blogs'}
           </Button>
         </div>
       </header>
