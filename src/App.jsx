@@ -75,8 +75,11 @@ const StudyBookReader = lazy(() => import('./pages/admin/StudyBookReader'))
 const StudyCourses = lazy(() => import('./pages/admin/StudyCourses'))
 const StudyCourseManage = lazy(() => import('./pages/admin/StudyCourseManage'))
 const StudyCourseReader = lazy(() => import('./pages/admin/StudyCourseReader'))
+const StudyMaterials = lazy(() => import('./pages/admin/StudyMaterials'))
 const StudyMaterialEditor = lazy(() => import('./pages/admin/StudyMaterialEditor'))
 const StudyMaterialView = lazy(() => import('./pages/admin/StudyMaterialView'))
+const StudyQuestionBank = lazy(() => import('./pages/admin/StudyQuestionBank'))
+const StudyChapters = lazy(() => import('./pages/admin/SyllabusChapters').then((m) => ({ default: m.StudyChapters })))
 const PublicBlogs = lazy(() => import('./pages/admin/PublicBlogs'))
 const BlogEditor = lazy(() => import('./pages/admin/BlogEditor'))
 
@@ -136,6 +139,9 @@ function App() {
           <Route path="admin/study-courses" element={G('study_materials', <StudyCourses />)} />
           <Route path="admin/study-courses/manage" element={G('study_materials', <StudyCourseManage />)} />
           <Route path="admin/study-courses/read" element={G('study_materials', <StudyCourseReader />)} />
+          <Route path="admin/study-materials" element={G('study_materials', <StudyMaterials />)} />
+          <Route path="admin/study-materials/chapters" element={G('study_materials', <StudyChapters />)} />
+          <Route path="admin/study-materials/question-bank" element={G('study_materials', <StudyQuestionBank />)} />
           <Route path="admin/study-materials/new" element={G('study_materials', <StudyMaterialEditor key="new" />)} />
           <Route path="admin/study-materials/:id" element={G('study_materials', <StudyMaterialView />)} />
           <Route path="admin/study-materials/:id/edit" element={G('study_materials', <StudyMaterialEditor />)} />

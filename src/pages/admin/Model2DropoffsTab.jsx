@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, ExternalLink, Loader2, MessageCircle, Phone, RefreshCw, Search, X } from 'lucide-react'
+import { Check, ExternalLink, Loader2, MessageCircle, Phone, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui'
 import { TableLoader } from '@/components/ui/Loaders'
 import { getModel2Dropoffs } from '@/services/adminApi'
@@ -113,7 +113,7 @@ function formatNumber(n) {
   return Number(n || 0).toLocaleString('en-IN')
 }
 
-export default function Model2DropoffsTab() {
+export default function Model2DropoffsTab({ externalRefreshTick = 0, onRefreshingChange }) {
   const [roleFilter, setRoleFilter] = useState('all')
   const [stepFilter, setStepFilter] = useState('all')
   const [searchInput, setSearchInput] = useState('')
@@ -142,9 +142,12 @@ export default function Model2DropoffsTab() {
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState(null)
-  const [refreshTick, setRefreshTick] = useState(0)
 
   const requestSeq = useRef(0)
+
+  useEffect(() => {
+    onRefreshingChange?.(loading)
+  }, [loading, onRefreshingChange])
 
   // Debounce search so typing never spams the server or freezes large lists
   useEffect(() => {
@@ -231,7 +234,7 @@ export default function Model2DropoffsTab() {
           setLoadingMore(false)
         }
       })
-  }, [roleFilter, stepFilter, debouncedSearch, refreshTick])
+  }, [roleFilter, stepFilter, debouncedSearch, externalRefreshTick])
 
   const handleLoadMore = () => {
     if (loadingMore || !pagination.hasMore) return
@@ -355,26 +358,15 @@ export default function Model2DropoffsTab() {
         {/* LEFT PANE: Paginated Drop-Off Contacts List */}
         <div className="wf-split-pane__left">
           <div style={{ padding: 12, borderBottom: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: 9, background: '#f8fafc', flexShrink: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-              <div className="wf-searchbox" style={{ flex: 1 }}>
-                <Search size={14} />
-                <input
-                  type="text"
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Search name, phone, area…"
-                  className={inputCls}
-                />
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setRefreshTick((t) => t + 1)}
-                disabled={loading}
-                title="Refresh"
-              >
-                <RefreshCw size={14} />
-              </Button>
+            <div className="wf-searchbox" style={{ width: '100%' }}>
+              <Search size={14} />
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search name, phone, area…"
+                className={inputCls}
+              />
             </div>
 
             <div style={{ display: 'flex', gap: 5 }}>

@@ -246,27 +246,100 @@ function CourseManagerMenu() {
 }
 
 function ContentManagerMenu() {
-  const items = [
-    { to: '/admin/content-dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true },
-    { to: '/admin/study-books', label: 'Books', icon: BookOpen },
-    { to: '/admin/study-courses', label: 'Course Material', icon: GraduationCap },
-    { to: '/admin/blogs', label: 'Public Blog', icon: Newspaper },
+  const { pathname } = useLocation();
+  const matches = (prefixes) =>
+    prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+
+  const groups = [
+    {
+      title: 'Overview',
+      items: [
+        {
+          to: '/admin/content-dashboard',
+          label: 'Dashboard',
+          icon: LayoutDashboard,
+          active: pathname === '/admin/content-dashboard',
+        },
+      ],
+    },
+    {
+      title: 'Academic Library (Class 1–10)',
+      items: [
+        {
+          to: '/admin/study-books',
+          label: 'Syllabus & Books',
+          icon: BookOpen,
+          active: matches(['/admin/study-books']),
+        },
+        {
+          to: '/admin/study-materials',
+          label: 'Notes & PYQs',
+          icon: FileText,
+          active:
+            matches(['/admin/study-materials']) &&
+            !matches(['/admin/study-materials/question-bank', '/admin/study-materials/chapters']),
+        },
+        {
+          to: '/admin/study-materials/question-bank',
+          label: 'Question Bank & Tests',
+          icon: ClipboardCheck,
+          active: matches(['/admin/study-materials/question-bank', '/admin/question-papers']),
+        },
+      ],
+    },
+    {
+      title: 'Taxonomy',
+      items: [
+        {
+          to: '/admin/study-materials/chapters',
+          label: 'Boards & Subjects',
+          icon: Layers,
+          active: matches(['/admin/study-materials/chapters']),
+        },
+      ],
+    },
+    {
+      title: 'Courses & Blog',
+      items: [
+        {
+          to: '/admin/study-courses',
+          label: 'Course Material',
+          icon: GraduationCap,
+          active: matches(['/admin/study-courses']),
+        },
+        {
+          to: '/admin/blogs',
+          label: 'Public Blog',
+          icon: Newspaper,
+          active: matches(['/admin/blogs']),
+        },
+      ],
+    },
   ];
   return (
     <nav className="sidebar__menu" aria-label="Content Manager menu">
-      <div className="sidebar__group">
-        <span className="sidebar__group-title">Academic Content Studio</span>
-        <ul className="sidebar__list" role="menubar">
-          {items.map(({ to, label, icon: Icon, end }) => (
-            <li key={to} className="sidebar__item" role="none">
-              <NavLink to={to} end={end} className="sidebar__button" role="menuitem" title={label}>
-                <Icon className="sidebar__icon" />
-                <span>{label}</span>
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </div>
+      {groups.map((group) => (
+        <div key={group.title} className="sidebar__group">
+          <span className="sidebar__group-title">{group.title}</span>
+          <ul className="sidebar__list" role="menubar">
+            {group.items.map(({ to, label, icon: Icon, active }) => (
+              <li key={to} className="sidebar__item" role="none">
+                <NavLink
+                  to={to}
+                  end
+                  className={clsx('sidebar__button', { active })}
+                  aria-current={active ? 'page' : undefined}
+                  role="menuitem"
+                  title={label}
+                >
+                  <Icon className="sidebar__icon" />
+                  <span>{label}</span>
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </nav>
   );
 }

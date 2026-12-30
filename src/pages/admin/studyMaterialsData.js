@@ -4,7 +4,51 @@ export const CLASS_OPTIONS = ['Nursery', 'LKG', 'UKG', 'Class 1', 'Class 2', 'Cl
 
 export const STUDY_BOARDS = ['CBSE', 'ICSE', 'Bihar Board']
 
+export const BOARD_TABS = [
+  { key: '', label: 'All' },
+  { key: 'CBSE', label: 'CBSE' },
+  { key: 'Bihar Board', label: 'Bihar Board' },
+  { key: 'ICSE', label: 'ICSE' },
+  { key: 'State Boards', label: 'State Boards' },
+]
+
+export const MATRIX_BOARDS = [
+  { key: 'CBSE', label: 'CBSE' },
+  { key: 'Bihar Board', label: 'Bihar Board' },
+  { key: 'ICSE', label: 'ICSE' },
+  { key: 'State Boards', label: 'Other State Boards' },
+]
+
+const CORE_BOARDS = new Set(['cbse', 'bihar board', 'icse'])
+export const isOtherStateBoard = (board) => Boolean(board) && !CORE_BOARDS.has(String(board).trim().toLowerCase())
+export const matchesBoardTab = (board, tab) => {
+  if (!tab) return true
+  if (tab === 'State Boards') return isOtherStateBoard(board)
+  return String(board || '').trim().toLowerCase() === tab.toLowerCase()
+}
+
+export const BLOG_COURSE_NAME = 'Public Blog'
+export const isPublicBlogCourse = (name) => String(name || '').trim().toLowerCase() === BLOG_COURSE_NAME.toLowerCase()
+
 export const STUDY_CLASSES = CLASS_OPTIONS.slice(3)
+
+/** Strict Class 1 -> Class 10 order helper (unknown labels go last, alphabetically). */
+export const classOrderIndex = (label) => {
+  const s = String(label || '').trim()
+  const idx = STUDY_CLASSES.findIndex((c) => c.toLowerCase() === s.toLowerCase())
+  if (idx !== -1) return idx
+  const m = s.match(/class\s*(\d+)/i)
+  if (m) return Number(m[1]) - 1
+  return 999
+}
+
+export const sortClassesStrict = (rows = [], getName = (r) => r.name) =>
+  [...rows].sort((a, b) => {
+    const ai = classOrderIndex(getName(a))
+    const bi = classOrderIndex(getName(b))
+    if (ai !== bi) return ai - bi
+    return String(getName(a) || '').localeCompare(String(getName(b) || ''), undefined, { numeric: true })
+  })
 
 export const CONTENT_TYPES = ['Chapter Notes', 'Worksheet', 'Formula Sheet', 'Revision Guide', 'Activity Pack', 'Video Lesson']
 

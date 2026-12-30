@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ExternalLink, MapPin, RefreshCw, Search } from 'lucide-react'
 import { Button, Card } from '@/components/ui'
@@ -363,19 +363,62 @@ const VIEW_META = {
 
 export default function Model2Dashboard({ defaultTab = 'teachers' }) {
   const meta = VIEW_META[defaultTab] || VIEW_META.teachers
+  const [dropoffsRefreshTick, setDropoffsRefreshTick] = useState(0)
+  const [dropoffsRefreshing, setDropoffsRefreshing] = useState(false)
+  const [minSpinActive, setMinSpinActive] = useState(false)
+  const spinTimerRef = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      if (spinTimerRef.current) clearTimeout(spinTimerRef.current)
+    }
+  }, [])
+
+  const isSpinning = dropoffsRefreshing || minSpinActive
+
+  const handleDropoffsRefresh = () => {
+    if (isSpinning) return
+    setMinSpinActive(true)
+    if (spinTimerRef.current) clearTimeout(spinTimerRef.current)
+    spinTimerRef.current = setTimeout(() => {
+      setMinSpinActive(false)
+      spinTimerRef.current = null
+    }, 650)
+    setDropoffsRefreshTick((t) => t + 1)
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div>
-        <h1 style={{ fontSize: 20, fontWeight: 800, color: '#0f172a', margin: 0 }}>{meta.title}</h1>
-        <p style={{ fontSize: 13, color: '#64748b', marginTop: 4, marginBottom: 0 }}>
-          {meta.desc}
-        </p>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <div>
+          <h1 style={{ fontSize: 20, fontWeight: 800, color: '#0f172a', margin: 0 }}>{meta.title}</h1>
+          <p style={{ fontSize: 13, color: '#64748b', marginTop: 4, marginBottom: 0 }}>
+            {meta.desc}
+          </p>
+        </div>
+        {defaultTab === 'dropoffs' ? (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleDropoffsRefresh}
+            disabled={isSpinning}
+            title="Refresh onboarding drop-offs"
+            style={{ gap: 6, flexShrink: 0 }}
+          >
+            <RefreshCw size={14} className={isSpinning ? 'wf-spin' : ''} />
+            <span>{isSpinning ? 'Refreshing…' : 'Refresh'}</span>
+          </Button>
+        ) : null}
       </div>
 
       {defaultTab === 'teachers' ? <TeacherEnrollmentTab /> : null}
       {defaultTab === 'learners' ? <Model2LearnersTab /> : null}
-      {defaultTab === 'dropoffs' ? <Model2DropoffsTab /> : null}
+      {defaultTab === 'dropoffs' ? (
+        <Model2DropoffsTab
+          externalRefreshTick={dropoffsRefreshTick}
+          onRefreshingChange={setDropoffsRefreshing}
+        />
+      ) : null}
     </div>
   )
 }

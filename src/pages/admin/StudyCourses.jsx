@@ -8,20 +8,20 @@ import { inputCls, useLoad } from '@/pages/admin/useLoad'
 import { createCourse, listCourses } from '@/services/studyMaterialService'
 import BookCover from './BookCover'
 import { courseAsBook, manageUrl, readUrl } from './courseCover'
-import { COURSE_CATEGORIES } from './studyMaterialsData'
+import { COURSE_CATEGORIES, isPublicBlogCourse } from './studyMaterialsData'
 
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
 /**
  * Course Material: one collection for each online course (for example C Language or Python), holding its
- * lessons in order. Made and managed here, apart from the school books.
+ * lessons in order. Made and managed here, apart from the school books and public blog posts.
  */
 export default function StudyCourses() {
   const { data, loading, error } = useLoad(() => listCourses(), [])
   const [creating, setCreating] = useState(false)
   const [filter, setFilter] = useState({ q: '', category: '' })
   if (loading) return <PageLoader label="Loading courses…" />
-  const all = data?.docs || []
+  const all = (data?.docs || []).filter((c) => !isPublicBlogCourse(c.courseName))
 
   const words = filter.q.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const courses = all.filter((c) => (!filter.category || c.courseCategory === filter.category) && words.every((w) => `${c.courseName} ${c.courseCategory} ${c.description || ''}`.toLowerCase().includes(w)))

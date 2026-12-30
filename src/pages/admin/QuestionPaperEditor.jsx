@@ -174,7 +174,22 @@ export default function QuestionPaperEditor({ teacher = false }) {
     const asked = searchParams.get('type')
     const wanted = searchParams.get('category') || (teacher ? 'academic' : 'growth_checkup')
     const category = wanted === 'academic' ? 'academic' : 'growth_checkup'
-    return blankForm(category, PAPER_TYPES.some((t) => t.value === asked) ? asked : 'combined')
+    const base = blankForm(category, PAPER_TYPES.some((t) => t.value === asked) ? asked : 'combined')
+    if (category === 'academic') {
+      const board = searchParams.get('board') || ''
+      const studentClass = searchParams.get('studentClass') || ''
+      const subject = searchParams.get('subject') || ''
+      const chapter = searchParams.get('chapter') || ''
+      const testType = searchParams.get('testType') || ''
+      const title = searchParams.get('title') || ''
+      if (board) base.board = board
+      if (studentClass) base.studentClass = studentClass
+      if (subject) base.subject = subject
+      if (chapter) base.chapters = [chapter]
+      if (testType && TEST_TYPES.some((t) => t.value === testType)) base.testType = testType
+      if (title) base.title = title
+    }
+    return base
   })
   const [loading, setLoading] = useState(isEdit)
   const [saving, setSaving] = useState(false)

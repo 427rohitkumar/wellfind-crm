@@ -17,7 +17,7 @@ export const ALL_ROLES = [...ADMIN_ROLES, 'teacher', 'student']
 export const ROLE_GRANTS = {
   assessment_manager: { dashboard: 'write', question_papers: 'write', tests: 'read' },
   course_manager: { dashboard: 'write', courses: 'write' },
-  content_manager: { dashboard: 'write', study_materials: 'write' },
+  content_manager: { dashboard: 'write', study_materials: 'write', question_papers: 'write' },
   operations_manager: { dashboard: 'write', student_inquiries: 'write', students: 'write', teacher_inquiries: 'write', teachers: 'write', tests: 'write', allocation: 'write', mail: 'write', analytics: 'read' },
   student_counselor: { dashboard: 'write', student_inquiries: 'write', students: 'write', tests: 'write', allocation: 'write', teachers: 'read' },
   teacher_coordinator: { dashboard: 'write', teacher_inquiries: 'write', teachers: 'write', allocation: 'read', mail: 'read' },
