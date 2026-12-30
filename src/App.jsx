@@ -17,6 +17,7 @@ const Model2LearnerDetail = lazy(() => import('./pages/admin/Model2LearnerDetail
 const DocumentApprovals = lazy(() => import('./pages/admin/DocumentApprovals'))
 const TestSeriesOverview = lazy(() => import('./pages/admin/TestSeriesOverview'))
 const LocationMap = lazy(() => import('./pages/admin/LocationMap'))
+const SimulationLab = lazy(() => import('./pages/admin/SimulationLab'))
 const TerritorySettings = lazy(() => import('./pages/admin/TerritorySettings'))
 const CourseManagerDashboard = lazy(() => import('./pages/courses/CourseManagerDashboard'))
 const WebsiteAnalytics = lazy(() => import('./pages/dashboard/WebsiteAnalytics'))
@@ -124,6 +125,7 @@ function App() {
           <Route path="admin/model-2" element={<Navigate to="/admin/teachers" replace />} />
           <Route path="admin/drop-offs" element={G('teachers', <Model2Dashboard defaultTab="dropoffs" />)} />
           <Route path="admin/locations" element={<RequireModule anyOf={['teachers', 'students']}><LocationMap /></RequireModule>} />
+          <Route path="admin/simulation-lab" element={<SimulationLab />} />
           <Route path="admin/settings" element={<TerritorySettings />} />
           <Route path="admin/document-approvals" element={G('teachers', <DocumentApprovals />)} />
           <Route path="admin/assessment-dashboard" element={G('question_papers', <AssessmentManagerDashboard />)} />

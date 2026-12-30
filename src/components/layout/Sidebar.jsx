@@ -6,7 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { usePermissions } from '@/hooks/usePermissions';
 import { getMyApplication, listMyAllocations } from '@/services/teacherPortalService';
 import { listMyTests } from '@/services/teachingService';
-import { BarChart3, History, Inbox, ClipboardCheck, ClipboardList, Mail, MapPin, IndianRupee, Landmark, LayoutDashboard, MessageSquare, Newspaper, Settings, ShieldCheck, Terminal, UserRound, Users, Wallet, BookOpen, PlusCircle, TrendingUp, Layers, FileText, GraduationCap, Award } from 'lucide-react';
+import { BarChart3, History, Inbox, ClipboardCheck, ClipboardList, FlaskConical, Mail, MapPin, IndianRupee, Landmark, LayoutDashboard, MessageSquare, Newspaper, Settings, ShieldCheck, Terminal, UserRound, Users, Wallet, BookOpen, PlusCircle, TrendingUp, Layers, FileText, GraduationCap, Award } from 'lucide-react';
 import { clsx } from 'clsx';
 import { InstallPwaButton } from './InstallPwaButton';
 
@@ -726,6 +726,17 @@ export function Sidebar() {
                 >
                   <Terminal className="sidebar__icon" />
                   <span>Logs &amp; Audits</span>
+                </NavLink>
+              </li>
+              <li className="sidebar__item" role="none">
+                <NavLink
+                  to="/admin/simulation-lab"
+                  className="sidebar__button"
+                  role="menuitem"
+                  title="Simulation Lab"
+                >
+                  <FlaskConical className="sidebar__icon" />
+                  <span>Simulation Lab</span>
                 </NavLink>
               </li>
             </ul>
