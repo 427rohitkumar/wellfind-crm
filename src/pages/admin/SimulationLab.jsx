@@ -168,7 +168,7 @@ export default function SimulationLab() {
             <Badge size="sm" variant="info">Super Admin Only</Badge>
           </h1>
           <p className="page__description">
-            Generate area-wise paired Patna ecosystems (`sim.*@wellfind.sim`, `900000XXXX`). Zero real SMS/Push/Razorpay calls.
+            Generate area-wise paired Patna ecosystems (sim.*@wellfind.sim, 900000XXXX). Zero real SMS/Push/Razorpay calls.
           </p>
         </div>
         <div className="page__action" style={{ display: 'flex', gap: 8 }}>
