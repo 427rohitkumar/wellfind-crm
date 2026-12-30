@@ -68,7 +68,25 @@ export function PersonAvatar({ src: rawSrc, name = '', gender, role = 'student',
   }
   if (!g) {
     const initial = (name.trim()[0] || '?').toUpperCase()
-    return <span className={className} style={{ ...style, fontWeight: 700, color: '#334155', fontSize: size * 0.42 }} aria-label={name}>{initial}</span>
+    return (
+      <span
+        className={`wf-person-avatar--initial ${className}`.trim()}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: '50%',
+          overflow: 'hidden',
+          flex: 'none',
+          display: 'inline-grid',
+          placeItems: 'center',
+          fontWeight: 700,
+          fontSize: size * 0.42,
+        }}
+        aria-label={name}
+      >
+        {initial}
+      </span>
+    )
   }
   const shirt = role === 'teacher' ? ['#2563EB', '#0F766E', '#7C3AED'][h % 3] : ['#F59E0B', '#EC4899', '#10B981', '#3B82F6'][h % 4]
   return (

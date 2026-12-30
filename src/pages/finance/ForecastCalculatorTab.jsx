@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { AlertTriangle, Info, RotateCcw, Save, Trash2 } from 'lucide-react'
+import { AlertTriangle, Calculator, ChevronDown, ChevronUp, Info, RotateCcw, Save, Trash2 } from 'lucide-react'
 import { Badge, Button, Card, Chart } from '@/components/ui'
 import { PageLoader } from '@/components/ui/Loaders'
 import { Notice } from '@/pages/admin/adminUi'
@@ -94,6 +94,7 @@ export default function ForecastCalculatorTab({ refreshTick }) {
   const [compareIds, setCompareIds] = useState([])
   const [openInfoKey, setOpenInfoKey] = useState(null)
   const [showOverviewInfo, setShowOverviewInfo] = useState(false)
+  const [calculatorOpen, setCalculatorOpen] = useState(false)
   const [msg, setMsg] = useState({ error: '', success: '' })
 
   const baseAssumptions = useMemo(() => {
@@ -291,7 +292,14 @@ export default function ForecastCalculatorTab({ refreshTick }) {
       )}
 
       <Card>
-        <div className="wf-sectionhead" style={{ flexWrap: 'wrap', gap: 10 }}>
+        <div
+          className="wf-sectionhead"
+          style={{
+            flexWrap: 'wrap',
+            gap: 10,
+            borderBottom: calculatorOpen || showOverviewInfo ? undefined : 'none',
+          }}
+        >
           <div>
             <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               Forecast Horizon &amp; Growth / Churn Assumptions
@@ -317,7 +325,11 @@ export default function ForecastCalculatorTab({ refreshTick }) {
                 <Info size={14} />
               </button>
             </h3>
-            <p>Baseline loaded from actual CRM operational data</p>
+            <p>
+              {calculatorOpen
+                ? 'Adjust any slider below to recalculate projected revenue, payouts & profit live'
+                : 'Baseline loaded from actual CRM data. Click "Forecast Calculator" to adjust assumptions.'}
+            </p>
           </div>
           <div className="wf-fin-toolbar">
             <select className={inputCls} style={{ width: 175 }} value={periodChoice} onChange={(e) => setPeriodChoice(e.target.value)}>
@@ -326,13 +338,38 @@ export default function ForecastCalculatorTab({ refreshTick }) {
             {periodChoice === 'custom' && (
               <input type="number" min="1" max="60" className={inputCls} style={{ width: 90 }} value={customMonths} onChange={(e) => setCustomMonths(e.target.value)} aria-label="Custom months" />
             )}
-            <Button size="sm" variant="outline" onClick={resetToActual}><RotateCcw size={14} style={{ marginRight: 5 }} />Reset to Actual</Button>
+            <button
+              type="button"
+              onClick={() => setCalculatorOpen((v) => !v)}
+              aria-expanded={calculatorOpen}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 7,
+                padding: '7px 13px',
+                borderRadius: 9,
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+                border: '1px solid var(--color-primary)',
+                background: calculatorOpen ? 'var(--color-primary)' : 'color-mix(in srgb, var(--color-primary) 8%, #fff)',
+                color: calculatorOpen ? '#ffffff' : 'var(--color-primary)',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <Calculator size={15} />
+              <span>{calculatorOpen ? 'Hide Calculator' : 'Forecast Calculator'}</span>
+              {calculatorOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+            </button>
+            {simulationMode && (
+              <Button size="sm" variant="outline" onClick={resetToActual}><RotateCcw size={14} style={{ marginRight: 5 }} />Reset to Actual</Button>
+            )}
           </div>
         </div>
         {showOverviewInfo && (
           <div
             style={{
-              margin: '0 20px 4px',
+              margin: '0 20px 14px',
               padding: '12px 14px',
               borderRadius: 10,
               border: '1px solid color-mix(in srgb, var(--color-primary) 30%, var(--color-border))',
@@ -345,79 +382,88 @@ export default function ForecastCalculatorTab({ refreshTick }) {
             <strong>How the Forecast Sliders Work:</strong> Each slider lets you test &ldquo;what-if&rdquo; business scenarios without changing any real accounting data. Move any slider (or click its <Info size={13} style={{ display: 'inline', verticalAlign: 'middle' }} /> icon for details) to instantly see projected tuition collection, teacher payouts, Wellfind revenue, and net profit.
           </div>
         )}
-        <div className="wf-pad">
-          <div className="wf-fin-grid-2">
-            {sliders.map((s) => {
-              const isOpen = openInfoKey === s.key
-              return (
-                <div key={s.key} className="wf-fin-slider-row">
-                  <div className="wf-fin-slider-row__head">
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <span>{s.label}</span>
-                      <button
-                        type="button"
-                        onClick={() => setOpenInfoKey((prev) => (prev === s.key ? null : s.key))}
-                        aria-label={`Info about ${s.label}`}
-                        aria-expanded={isOpen}
-                        title={`What does "${s.label}" represent?`}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          width: 20,
-                          height: 20,
-                          borderRadius: 999,
-                          border: '1px solid var(--color-border)',
-                          background: isOpen ? 'var(--color-primary)' : 'var(--color-surface)',
-                          color: isOpen ? '#fff' : 'var(--color-muted-foreground)',
-                          cursor: 'pointer',
-                          flexShrink: 0,
-                        }}
-                      >
-                        <Info size={12} />
-                      </button>
-                      {s.unavailable && <Badge size="sm" variant="neutral">Unavailable in DB</Badge>}
-                    </span>
+        {calculatorOpen && (
+          <div className="wf-pad" style={{ borderTop: '1px solid #e2e8f0', background: '#f8fafc' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 700, color: '#0f172a' }}>
+                <Calculator size={14} style={{ color: 'var(--color-primary)' }} />
+                <span>Interactive Assumptions — changes reflect live below</span>
+              </div>
+              <Button size="sm" variant="outline" onClick={resetToActual}><RotateCcw size={13} style={{ marginRight: 5 }} />Reset to Actual</Button>
+            </div>
+            <div className="wf-fin-grid-2">
+              {sliders.map((s) => {
+                const isOpen = openInfoKey === s.key
+                return (
+                  <div key={s.key} className="wf-fin-slider-row">
+                    <div className="wf-fin-slider-row__head">
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span>{s.label}</span>
+                        <button
+                          type="button"
+                          onClick={() => setOpenInfoKey((prev) => (prev === s.key ? null : s.key))}
+                          aria-label={`Info about ${s.label}`}
+                          aria-expanded={isOpen}
+                          title={`What does "${s.label}" represent?`}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            width: 20,
+                            height: 20,
+                            borderRadius: 999,
+                            border: '1px solid var(--color-border)',
+                            background: isOpen ? 'var(--color-primary)' : 'var(--color-surface)',
+                            color: isOpen ? '#fff' : 'var(--color-muted-foreground)',
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <Info size={12} />
+                        </button>
+                        {s.unavailable && <Badge size="sm" variant="neutral">Unavailable in DB</Badge>}
+                      </span>
+                      <input
+                        type="number"
+                        min={s.min}
+                        max={s.max}
+                        step={s.step}
+                        className={inputCls}
+                        style={{ width: 110, textAlign: 'right' }}
+                        value={assumptions[s.key]}
+                        onChange={(e) => updateField(s.key, e.target.value)}
+                      />
+                    </div>
                     <input
-                      type="number"
+                      type="range"
                       min={s.min}
                       max={s.max}
                       step={s.step}
-                      className={inputCls}
-                      style={{ width: 110, textAlign: 'right' }}
-                      value={assumptions[s.key]}
+                      value={Math.min(s.max, Number(assumptions[s.key] || 0))}
                       onChange={(e) => updateField(s.key, e.target.value)}
                     />
+                    {isOpen && (
+                      <div
+                        style={{
+                          marginTop: 4,
+                          padding: '8px 10px',
+                          borderRadius: 8,
+                          background: 'var(--color-surface)',
+                          border: '1px solid var(--color-border)',
+                          fontSize: 12.5,
+                          lineHeight: 1.45,
+                          color: 'var(--color-muted-foreground)',
+                        }}
+                      >
+                        {s.info}
+                      </div>
+                    )}
                   </div>
-                  <input
-                    type="range"
-                    min={s.min}
-                    max={s.max}
-                    step={s.step}
-                    value={Math.min(s.max, Number(assumptions[s.key] || 0))}
-                    onChange={(e) => updateField(s.key, e.target.value)}
-                  />
-                  {isOpen && (
-                    <div
-                      style={{
-                        marginTop: 4,
-                        padding: '8px 10px',
-                        borderRadius: 8,
-                        background: 'var(--color-surface)',
-                        border: '1px solid var(--color-border)',
-                        fontSize: 12.5,
-                        lineHeight: 1.45,
-                        color: 'var(--color-muted-foreground)',
-                      }}
-                    >
-                      {s.info}
-                    </div>
-                  )}
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
           </div>
-        </div>
+        )}
       </Card>
 
       <div className="wf-fin-kpi-grid">

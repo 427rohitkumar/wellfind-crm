@@ -11,16 +11,18 @@ import { useAuth } from './hooks/useAuth'
 
 // Main app pages
 const Dashboard = lazy(() => import('./pages/dashboard/Dashboard'))
+const Model2Dashboard = lazy(() => import('./pages/admin/Model2Dashboard'))
+const Model2TeacherDetail = lazy(() => import('./pages/admin/Model2TeacherDetail'))
+const Model2LearnerDetail = lazy(() => import('./pages/admin/Model2LearnerDetail'))
+const DocumentApprovals = lazy(() => import('./pages/admin/DocumentApprovals'))
+const TestSeriesOverview = lazy(() => import('./pages/admin/TestSeriesOverview'))
+const LocationMap = lazy(() => import('./pages/admin/LocationMap'))
+const TerritorySettings = lazy(() => import('./pages/admin/TerritorySettings'))
 const CourseManagerDashboard = lazy(() => import('./pages/courses/CourseManagerDashboard'))
 const WebsiteAnalytics = lazy(() => import('./pages/dashboard/WebsiteAnalytics'))
 const Inquiries = lazy(() => import('./pages/inquiries/Inquiries'))
 const StudentEnquiryDetail = lazy(() => import('./pages/inquiries/StudentEnquiryDetail'))
 const TeacherEnquiryDetail = lazy(() => import('./pages/inquiries/TeacherEnquiryDetail'))
-const Students = lazy(() => import('./pages/students/Students'))
-const StudentDetail = lazy(() => import('./pages/students/StudentDetail'))
-const Teachers = lazy(() => import('./pages/teachers/Teachers'))
-const TeacherDetail = lazy(() => import('./pages/teachers/TeacherDetail'))
-const Tests = lazy(() => import('./pages/tests/Tests'))
 const TestDetail = lazy(() => import('./pages/tests/TestDetail'))
 const AssignTest = lazy(() => import('./pages/tests/AssignTest'))
 const AdminCourses = lazy(() => import('./pages/courses/AdminCourses'))
@@ -33,9 +35,8 @@ const Allocation = lazy(() => import('./pages/allocation/Allocation'))
 const Allocations = lazy(() => import('./pages/admin/Allocations'))
 const Users = lazy(() => import('./pages/admin/Users'))
 const Mail = lazy(() => import('./pages/admin/Mail'))
-const StudentPayments = lazy(() => import('./pages/payouts/StudentPayments'))
-const TeacherPayments = lazy(() => import('./pages/payouts/TeacherPayments'))
-const PayoutReports = lazy(() => import('./pages/payouts/PayoutReports'))
+const Model2TeacherPayouts = lazy(() => import('./pages/payouts/Model2TeacherPayouts'))
+const Model2ExpensePayouts = lazy(() => import('./pages/payouts/Model2ExpensePayouts'))
 const BusinessFinance = lazy(() => import('./pages/finance/BusinessFinance'))
 const LogsAndAudits = lazy(() => import('./pages/admin/LogsAndAudits'))
 const Profile = lazy(() => import('./pages/profile/Profile'))
@@ -117,6 +118,11 @@ function App() {
       <Route element={<ProtectedRoute allowedRoles={ADMIN_ROLES} />}>
         <Route element={<Layout />}>
           <Route path="admin" element={<AdminHome />} />
+          <Route path="admin/model-2" element={<Navigate to="/admin/teachers" replace />} />
+          <Route path="admin/drop-offs" element={G('teachers', <Model2Dashboard defaultTab="dropoffs" />)} />
+          <Route path="admin/locations" element={<RequireModule anyOf={['teachers', 'students']}><LocationMap /></RequireModule>} />
+          <Route path="admin/settings" element={<TerritorySettings />} />
+          <Route path="admin/document-approvals" element={G('teachers', <DocumentApprovals />)} />
           <Route path="admin/assessment-dashboard" element={G('question_papers', <AssessmentManagerDashboard />)} />
           <Route path="admin/question-papers" element={G('question_papers', <QuestionPapers />)} />
           <Route path="admin/question-papers/create" element={G('question_papers', <QuestionPaperEditor />)} />
@@ -142,17 +148,17 @@ function App() {
           <Route path="admin/student-enquiries/:id" element={G('student_inquiries', <StudentEnquiryDetail />)} />
           <Route path="admin/teacher-enquiries/:id" element={G('teacher_inquiries', <TeacherEnquiryDetail />)} />
 
-          <Route path="admin/students" element={G('students', <Students />)} />
-          <Route path="admin/students/:id" element={G('students', <StudentDetail />)} />
-          <Route path="admin/teachers" element={G('teachers', <Teachers />)} />
-          <Route path="admin/teachers/:id" element={G('teachers', <TeacherDetail />)} />
+          <Route path="admin/students" element={G('students', <Model2Dashboard defaultTab="learners" />)} />
+          <Route path="admin/students/:id" element={G('students', <Model2LearnerDetail />)} />
+          <Route path="admin/teachers" element={G('teachers', <Model2Dashboard defaultTab="teachers" />)} />
+          <Route path="admin/teachers/:id" element={G('teachers', <Model2TeacherDetail />)} />
           <Route path="admin/courses" element={G('courses', <AdminCourses />)} />
           <Route path="admin/courses/create" element={G('courses', <AdminCreateCourse />)} />
           <Route path="admin/courses/analytics" element={G('courses', <AdminCourseAnalytics />)} />
           <Route path="admin/courses/students" element={G('courses', <AdminCourseStudents />)} />
           <Route path="admin/courses/categories" element={G('courses', <AdminCourseCategories />)} />
           <Route path="admin/courses/certificates" element={G('courses', <AdminCertificates />)} />
-          <Route path="admin/tests" element={G('tests', <Tests />)} />
+          <Route path="admin/tests" element={G('tests', <TestSeriesOverview />)} />
           <Route path="admin/tests/assign" element={G('tests', <AssignTest />)} />
           <Route path="admin/tests/:id" element={G('tests', <TestDetail />)} />
           <Route path="admin/allocation" element={G('allocation', <Allocations />)} />
@@ -162,11 +168,11 @@ function App() {
           <Route path="admin/users" element={G('users', <Users />)} />
           <Route path="admin/mail" element={G('mail', <Mail />)} />
 
-          {/* Payout section */}
-          <Route path="admin/payouts" element={<Navigate to="/admin/payouts/reports" replace />} />
-          <Route path="admin/payouts/student-payments" element={G('payments', <StudentPayments />)} />
-          <Route path="admin/payouts/teacher-payments" element={G('payments', <TeacherPayments />)} />
-          <Route path="admin/payouts/reports" element={G('payments', <PayoutReports />)} />
+          {/* Payout section (Model 2: Teacher Payouts + Expense Payouts only) */}
+          <Route path="admin/payouts" element={<Navigate to="/admin/payouts/teacher-payments" replace />} />
+          <Route path="admin/payouts/student-payments" element={<Navigate to="/admin/payouts/teacher-payments" replace />} />
+          <Route path="admin/payouts/teacher-payments" element={G('payments', <Model2TeacherPayouts />)} />
+          <Route path="admin/payouts/reports" element={G('payments', <Model2ExpensePayouts />)} />
 
           {/* Business Finance Control Room */}
           <Route path="admin/business-finance" element={G('business_finance', <BusinessFinance />)} />
@@ -187,8 +193,8 @@ function App() {
           <Route path="customers" element={<Navigate to="/admin/teachers" replace />} />
           <Route path="reports" element={<Navigate to="/admin/payouts/reports" replace />} />
           <Route path="profile" element={<Navigate to="/admin/profile" replace />} />
-          <Route path="admin/payments" element={<Navigate to="/admin/payouts/reports" replace />} />
-          <Route path="admin/student-payments" element={<Navigate to="/admin/payouts/student-payments" replace />} />
+          <Route path="admin/payments" element={<Navigate to="/admin/payouts/teacher-payments" replace />} />
+          <Route path="admin/student-payments" element={<Navigate to="/admin/payouts/teacher-payments" replace />} />
           <Route path="admin/teacher-payments" element={<Navigate to="/admin/payouts/teacher-payments" replace />} />
         </Route>
       </Route>

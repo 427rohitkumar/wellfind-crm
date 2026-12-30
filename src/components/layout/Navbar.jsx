@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect, useMemo, startTransition } from 'react';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
-import { NotificationBell } from './NotificationBell';
 import { roleLabel as roleLabelOf, homeForRole, ROLE_LABELS, ALL_ROLES } from '@/services/roles';
 import { GlobalSearch } from './GlobalSearch';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAppShell } from '../../context/AppShellContext';
+import { useTheme } from '../../context/ThemeContext';
+import { ALL_INDIA_TERRITORY, useTerritory } from '../../context/TerritoryContext';
 import { useAuth } from '@/hooks/useAuth';
 import {
   ShieldCheck,
@@ -15,18 +16,27 @@ import {
   Check,
   ClipboardCheck,
   FileText,
+  Sun,
+  Moon,
+  MapPin,
+  ChevronDown,
+  Settings,
 } from 'lucide-react';
 
 export function Navbar() {
   const { isSidebarCollapsed, toggleSidebar } = useAppShell();
+  const { theme, toggleTheme } = useTheme();
+  const { territories, activeTerritory, activeTerritoryId, setActiveTerritoryId } = useTerritory();
   const { user, activeRole, switchActiveRole, logout } = useAuth();
   const navigate = useNavigate();
 
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [roleSwitcherOpen, setRoleSwitcherOpen] = useState(false);
+  const [territoryMenuOpen, setTerritoryMenuOpen] = useState(false);
 
   const userMenuRef = useRef(null);
   const roleSwitcherRef = useRef(null);
+  const territoryMenuRef = useRef(null);
 
   const currentRole = activeRole || user?.activeRole || user?.role || 'super_admin';
   const isTeacher = currentRole === 'teacher';
@@ -89,12 +99,16 @@ export function Navbar() {
       if (roleSwitcherRef.current && !roleSwitcherRef.current.contains(event.target)) {
         setRoleSwitcherOpen(false);
       }
+      if (territoryMenuRef.current && !territoryMenuRef.current.contains(event.target)) {
+        setTerritoryMenuOpen(false);
+      }
     }
 
     function handleKeyDown(event) {
       if (event.key === 'Escape') {
         setUserMenuOpen(false);
         setRoleSwitcherOpen(false);
+        setTerritoryMenuOpen(false);
       }
     }
 
@@ -235,7 +249,156 @@ export function Navbar() {
             </div>
           )}
 
-          <NotificationBell enabled={!isTeacher && !isStudent} />
+          {/* Top-Right Territory Switcher (India → State → District) */}
+          {!isTeacher && !isStudent && (
+            <div className="relative" ref={territoryMenuRef}>
+              <button
+                type="button"
+                onClick={() => setTerritoryMenuOpen((prev) => !prev)}
+                className="button button--ghost button--sm"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '4px 10px',
+                  height: 34,
+                  borderRadius: 999,
+                  fontSize: 12,
+                  fontWeight: 600,
+                  background: 'var(--color-surface-2)',
+                  border: '1px solid var(--color-border-strong)',
+                  color: 'var(--color-foreground)',
+                }}
+                title="Switch active territory (India → State → District)"
+              >
+                <MapPin size={14} style={{ color: 'var(--color-primary)' }} />
+                <span className="hidden sm:inline">
+                  {activeTerritory.isAll ? 'All India' : `${activeTerritory.district}, ${activeTerritory.state}`}
+                </span>
+                <ChevronDown size={13} style={{ opacity: 0.7 }} />
+              </button>
+
+              {territoryMenuOpen && (
+                <div
+                  className="navbar-profile-dropdown"
+                  style={{
+                    position: 'absolute',
+                    top: '100%',
+                    right: 0,
+                    marginTop: 6,
+                    width: 245,
+                    zIndex: 120,
+                  }}
+                  role="menu"
+                >
+                  <div style={{ padding: '8px 12px', borderBottom: '1px solid var(--color-border)' }}>
+                    <span style={{ fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-muted-foreground)', letterSpacing: '0.05em' }}>
+                      Active Territory (India)
+                    </span>
+                  </div>
+                  <div style={{ padding: '4px 0', maxHeight: 260, overflowY: 'auto' }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTerritoryId(ALL_INDIA_TERRITORY.id);
+                        setTerritoryMenuOpen(false);
+                      }}
+                      style={{
+                        width: '100%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '8px 12px',
+                        background: activeTerritoryId === ALL_INDIA_TERRITORY.id ? 'var(--wf-primary-soft)' : 'transparent',
+                        border: 'none',
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                        fontSize: 12.5,
+                        fontWeight: activeTerritoryId === ALL_INDIA_TERRITORY.id ? 700 : 500,
+                        color: activeTerritoryId === ALL_INDIA_TERRITORY.id ? 'var(--color-primary-emphasis)' : 'var(--color-foreground)',
+                      }}
+                    >
+                      <span>All India (All Districts)</span>
+                      {activeTerritoryId === ALL_INDIA_TERRITORY.id && <Check size={14} style={{ color: 'var(--color-primary)' }} />}
+                    </button>
+
+                    {territories.filter((t) => t.active).map((t) => {
+                      const isActive = activeTerritoryId === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveTerritoryId(t.id);
+                            setTerritoryMenuOpen(false);
+                          }}
+                          style={{
+                            width: '100%',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            padding: '8px 12px',
+                            background: isActive ? 'var(--wf-primary-soft)' : 'transparent',
+                            border: 'none',
+                            textAlign: 'left',
+                            cursor: 'pointer',
+                            fontSize: 12.5,
+                            fontWeight: isActive ? 700 : 500,
+                            color: isActive ? 'var(--color-primary-emphasis)' : 'var(--color-foreground)',
+                          }}
+                        >
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                            <span>{t.district}</span>
+                            <span style={{ fontSize: 10.5, color: 'var(--color-muted-foreground)' }}>{`${t.state} · ${t.country}`}</span>
+                          </div>
+                          {isActive && <Check size={14} style={{ color: 'var(--color-primary)' }} />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div style={{ borderTop: '1px solid var(--color-border)', padding: '6px 8px' }}>
+                    <NavLink
+                      to="/admin/settings"
+                      onClick={() => setTerritoryMenuOpen(false)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        padding: '6px 8px',
+                        borderRadius: 7,
+                        fontSize: 12,
+                        fontWeight: 600,
+                        color: 'var(--color-primary-emphasis)',
+                        textDecoration: 'none',
+                      }}
+                    >
+                      <Settings size={13} />
+                      <span>Manage Territories →</span>
+                    </NavLink>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Theme Toggle (replaces Notification Bell) */}
+          <button
+            type="button"
+            className="button button--ghost button--neutral button--icon-only"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 999,
+              border: '1px solid var(--color-border)',
+              background: 'var(--color-surface-2)',
+              color: theme === 'dark' ? '#fbbf24' : 'var(--color-primary)',
+            }}
+          >
+            {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
 
           {/* User Menu */}
           <div className="relative menu" ref={userMenuRef}>
@@ -317,36 +480,6 @@ export function Navbar() {
                   </svg>
                   <span>Profile</span>
                 </NavLink>
-
-                {/* If multiple roles available, show Switch Option in profile menu too */}
-                {canSwitchRoles && (
-                  <>
-                    <hr className="navbar-profile-divider" />
-                    <div style={{ padding: '6px 12px 2px' }}>
-                      <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-muted-foreground)' }}>
-                        Switch Admin Role
-                      </span>
-                    </div>
-                    {availableRoles.map((r) => {
-                      const isActive = r === currentRole;
-                      return (
-                        <button
-                          key={`menu-${r}`}
-                          type="button"
-                          className="navbar-profile-item"
-                          onClick={() => handleRoleSelect(r)}
-                          style={{
-                            fontWeight: isActive ? 600 : 400,
-                            color: isActive ? '#2563eb' : 'inherit',
-                          }}
-                        >
-                          {getRoleIcon(r)}
-                          <span>Switch to {ROLE_LABELS[r] || r}</span>
-                        </button>
-                      );
-                    })}
-                  </>
-                )}
 
                 {/* Subtle Divider */}
                 <hr className="navbar-profile-divider" />

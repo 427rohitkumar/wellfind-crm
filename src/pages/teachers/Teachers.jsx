@@ -548,10 +548,10 @@ export default function Teachers() {
                   fontSize: 13,
                   fontWeight: 600,
                   cursor: 'pointer',
-                  border: active ? '1px solid #0f172a' : '1px solid transparent',
-                  background: active ? '#0f172a' : 'transparent',
-                  color: active ? '#ffffff' : '#475569',
-                  boxShadow: active ? '0 1px 3px rgba(15, 23, 42, 0.16)' : 'none',
+                  border: active ? '1px solid var(--color-primary, #338a84)' : '1px solid transparent',
+                  background: active ? 'var(--color-primary, #338a84)' : 'transparent',
+                  color: active ? '#ffffff' : 'var(--color-muted-foreground, #475569)',
+                  boxShadow: active ? '0 1px 3px rgba(51, 138, 132, 0.25)' : 'none',
                   transition: 'all 150ms ease',
                 }}
               >

@@ -169,9 +169,9 @@ export default function Users() {
                 fontSize: 12.5,
                 fontWeight: 600,
                 cursor: 'pointer',
-                border: active ? '1px solid #0f172a' : '1px solid #cbd5e1',
-                background: active ? '#0f172a' : '#fff',
-                color: active ? '#fff' : '#334155',
+                border: active ? '1px solid var(--color-primary, #338a84)' : '1px solid var(--color-border-strong, #cbd5e1)',
+                background: active ? 'var(--color-primary, #338a84)' : 'var(--color-surface, #fff)',
+                color: active ? '#fff' : 'var(--color-foreground, #334155)',
               }}
             >
               {tab.id === 'teachers' && <ShieldCheck size={14} />}

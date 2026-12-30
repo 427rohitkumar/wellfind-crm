@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   Calculator,
-  ClipboardCheck,
   FileSpreadsheet,
   IndianRupee,
   LayoutDashboard,
@@ -13,28 +12,24 @@ import {
   Settings,
   Trash2,
   TrendingUp,
-  Users,
 } from 'lucide-react'
 import { Button } from '@/components/ui'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import { inputCls } from '@/pages/admin/useLoad'
 import { apiRequest } from '@/services/apiClient'
-import OverviewTab from './OverviewTab'
-import RevenueTab from './RevenueTab'
+import Model2FinanceOverview from './Model2FinanceOverview'
+import Model2RevenueTab from './Model2RevenueTab'
 import ExpensesTab from './ExpensesTab'
-import TeacherCommissionTab from './TeacherCommissionTab'
-import AssessmentRevenueTab from './AssessmentRevenueTab'
 import TransactionsTab from './TransactionsTab'
 import ForecastCalculatorTab from './ForecastCalculatorTab'
+import Model2ForecastTab from './Model2ForecastTab'
 import FinancialReportsTab from './FinancialReportsTab'
 import FinancialSettingsTab from './FinancialSettingsTab'
 
 const TABS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'revenue', label: 'Revenue', icon: TrendingUp },
+  { id: 'revenue', label: 'Model 2 Revenue', icon: TrendingUp },
   { id: 'expenses', label: 'Expenses', icon: Receipt },
-  { id: 'teacher-commission', label: 'Teacher Commission', icon: Users },
-  { id: 'assessment-revenue', label: 'Assessment Revenue', icon: ClipboardCheck },
   { id: 'transactions', label: 'Transactions', icon: ListOrdered },
   { id: 'forecast', label: 'Forecast & Calculator', icon: Calculator },
   { id: 'reports', label: 'Financial Reports', icon: FileSpreadsheet },
@@ -59,6 +54,7 @@ export default function BusinessFinance() {
   const activeTab = TABS.some((t) => t.id === tab) ? tab : 'overview'
 
   const [period, setPeriod] = useState('this_month')
+  const [forecastModel, setForecastModel] = useState('model2')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [includeTest, setIncludeTest] = useState(false)
@@ -181,13 +177,45 @@ export default function BusinessFinance() {
         ))}
       </nav>
 
-      {activeTab === 'overview' && <OverviewTab {...filterProps} onNavigateTab={setTab} />}
-      {activeTab === 'revenue' && <RevenueTab {...filterProps} />}
+      {activeTab === 'overview' && <Model2FinanceOverview refreshTick={refreshTick} onNavigateTab={setTab} />}
+      {activeTab === 'revenue' && <Model2RevenueTab refreshTick={refreshTick} />}
       {activeTab === 'expenses' && <ExpensesTab {...filterProps} />}
-      {activeTab === 'teacher-commission' && <TeacherCommissionTab {...filterProps} />}
-      {activeTab === 'assessment-revenue' && <AssessmentRevenueTab {...filterProps} />}
       {activeTab === 'transactions' && <TransactionsTab {...filterProps} />}
-      {activeTab === 'forecast' && <ForecastCalculatorTab refreshTick={refreshTick} />}
+      {activeTab === 'forecast' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'inline-flex', alignSelf: 'flex-start', gap: 6, padding: 4, background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 10 }}>
+            {[
+              { id: 'model2', label: 'Model 2 Forecast (Current)' },
+              { id: 'model1', label: 'Model 1 Forecast (Legacy)' },
+            ].map((m) => {
+              const active = forecastModel === m.id
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setForecastModel(m.id)}
+                  style={{
+                    padding: '6px 14px',
+                    borderRadius: 7,
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    border: active ? '1px solid var(--color-primary, #338a84)' : '1px solid transparent',
+                    background: active ? 'var(--color-primary, #338a84)' : 'transparent',
+                    color: active ? '#ffffff' : '#475569',
+                  }}
+                >
+                  {m.label}
+                </button>
+              )
+            })}
+          </div>
+
+          {forecastModel === 'model2'
+            ? <Model2ForecastTab refreshTick={refreshTick} />
+            : <ForecastCalculatorTab refreshTick={refreshTick} />}
+        </div>
+      )}
       {activeTab === 'reports' && <FinancialReportsTab {...filterProps} />}
       {activeTab === 'settings' && <FinancialSettingsTab refreshTick={refreshTick} />}
 

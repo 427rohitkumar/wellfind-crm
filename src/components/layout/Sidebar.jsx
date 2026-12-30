@@ -6,7 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { usePermissions } from '@/hooks/usePermissions';
 import { getMyApplication, listMyAllocations } from '@/services/teacherPortalService';
 import { listMyTests } from '@/services/teachingService';
-import { BarChart3, History, Inbox, ClipboardCheck, ClipboardList, Mail, GitBranch, IndianRupee, Landmark, LayoutDashboard, MessageSquare, Newspaper, ShieldCheck, Terminal, UserRound, Users, Wallet, BookOpen, PlusCircle, TrendingUp, Layers, FileText, GraduationCap, Award } from 'lucide-react';
+import { BarChart3, History, Inbox, ClipboardCheck, ClipboardList, Mail, MapPin, IndianRupee, Landmark, LayoutDashboard, MessageSquare, Newspaper, Settings, ShieldCheck, Terminal, UserRound, Users, Wallet, BookOpen, PlusCircle, TrendingUp, Layers, FileText, GraduationCap, Award } from 'lucide-react';
 import { clsx } from 'clsx';
 import { InstallPwaButton } from './InstallPwaButton';
 
@@ -379,6 +379,20 @@ export function Sidebar() {
                 </NavLink>
               </li>
 
+              {(can('teachers') || can('students')) && (
+              <li className="sidebar__item" role="none">
+                <NavLink
+                  to="/admin/locations"
+                  className="sidebar__button"
+                  role="menuitem"
+                  title="Locations"
+                >
+                  <MapPin className="sidebar__icon" />
+                  <span>Locations</span>
+                </NavLink>
+              </li>
+              )}
+
               {(can('student_inquiries') || can('teacher_inquiries')) && (
               <li className="sidebar__item" role="none">
                 <NavLink
@@ -414,24 +428,10 @@ export function Sidebar() {
           </div>
 
           {/* Group 2: Operations */}
-          {(can('students') || can('teachers') || can('tests') || can('allocation') || can('mail') || can('users')) && (
+          {(can('teachers') || can('students') || can('tests') || can('mail') || can('users')) && (
           <div className="sidebar__group">
             <span className="sidebar__group-title">Operations</span>
             <ul className="sidebar__list" role="menubar">
-              {can('students') && (
-              <li className="sidebar__item" role="none">
-                <NavLink
-                  to="/admin/students"
-                  className="sidebar__button"
-                  role="menuitem"
-                  title="Students"
-                >
-                  <UserRound className="sidebar__icon" />
-                  <span>Students</span>
-                </NavLink>
-              </li>
-              )}
-
               {can('teachers') && (
               <li className="sidebar__item" role="none">
                 <NavLink
@@ -457,25 +457,53 @@ export function Sidebar() {
               </li>
               )}
 
-              {can('tests') && (
+              {can('students') && (
               <li className="sidebar__item" role="none">
-                <NavLink to="/admin/tests" className="sidebar__button" role="menuitem" title="Tests">
-                  <ClipboardCheck className="sidebar__icon" />
-                  <span>Tests</span>
+                <NavLink
+                  to="/admin/students"
+                  className="sidebar__button"
+                  role="menuitem"
+                  title="Students & Pairs"
+                >
+                  <UserRound className="sidebar__icon" />
+                  <span>Students &amp; Pairs</span>
                 </NavLink>
               </li>
               )}
 
-              {can('allocation') && (
+              {(can('teachers') || can('students')) && (
               <li className="sidebar__item" role="none">
                 <NavLink
-                  to="/admin/allocation"
+                  to="/admin/drop-offs"
                   className="sidebar__button"
                   role="menuitem"
-                  title="Allocation"
+                  title="Drop-Offs"
                 >
-                  <GitBranch className="sidebar__icon" />
-                  <span>Allocation</span>
+                  <ClipboardList className="sidebar__icon" />
+                  <span>Drop-Offs</span>
+                </NavLink>
+              </li>
+              )}
+
+              {can('teachers') && (
+              <li className="sidebar__item" role="none">
+                <NavLink
+                  to="/admin/document-approvals"
+                  className="sidebar__button"
+                  role="menuitem"
+                  title="Document Approvals"
+                >
+                  <ShieldCheck className="sidebar__icon" />
+                  <span>Doc Approvals</span>
+                </NavLink>
+              </li>
+              )}
+
+              {can('tests') && (
+              <li className="sidebar__item" role="none">
+                <NavLink to="/admin/tests" className="sidebar__button" role="menuitem" title="Test Series">
+                  <ClipboardCheck className="sidebar__icon" />
+                  <span>Test Series</span>
                 </NavLink>
               </li>
               )}
@@ -526,7 +554,7 @@ export function Sidebar() {
                 role="none"
               >
                 <NavLink
-                  to="/admin/payouts/reports"
+                  to="/admin/payouts/teacher-payments"
                   className="sidebar__button"
                   role="menuitem"
                   title="Payout"
@@ -576,18 +604,13 @@ export function Sidebar() {
                 <div className="sidebar__submenu" id="nav-reports">
                   <ul className="sidebar__list">
                     <li className="sidebar__item">
-                      <NavLink to="/admin/payouts/student-payments" className="sidebar__button">
-                        <span>Student Payments</span>
-                      </NavLink>
-                    </li>
-                    <li className="sidebar__item">
                       <NavLink to="/admin/payouts/teacher-payments" className="sidebar__button">
-                        <span>Teacher Payments</span>
+                        <span>Teacher Payouts</span>
                       </NavLink>
                     </li>
                     <li className="sidebar__item">
                       <NavLink to="/admin/payouts/reports" className="sidebar__button">
-                        <span>Billing &amp; Reports</span>
+                        <span>Expense Payouts</span>
                       </NavLink>
                     </li>
                   </ul>
@@ -643,6 +666,19 @@ export function Sidebar() {
       <footer className="sidebar__footer">
         <ul className="sidebar__list" role="menubar">
           <InstallPwaButton collapsed={isSidebarCollapsed} />
+          {currentRole === 'super_admin' && (
+            <li className="sidebar__item" role="none">
+              <NavLink
+                to="/admin/settings"
+                className="sidebar__button"
+                role="menuitem"
+                title="Settings & Territories"
+              >
+                <Settings className="sidebar__icon" />
+                <span>Settings</span>
+              </NavLink>
+            </li>
+          )}
           <li className="sidebar__item" role="none">
             <button
               type="button"

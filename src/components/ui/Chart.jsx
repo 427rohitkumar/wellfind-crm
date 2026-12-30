@@ -154,7 +154,7 @@ function resolveColorToken(color, theme) {
       '--color-muted-foreground': theme === 'dark' ? '#94a3b8' : '#64748b',
       '--color-border': theme === 'dark' ? '#334155' : '#e2e8f0',
       '--color-surface': theme === 'dark' ? '#1e293b' : '#ffffff',
-      '--color-background': theme === 'dark' ? '#0f172a' : '#f8fafc',
+      '--color-background': theme === 'dark' ? '#191a1b' : '#f8fafc',
     };
     return fallbacks[varName] || color;
   }

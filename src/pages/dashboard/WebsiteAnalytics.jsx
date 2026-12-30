@@ -98,36 +98,23 @@ export default function WebsiteAnalytics() {
         role="status"
         aria-live="polite"
         aria-label={`Loading Google Analytics ${progress}%`}
-        style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: 50,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '14px',
-          background: 'rgba(255, 255, 255, 0.68)',
-          backdropFilter: 'blur(4px)',
-          WebkitBackdropFilter: 'blur(4px)',
-        }}
+        className="wf-ga-loader-overlay"
       >
         <style>{`@keyframes wfGaSpin { to { transform: rotate(360deg); } }`}</style>
         <div
+          className="wf-ga-loader-spinner"
           style={{
             width: '64px',
             height: '64px',
             borderRadius: '9999px',
-            border: '4px solid rgba(31, 111, 235, 0.16)',
-            borderTopColor: 'var(--color-primary, #1f6feb)',
             animation: 'wfGaSpin 0.85s linear infinite',
           }}
         />
         <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '18px', fontWeight: 700, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
+          <div className="wf-ga-loader-pct" style={{ fontSize: '18px', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
             {progress}%
           </div>
-          <div style={{ fontSize: '12px', color: '#475569', marginTop: '2px' }}>
+          <div className="wf-ga-loader-label" style={{ fontSize: '12px', marginTop: '2px' }}>
             Loading Google Analytics…
           </div>
         </div>

@@ -588,8 +588,8 @@ export default function QuestionPaperEditor({ teacher = false }) {
                                   fontWeight: 600,
                                   border: 0,
                                   cursor: 'pointer',
-                                  background: qItem.questionType === tOpt.id ? '#0f172a' : '#f8fafc',
-                                  color: qItem.questionType === tOpt.id ? '#ffffff' : '#475569',
+                                  background: qItem.questionType === tOpt.id ? 'var(--color-primary, #338a84)' : 'var(--color-surface-2, #f8fafc)',
+                                  color: qItem.questionType === tOpt.id ? '#ffffff' : 'var(--color-muted-foreground, #475569)',
                                 }}
                               >
                                 {tOpt.label}

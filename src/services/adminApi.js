@@ -80,6 +80,17 @@ export const assignTest = (body) => call('/api/admin/enquiry-tests/assign', json
 export const createOnlineTestLink = (id) => call(`/api/admin/enquiry-tests/${id}/online-link`, json('POST'))
 export const listAcademicTests = (params) => call(`/api/admin/academic-tests${qs(params)}`)
 
+/* ------------------------------ Model 2 CRM ------------------------------ */
+export const getModel2Teachers = () => call('/api/admin/model2/teachers')
+export const getModel2TeacherDetail = (id) => call(`/api/admin/model2/teachers/${id}`)
+export const updateModel2TeacherAccount = (id, body) => call(`/api/admin/model2/teachers/${id}`, json('PATCH', body))
+export const getModel2Learners = () => call('/api/admin/model2/learners')
+export const getModel2LearnerDetail = (id) => call(`/api/admin/model2/learners/${id}`)
+export const getModel2Dropoffs = (params) => call(`/api/admin/model2/dropoffs${qs(params)}`)
+export const getModel2Finance = (params) => call(`/api/admin/model2/finance${qs(params)}`)
+export const getModel2Locations = () => call('/api/admin/model2/locations')
+export const verifyTeacherKyc = (id, body) => call(`/api/admin/teachers/${id}/verify-kyc`, json('POST', body))
+
 /* ----------------------- Students (operational) ----------------------- */
 export const STUDENT_RECORD_STATUSES = ['active', 'inactive', 'paused', 'completed']
 
