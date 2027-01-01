@@ -14,6 +14,7 @@ const query = (params = {}) => {
 
 export const listStudyMaterials = (params) => get(`/api/study-materials${query(params)}`)
 export const getStudySummary = () => get('/api/study-materials/summary')
+export const importContentPack = (body) => send('/api/study-materials/import-pack', 'POST', body)
 export const getStudyMaterial = (id) => get(`/api/study-materials/${id}`)
 export const createStudyMaterial = (body) => send('/api/study-materials', 'POST', body)
 export const updateStudyMaterial = (id, body) => send(`/api/study-materials/${id}`, 'PATCH', body)

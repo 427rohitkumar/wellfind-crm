@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { BookOpen, CheckCircle2, Clock, EyeOff, FileText, GraduationCap, Newspaper, Plus } from 'lucide-react'
+import { BookOpen, CheckCircle2, Clock, EyeOff, FileText, GraduationCap, Newspaper, Plus, Upload } from 'lucide-react'
 import { Badge, Button, Card } from '@/components/ui'
+import ImportContentPackModal from '@/pages/admin/ImportContentPackModal'
 import { Notice } from '@/pages/admin/adminUi'
 import { inputCls, useLoad } from '@/pages/admin/useLoad'
 import { Stat } from '@/pages/payouts/payoutShared'
@@ -42,9 +43,11 @@ function readinessTone(pct, chapters) {
 
 export default function ContentManagerDashboard() {
   const navigate = useNavigate()
-  const { data, loading, error } = useLoad(() => getStudySummary(), [])
-  const { data: booksData, loading: booksLoading } = useLoad(() => listBooks(), [])
+  const { data, loading, error, reload: reloadSummary } = useLoad(() => getStudySummary(), [])
+  const { data: booksData, loading: booksLoading, reload: reloadBooks } = useLoad(() => listBooks(), [])
   const value = (n) => (loading ? '…' : (n ?? 0))
+  const [importOpen, setImportOpen] = useState(false)
+  const [importBanner, setImportBanner] = useState('')
 
   const [filters, setFilters] = useState({
     board: '',
@@ -127,21 +130,49 @@ export default function ContentManagerDashboard() {
         <div className="page__action" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           <Button variant="outline" onClick={() => navigate('/admin/blogs')}><Newspaper size={15} /> Public Blog</Button>
           <Button variant="outline" onClick={() => navigate('/admin/study-books')}><BookOpen size={15} /> Syllabus &amp; Books</Button>
+          <Button variant="outline" onClick={() => setImportOpen(true)}><Upload size={15} /> Import JSON Pack</Button>
           <Button onClick={() => navigate(`${LIST}/new`)}><Plus size={15} /> New note</Button>
         </div>
       </header>
 
       <Notice error={error} />
+      {importBanner && (
+        <div
+          style={{
+            marginBottom: 14,
+            padding: '10px 14px',
+            borderRadius: 10,
+            background: 'rgba(16, 185, 129, 0.12)',
+            border: '1px solid rgba(16, 185, 129, 0.35)',
+            color: '#059669',
+            fontSize: 13,
+            fontWeight: 600,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+          }}
+        >
+          <span>{importBanner}</span>
+          <button
+            type="button"
+            onClick={() => setImportBanner('')}
+            style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontWeight: 700 }}
+          >
+            ×
+          </button>
+        </div>
+      )}
       {data?.allocatedClasses?.length > 0 && (
-        <p className="wf-muted">You manage school material of {data.allocatedClasses.join(', ')}, and online courses.</p>
+        <p className="wf-muted">You manage school material of {sortClassesStrict(data.allocatedClasses, (c) => c).join(', ')}, and online courses.</p>
       )}
 
       {/* Existing KPI cards intact at the top */}
       <div className="wf-stat-grid" style={{ marginBottom: 16 }}>
         <Stat icon={FileText} label="All notes" value={value(data?.total)} note={`${value(data?.school)} school · ${value(data?.courses)} course`} tone="info" />
-        <Stat icon={CheckCircle2} label="Published" value={value(data?.published)} note="Live on the website (Class 1–10 and courses)" tone="success" />
+        <Stat icon={CheckCircle2} label="Published" value={value(data?.publicPublished ?? data?.published)} note={data?.privatePublished ? `Live on website (+${data.privatePublished} private)` : 'Live on the website (public)'} tone="success" />
         <Stat icon={Clock} label="Pending review" value={value(data?.pendingCount)} note="Sent by teachers" tone="warning" />
-        <Stat icon={EyeOff} label="Private" value={value(data?.privateCount)} note="Premium, not on the website" tone="info" />
+        <Stat icon={EyeOff} label="Private" value={value(data?.privateCount)} note="Premium (Wellfind students only)" tone="info" />
         <Stat icon={GraduationCap} label="Drafts" value={value(data?.drafts)} note="Not yet sent or published" tone="info" />
       </div>
 
@@ -269,7 +300,7 @@ export default function ContentManagerDashboard() {
                               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 11.5 }} className="wf-muted">
                                 <span>Ch: <strong style={{ color: 'inherit' }}>{cell.chapters}</strong></span>
                                 <span>Notes: <strong style={{ color: 'inherit' }}>{cell.notes}</strong></span>
-                                <span>PYQ/Test: <strong style={{ color: 'inherit' }}>{readySlots}/{cell.chapters}</strong></span>
+                                <span>Notes ready: <strong style={{ color: 'inherit' }}>{readySlots}/{cell.chapters}</strong></span>
                               </div>
                             </>
                           )}
@@ -323,6 +354,19 @@ export default function ContentManagerDashboard() {
           empty="No course lesson yet."
         />
       </div>
+
+      <ImportContentPackModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={async (res) => {
+          if (res) {
+            setImportBanner(
+              `Imported: ${res.booksCreated} books, ${res.chaptersCreated} chapters, ${res.materialsCreated} notes created, ${res.materialsUpdated || 0} notes updated, ${res.papersCreated} papers (${res.booksSkipped + res.chaptersSkipped + res.materialsSkipped + res.papersSkipped} skipped).`,
+            )
+          }
+          await Promise.all([reloadSummary?.(), reloadBooks?.()])
+        }}
+      />
     </div>
   )
 }

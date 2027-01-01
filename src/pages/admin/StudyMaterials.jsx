@@ -3,7 +3,9 @@ import { ListOrdered, Plus } from 'lucide-react'
 import { Button } from '@/components/ui'
 import { useLoad } from '@/pages/admin/useLoad'
 import { listStudyMaterials } from '@/services/studyMaterialService'
+import SchoolMaterialsBrowser from './SchoolMaterialsBrowser'
 import StudyLibrary from './StudyLibrary'
+import { sortClassesStrict } from './studyMaterialsData'
 
 const TRACKS = [['school', 'School (Class 1–10)'], ['course', 'Online courses']]
 
@@ -28,7 +30,7 @@ export default function StudyMaterials() {
         </div>
       </header>
 
-      {allocated?.length > 0 && <p className="wf-muted">You manage school material of {allocated.join(', ')}. Online courses are open to every Content Manager.</p>}
+      {allocated?.length > 0 && <p className="wf-muted">You manage school material of {sortClassesStrict(allocated, (c) => c).join(', ')}. Online courses are open to every Content Manager.</p>}
 
       <div className="toggle-group" role="group" aria-label="Category" style={{ marginBottom: 12 }}>
         {TRACKS.map(([key, label]) => (
@@ -36,7 +38,9 @@ export default function StudyMaterials() {
         ))}
       </div>
 
-      <StudyLibrary key={track} base="/admin/study-materials" course={track === 'course'} fixed={{ track }} />
+      {track === 'course'
+        ? <StudyLibrary key="course" base="/admin/study-materials" course fixed={{ track: 'course' }} />
+        : <SchoolMaterialsBrowser base="/admin/study-materials" />}
     </div>
   )
 }

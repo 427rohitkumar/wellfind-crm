@@ -73,3 +73,15 @@ export const placeLine = (doc) =>
 
 /** The website hides Nursery to UKG material for now. */
 export const isOnWebsite = (doc) => doc.status === 'published' && doc.access !== 'private' && (doc.track === 'course' || STUDY_CLASSES.includes(doc.studentClass))
+
+export function classBadgeText(name) {
+  const m = String(name || '').match(/(\d+)/)
+  if (m) return String(m[1]).padStart(2, '0')
+  return String(name || 'CL').slice(0, 2).toUpperCase()
+}
+
+export function boardBadgeText(name) {
+  const parts = String(name || 'B').trim().split(/\s+/)
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+  return parts[0].slice(0, 2).toUpperCase()
+}
